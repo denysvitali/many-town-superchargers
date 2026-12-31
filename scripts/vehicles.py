@@ -289,32 +289,23 @@ class Model:
 
         lathe("rubber", [(0, -0.86), (0.8, -0.86), (302 / 335, -116 / 117.5)])
         nova.tyre(self, circle, side, covered=True)
-        # One satin cover. A fine bevel lifts the centre disc by 3 mm.
-        disc, edge = 0.655, 0.846
+        # One satin cover. The disc is a shallow cone, a fine bevel proud of
+        # the sloping rim, with a crisp conical dimple.
+        disc, edge = (0.645, 0.841) if x > 0 else (0.667, 0.835)
         lathe("rubber", [(283 / 335, 1.0), (edge - 0.01, 0.96)])
-        lathe(
-            "gold_ring",
+        for profile in (
             [
-                (edge - 0.003, 0.975),
-                (edge, 0.990),
-                (edge - 0.003, 1.001),
-                (edge - 0.012, 1.004),
-                (0.75, 1.010),
-                (disc + 0.010, 1.014),
-                (disc + 0.004, 1.013),
-                (disc, 1.030),
-                (disc - 0.006, 1.036),
-                (disc - 0.02, 1.038),
-                (0.45, 1.048),
-                (0.115, 1.062),
-                (0.103, 1.060),
-                (0.094, 1.050),
-                (0.05, 0.995),
-                (0.012, 0.966),
-                (0, 0.964),
+                (edge - 0.003, 0.965),
+                (edge, 0.980),
+                (edge - 0.003, 0.990),
+                (edge - 0.012, 0.996),
+                (disc + 0.004, 1.024),
             ],
-            96,
-        )
+            [(disc + 0.004, 1.024), (disc, 1.036), (disc - 0.006, 1.040)],
+            [(disc - 0.006, 1.040), (0.40, 1.052), (0.104, 1.066)],
+            [(0.104, 1.066), (0.098, 1.062), (0.012, 0.978), (0, 0.976)],
+        ):
+            lathe("gold_ring", profile, 96)
         self.node = "Body"
 
     def glb(self, finish=None):

@@ -404,8 +404,8 @@ class Vehicles(unittest.TestCase):
         self.assertGreater(max(y for _, y in floor) - min(y for _, y in floor), 1.4)
 
     def test_display_cab(self):
-        # Regression bounds for the photographed gold show car. The wheelbase
-        # and rolling radii are estimates, independent of production revisions.
+        # Overall width, height and clearance come from Tesla's rider guide.
+        # Length, wheelbase and rolling radii are estimates.
         _, doc, _ = self.exports["cybercab"]
         nodes = {node["name"]: node for node in doc["nodes"]}
         _, front, forward = nodes["Wheel_LF"]["translation"]
@@ -421,11 +421,21 @@ class Vehicles(unittest.TestCase):
             for part in shell
         }
         self.assertNotIn("sunroof", boxes)
-        self.assertAlmostEqual(boxes["cybercab"]["max"][1], 1.408, delta=0.001)
-        self.assertAlmostEqual(boxes["black"]["min"][1], 0.158, delta=0.001)
+        for axis, size in ((0, 1.754), (1, 1.408 - 0.144)):
+            low = min(box["min"][axis] for box in boxes.values())
+            high = max(box["max"][axis] for box in boxes.values())
+            self.assertAlmostEqual(high - low, size, delta=0.002)
+        self.assertAlmostEqual(low, 0.144, delta=0.001)
+        wheels = [n for n in doc["nodes"] if n["name"].startswith("Wheel")]
+        for wheel in wheels:
+            for part in doc["meshes"][wheel["mesh"]]["primitives"]:
+                bounds = doc["accessors"][part["attributes"]["POSITION"]]
+                self.assertLess(
+                    max(abs(wheel["translation"][0] + bounds[k][0]) for k in ("min", "max")), 0.877
+                )
         self.assertAlmostEqual(
             max(box["max"][2] for box in boxes.values())
             - min(box["min"][2] for box in boxes.values()),
-            4.474,
+            4.521,
             delta=0.004,
         )

@@ -93,7 +93,9 @@
     "url":"https://www.tesla.com/ownersmanual/model3/en_us/GUID-56562137-FC31-4110-A13C-9A9FC6657BF0.html",
     "related_urls":[
       "https://www.tesla.com/ownersmanual/model3/en_us/GUID-FDDB10EF-FFA9-46EB-B8CC-03614AE92B6B.html",
-      "https://www.tesla.com/robotaxi/riderguides/cybercab/en_us/GUID-3229BCDF-16D8-447B-BCED-77E3E067AFBB.html"
+      "https://www.tesla.com/robotaxi/riderguides/cybercab/en_us/GUID-3229BCDF-16D8-447B-BCED-77E3E067AFBB.html",
+      "https://www.tesla.com/robotaxi/riderguides/cybercab/en_us/GUID-669E83C2-E7DE-40F4-9DBD-C9A32E7F6DFF.html",
+      "https://www.tesla.com/robotaxi/riderguides/cybercabCompliance/en_us/Cybercab-Compliance-Guide.pdf"
     ],
     "license":"proprietary",
     "attribution":"Tesla owner and rider guides",
@@ -101,7 +103,7 @@
     "derivatives":"no assets",
     "coverage":"Model 3 and Cybercab",
     "frequency":"by publication",
-    "use":"published dimensions and tyre sizes"
+    "use":"published dimensions, tyre sizes and measurements of the diagrams"
   },
   {
     "provider":"Wikimedia Commons",

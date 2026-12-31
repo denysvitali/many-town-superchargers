@@ -119,28 +119,52 @@ def _seat(m, x, y, bottom, scale, finish):
 
 
 def _cybercab(m):
-    # The two-seater has a full-width bulkhead and no driver controls.
+    # Two seats, a floating screen and no driver controls. The door cards
+    # leave the 1.317 m of shoulder room given in the rider guide.
+    inner = 0.6585
+
+    def dash(material, section):
+        # Sections run across the car and bow towards the seats at the middle.
+        rows = [
+            [(x - 0.030 * (1 - (j / 5) ** 2), inner * j / 5, z) for x, z in section]
+            for j in range(-5, 6)
+        ]
+        n = len(section)
+        m.mesh(
+            material,
+            [p for row in rows for p in row],
+            [
+                (n * k + i, n * k + i + 1, n * k + i + n + 1, n * k + i + n)
+                for k in range(10)
+                for i in range(n - 1)
+            ],
+        )
+
+    dash("fabric", [(1.020, 0.862), (0.860, 0.872), (0.760, 0.868), (0.722, 0.856), (0.716, 0.846)])
+    dash("duct", [(0.716, 0.846), (0.760, 0.840)])
+    dash("duct", [(0.760, 0.840), (0.700, 0.826)])
+    dash("silver", [(0.700, 0.826), (0.688, 0.822), (0.688, 0.817)])
+    dash("leather", [(0.688, 0.817), (0.684, 0.792), (0.700, 0.768)])
+    dash("duct", [(0.700, 0.768), (0.722, 0.766)])
+    dash("duct", [(0.722, 0.766), (0.708, 0.756)])
+    dash("interior", [(0.708, 0.756), (0.722, 0.690), (0.800, 0.630), (1.020, 0.610)])
+    _panel(m, "display", (0.575, 0, 0.918), (0.440, 0.286, 0.020), 0.010, tilt=0.12)
+    m.box("trim", (0.655, 0, 0.850), (0.130, 0.150, 0.080))
+
     for s in (-1, 1):
-        _seat(m, -0.118, s * 0.351, 0.435, 0.964, "leather")
-        m.box("interior", (0.065, s * 0.718, 0.599), (1.73, 0.072, 0.532))
-        m.tube(
-            "fabric",
-            [(0.065 + 1.73 * t, s * 0.68, 0.835) for t in [-0.5, 0, 0.5]],
-            0.029,
-        )
-        m.tube(
-            "silver",
-            [(0.065 + 1.73 * t, s * 0.66, 0.824) for t in [-0.5, 0, 0.5]],
-            0.003,
-        )
+        _seat(m, -0.118, s * 0.337, 0.437, 0.985, "leather")
+        m.box("interior", (0.065, s * (inner + 0.030), 0.600), (1.73, 0.060, 0.540))
+        # Padded sill, scooped card and armrest.
+        m.ellipsoid("fabric", (0.100, s * (inner + 0.020), 0.858), (0.88, 0.052, 0.030), 20, 6)
+        m.ellipsoid("duct", (0.215, s * inner, 0.690), (0.340, 0.012, 0.105), 20, 6)
+        m.ellipsoid("leather", (0.170, s * (inner - 0.018), 0.628), (0.330, 0.046, 0.040), 20, 6)
+    # Cushion bridge and console between the seats.
+    m.box("leather", (0.105, 0, 0.425), (0.440, 0.130, 0.130))
+    m.ellipsoid("leather", (0.110, 0, 0.490), (0.235, 0.070, 0.032), 16, 6)
     m.box("interior", (-0.558, 0, 0.759), (0.066, 1.26, 1.014))
-    x = 0.814
-    m.box("interior", (x, 0, 0.742), (0.338, 1.429, 0.209))
-    m.ellipsoid("fabric", (x, 0, 0.838), (0.17, 0.714, 0.038), 28, 8)
-    m.box("linen", (x - 0.18, 0, 0.786), (0.05, 1.417, 0.054))
-    m.box("black", (x - 0.204, 0, 0.809), (0.024, 1.42, 0.015))
-    m.box("trim", (x - 0.263, 0, 0.816), (0.021, 0.424, 0.216))
-    m.box("display", (x - 0.275, 0, 0.816), (0.004, 0.41, 0.20))
+    # Dome lamps on either side of the stop button.
+    m.ellipsoid("fabric", (0.150, 0, 1.318), (0.130, 0.130, 0.024), 16, 6)
+    m.ellipsoid("linen", (0.120, 0, 1.300), (0.022, 0.078, 0.009), 16, 5)
 
 
 def _panel(m, material, center, whd, r, *, tilt=0, taper=0, yaw=0):
