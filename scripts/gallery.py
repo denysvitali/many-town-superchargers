@@ -39,6 +39,12 @@ if (root / "previous-v4.png").exists():
         ("replay.1", "Revised model"),
     )
 pair(
+    "Enamel and illuminated lettering",
+    'Same camera, different lighting. The red inserts share the panel curvature. Compare the proportions with the <a href="https://voltflow.fr/medias/tesla-supercharger-v4-500-kw.webp">daylight photograph</a>. Night brightness is approximate.',
+    ("wordmark", "Daylight"),
+    ("illuminated", "Night · map lamps on"),
+)
+pair(
     "Panel and cable",
     'The red lettering follows the curved enamel. Compare the <a href="https://forum.supercharge.info/t/supercharger-arbedo-castione-switzerland/2934/4">completed installation</a> with the <a href="https://www.rexelenergy.com/uploads/1/0/4/4/10445827/tesla_supercharger_datasheet.pdf#page=4">V4 dimensions</a>. The shell profile and letter spacing are approximate.',
     ("wordmark", "many-town · fixed equipment"),

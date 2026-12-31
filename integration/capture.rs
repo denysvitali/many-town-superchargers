@@ -28,7 +28,16 @@ pub fn capture() {
             .unwrap(),
     );
     scene.charging.mapped.host = std::env::var("NODE").ok().map(|s| s.parse().unwrap());
-    scene.set_night(std::env::var_os("NIGHT").is_some());
+    // In native replay the display night flag is read only by the live
+    // lighting path. Keep map detail at full quality for the stills.
+    if std::env::var_os("NIGHT").is_some() {
+        scene.set_live_detail(LiveDetail {
+            lighting: crate::render::quality::LiveLighting::Full,
+            scale: 1.,
+            replay: true,
+        });
+        scene.set_night(true);
+    }
     let mut log = Log {
         duration: 10.,
         records: 101,
@@ -88,6 +97,20 @@ pub fn capture() {
     );
     assert!(scene.renderer().mapped(), "no detailed map");
     eprintln!("cable {:?}", scene.charging.mapped.start);
+
+    // Optional high-resolution editorial frames. Use the same map, pose,
+    // connection and camera path as the regression views.
+    if std::env::var_os("STATION_FEATURE").is_some() {
+        assert!(scene.charging.mapped.start.is_some());
+        for (eye, target) in [
+            ([-4.65, 1.18, -0.84], [-1.24, 1.04, 0.98]),
+            ([-6.55, 1.19, -3.45], [-0.62, 0.94, -0.4]),
+        ] {
+            scene.renderer.borrow_mut().camera.station_shot(eye, target);
+            scene.draw(&frame, &drive, 10100.);
+        }
+        return;
+    }
 
     let views = [
         ([-6.3, 2.35, -2.7], [-0.42, 0.77, -0.55]),

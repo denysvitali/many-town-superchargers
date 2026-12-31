@@ -113,13 +113,23 @@ def shader_section(start, end, body):
 
 
 shader_section("const FROSTED = 4u;", "\nconst TIMBER = 5u;", "\n" + cover)
-insert(
-    shader,
+shader_section(
     "out.aside = f32(b >> 16u) * 0.01;",
+    "\n    out.kind = vec3u(material,",
     """
     if (material == METAL && (a.w >> 24u) == FROSTED) {
         out.along = (along - 32768.0) / 8192.0;
         out.aside = (f32(b >> 16u) - 32768.0) / 8192.0;
+        if ((a.w & 0xf8f8f8u) == 0xe0e0e8u) {
+            let bits = ((a.w >> 10u) & 448u) | ((a.w >> 5u) & 56u) | (a.w & 7u);
+            let angle = f32(bits) * PI / 256.0;
+            let axis = vec2f(cos(angle), sin(angle));
+            let s = out.along / 0.34;
+            let slope = (0.110 * s + 0.248 * s * pow(abs(s), 6.0)) / 0.34;
+            let dir = normalize(axis + slope * vec2f(axis.y, -axis.x));
+            out.normal = vec3f(dir.x, 0., dir.y);
+            out.rgb = linear(vec3f(0.88, 0.895, 0.91));
+        }
     }""",
 )
 insert(
@@ -135,17 +145,85 @@ shader_section(
     """
     } else if (finish == FROSTED && in.kind.x == METAL) {
         let grain = finish_at(uv, 2.2).g;
-        let ink = v4_ink(panel, panel_pixel);
+        let lens = v4_lens(panel, panel_pixel);
         let base = tint(in, vec3f(0.7));
         let dirt = exp(-max(panel.y, 0.0) * 4.2);
         relief = 0.012 * grain;
         open *= 1.0 - 0.15 * dirt;
-        out.albedo = mix(base, vec3f(0.62, 0.007, 0.016), ink)
+        out.albedo = v4_diffuse(base, lens)
             * (0.94 + 0.04 * streak + 0.075 * grain - 0.12 * dirt);
-        gloss = 0.068 - 0.046 * ink;""",
+        out.glow = v4_light(lens);
+        gloss = 0.126 - 0.089 * lens.x;""",
 )
 insert(
     root.parents[1] / "map-render/src/shaders/tile.wgsl",
     "in.kind.x == METAL && finish != RIBBED",
     " && finish != FROSTED",
+)
+
+insert(
+    shader,
+    "fn fs_reflected_tile(in: TileOut) -> @location(0) vec4f {",
+    """
+    let face = vec2f(in.along, in.aside);
+    let pixel = max(length(dpdx(face)), length(dpdy(face)));
+    if (in.kind.x == METAL && in.kind.z == FROSTED) {
+        let lens = v4_lens(face, pixel);
+        return reflected_colour(in.rel, upright(in), v4_diffuse(in.rgb, lens), v4_light(lens));
+    }""",
+)
+
+# Opt-in optical finish for offline stills only. The normal pipeline has
+# neither the extra taps nor an alpha change. Never enable in the car.
+shutil.copyfile(
+    Path(__file__).resolve().parents[1] / "integration/lens.wgsl",
+    shader.with_name("lens.wgsl"),
+)
+insert(
+    shader.parents[1] / "pipelines.rs",
+    "let mut code = parts.concat();",
+    r"""
+    #[cfg(not(target_arch = "wasm32"))]
+    if let Ok(value) = std::env::var("STATION_STILL_FOCUS_M") {
+        let focus = value.parse::<f32>().expect("focus distance");
+        assert!((0.2..100.).contains(&focus));
+        let start = "return encoded(mix(c, haze_colour(ray), haze(ray, d)) + shafts(ray, d));";
+        let end = format!("let depth = (frame.clip * vec4f(rel, 1.)).w;
+            let coc = smoothstep(0.045, 0.92, abs(1. - {focus:.5} / max(0.01, depth)));
+            return vec4f(encoded(mix(c, haze_colour(ray), haze(ray, d)) + shafts(ray, d)).rgb, coc);");
+        code = code.replace(start, &end);
+        if code.contains("fn fs_finish(") {
+            code = code.replace("let c = tap(in.uv).rgb;", "let c = still(in.uv);");
+            code.push_str(include_str!("shaders/lens.wgsl"));
+        }
+    }""",
+)
+insert(
+    root.parents[1] / "map-explorer/src/camera.rs",
+    "pub fn fov(&self) -> f64 {",
+    """
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Ok(value) = std::env::var("STATION_STILL_FOV") {
+            let degrees = value.parse::<f64>().expect("vertical field of view");
+            assert!((8.0..100.).contains(&degrees));
+            return degrees.to_radians();
+        }""",
+)
+# Low, warm key against cool fill. Use the same many-town light uniforms
+# for the dome, specular response, lamp power and reflection caches.
+insert(
+    root.parents[1] / "map-explorer/src/bin/map-shot.rs",
+    '"--night" => o.light = Light::NIGHT,',
+    """
+                "--twilight" => o.light = Light {
+                    toward: glam::Vec3::new(-0.976, 0.15, -0.16),
+                    sun: glam::Vec3::new(0.34, 0.21, 0.165),
+                    sky: glam::Vec3::new(0.055, 0.090, 0.174),
+                    ground: glam::Vec3::new(0.042, 0.043, 0.066),
+                    bounce: glam::Vec3::new(0.045, 0.06, 0.09),
+                    haze: glam::Vec3::new(0.066, 0.093, 0.16),
+                    dome: glam::Vec3::new(0.18, 0.24, 0.4),
+                    lamps: 0.52, dark: 0.61, adapt: false,
+                    ..Light::NIGHT
+                },""",
 )

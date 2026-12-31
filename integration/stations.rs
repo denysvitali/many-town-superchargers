@@ -19,15 +19,23 @@ fn concrete(rgb: u32) -> Paint {
 // V4 technical sheet, metres. The shell is 680 mm across. The wider
 // envelope includes the stowed cable, which belongs to the live scene.
 fn cover(m: &mut Model<'_>, side: f64) {
-    let shell = (Material::Metal, 0xe7e8e7, Finish::Frosted);
+    // Carry the face bearing in the low three bits of each tint channel.
+    // This keeps the fallback white and lets the shader recover smooth
+    // normals despite the millimetre quantisation of the narrow facets.
+    let normal = m.along * side;
+    let a = (-normal.y)
+        .atan2(normal.x)
+        .rem_euclid(std::f64::consts::TAU);
+    let angle = (a * 512. / std::f64::consts::TAU).round() as u32 & 511;
+    let face = 0xe0e0e8 | ((angle & 448) << 10) | ((angle & 56) << 5) | (angle & 7);
     let mut prev: Option<[V; 6]> = None;
-    for i in 0..=24 {
-        let a = std::f64::consts::PI * (i as f64 / 24. - 0.5);
+    for i in 0..=32 {
+        let a = std::f64::consts::PI * (i as f64 / 32. - 0.5);
         let (s, c) = a.sin_cos();
         let y = 0.340 * s;
-        let x = 0.167 - 0.076 * s * s - 0.010 * s.powi(8);
+        let x = 0.167 - 0.055 * s * s - 0.031 * s.powi(8);
         let lo = 0.526 - 0.341 * c;
-        let hi = 1.946 - 0.020 * s * s;
+        let hi = 1.946 - 0.027 * s * s;
         // Continuous rolled returns at both ends of the enamel face.
         let ring = [
             V::new(side * 0.070, y, lo),
@@ -51,7 +59,8 @@ fn cover(m: &mut Model<'_>, side: f64) {
                         (p.z * 8192.).round() as i32,
                     ]
                 });
-                m.facet(shell, quad, true, uv);
+                let tint = if j == 2 { face } else { 0xe0e4e0 };
+                m.facet((Material::Metal, tint, Finish::Frosted), quad, true, uv);
             }
         }
         prev = Some(ring);
@@ -86,8 +95,9 @@ fn v4(m: &mut Model<'_>) {
         }
     }
     // Cable outlet on the road side, CCS cradle on the aisle side.
-    m.block(dark, [0., -0.347, 1.759], [0.126, 0.085, 0.139]);
-    m.block(trim, [0., -0.373, 1.7], [0.084, 0.066, 0.04]);
+    m.block(dark, [0., -0.343, 1.75], [0.112, 0.066, 0.144]);
+    m.block(trim, [0., -0.369, 1.748], [0.101, 0.024, 0.131]);
+    m.block(dark, [0., -0.361, 1.676], [0.08, 0.055, 0.023]);
     m.block(dark, [0., 0.329, 1.092], [0.137, 0.029, 0.245]);
     m.block(metal(0x0c1016), [0., 0.350, 1.026], [0.097, 0.014, 0.083]);
     m.block(trim, [0., 0.356, 1.137], [0.114, 0.061, 0.115]);

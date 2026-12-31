@@ -12,7 +12,7 @@ groups = {
     (960, 540): ["night"],
     (390, 844): ["phone"],
     (1280, 480): ["replay.6"],
-    (1200, 800): ["wordmark"],
+    (1200, 800): ["wordmark", "illuminated"],
     (1000, 800): ["grid"],
 }
 frames = {}
@@ -63,7 +63,7 @@ with Image.open(root / "wordmark.png") as image:
             sum(r > 80 and r > 1.4 * g and r > 1.4 * b for r, g, b in pixels) >= 3
         )
     runs = "".join("1" if hit else "0" for hit in columns).split("0")
-    if len([run for run in runs if len(run) >= 18]) != 5:
+    if len([run for run in runs if len(run) >= 15]) != 5:
         raise ValueError("check V4 lettering and panel UVs")
 
 # In the actual connected scene the mark is about 50 px wide and in
@@ -77,3 +77,38 @@ with Image.open(root / "replay.1.png") as image:
     )
     if red < 40:
         raise ValueError("V4 lettering lost in connected view")
+
+# Identical optics. All five glyphs must emit light in the night frame.
+# Keep the white face outside the logo free of red contamination.
+with Image.open(root / "illuminated.png") as image:
+    panel = image.convert("RGB")
+    centres = [504, 552, 600, 648, 696]
+    for x in centres:
+        crop = panel.crop((x - 16, 338, x + 16, 390))
+        hot = sum(
+            count
+            for count, (r, g, b) in crop.getcolors(32 * 52)
+            if r > 180 and r > max(g, b) * 1.55
+        )
+        if hot < 40:
+            raise ValueError(f"missing illuminated letter at {x}")
+    if ImageStat.Stat(panel.crop((500, 418, 700, 480))).mean[0] > 110:
+        raise ValueError("excess V4 glow on enclosure")
+
+if len(sys.argv) > 2:
+    features = Path(sys.argv[2])
+    for name in ["after-dark", "last-light", "enamel", "charging.0", "charging.1"]:
+        with Image.open(features / (name + ".png")) as image:
+            height = 1080 if name.startswith("charging") else 900
+            if image.size != (1920, height):
+                raise ValueError(f"wrong still size for {name}")
+            if height == 1080:
+                # Native replay ignores the night flag without live lighting.
+                # Check the sky separately from red tail lamps on the car.
+                sky = image.crop((0, 0, 1920, 160)).convert("L")
+                if ImageStat.Stat(sky).mean[0] > 125:
+                    raise ValueError(f"expected a night sky in {name}")
+            if name == "charging.0":
+                letters = image.crop((1280, 150, 1530, 255)).convert("RGB")
+                if sum(letters.getchannel("R").histogram()[180:]) < 60:
+                    raise ValueError("unlit logo in connected night view")

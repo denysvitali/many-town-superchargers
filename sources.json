@@ -46,6 +46,12 @@
     "redistribution":"check every regional source before export","derivatives":"per provider","coverage":"world","frequency":"by release","use":"local many-town rendering"
   },
   {
+    "provider":"Voltflow","url":"https://voltflow.fr/medias/tesla-supercharger-v4-500-kw.webp",
+    "license":"image rights unverified","attribution":"original photographer via Voltflow",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"V4 hardware","frequency":"single photograph",
+    "use":"visual comparison of letter spacing and shell proportions only"
+  },
+  {
     "provider":"Tesla via Rexel Energy","url":"https://www.rexelenergy.com/uploads/1/0/4/4/10445827/tesla_supercharger_datasheet.pdf#page=4",
     "license":"proprietary","attribution":"Tesla Supercharger datasheet, V4 post drawing",
     "redistribution":"blocked","derivatives":"factual dimensions only, no artwork",

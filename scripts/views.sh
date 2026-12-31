@@ -20,3 +20,5 @@ mkdir -p "$dest"
  --size 1000x800 --out "$dest/grid.png"
 "$shot" --maps "$store" --above-ground --at 46.23271945,9.03996356,1.65,333.6,0 \
  --size 1200x800 --out "$dest/wordmark.png"
+"$shot" --maps "$store" --above-ground --at 46.23271945,9.03996356,1.65,333.6,0 \
+ --size 1200x800 --out "$dest/illuminated.png" --night
