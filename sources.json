@@ -1,5 +1,11 @@
 [
   {
+    "provider":"Geofabrik","url":"https://download.geofabrik.de/europe.html","license":"ODbL-1.0",
+    "attribution":"© OpenStreetMap contributors, https://www.openstreetmap.org/copyright, via Geofabrik",
+    "redistribution":"with attribution and ODbL notice","derivatives":"offer derived database under ODbL",
+    "coverage":"Europe","frequency":"daily","use":"regional charge point evidence"
+  },
+  {
     "provider":"Supercharge.info","url":"https://supercharge.info/service/supercharge/allSites",
     "license":"No database grant confirmed","attribution":"Supercharge.info",
     "redistribution":"blocked","derivatives":"local research only","coverage":"world","frequency":"community edits","use":"local inventory"

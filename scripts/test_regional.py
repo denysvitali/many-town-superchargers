@@ -1,0 +1,71 @@
+import unittest
+
+from regional import is_post, reconcile, rows
+
+
+def point(node, x, y, **tags):
+    return {"node": node, "lat_lon": [y / 111132, x / 111320], "tags": tags}
+
+
+SITE = {
+    "id": "sci:1",
+    "locationId": "foo",
+    "status": "OPEN",
+    "lat_lon_e7": [0, 0],
+    "capacity": 1,
+}
+
+
+class RegionalTest(unittest.TestCase):
+    def test_no_station_centroids_or_ac(self):
+        self.assertFalse(
+            is_post({"amenity": "charging_station", "name": "Tesla Supercharger"})
+        )
+        self.assertFalse(
+            is_post(
+                {"man_made": "charge_point", "operator": "Tesla", "socket:type2": "1"}
+            )
+        )
+        self.assertTrue(
+            is_post({"man_made": "charge_point", "brand": "Tesla Supercharger"})
+        )
+
+    def test_references_and_status(self):
+        post = point(
+            5, 75, 0, website="https://www.tesla.com/findus/location/supercharger/foo"
+        )
+        joined, rejected = reconcile([SITE], {5: post})
+        self.assertEqual(joined["sci:1"]["review"], [])
+        self.assertFalse(rejected)
+        for site in [
+            SITE | {"status": "PLAN"},
+            SITE | {"locationId": "bar"},
+            SITE | {"lat_lon_e7": [20000, 0]},
+        ]:
+            self.assertFalse(reconcile([site], {5: post})[0])
+
+    def test_no_proximity_guess_between_sites(self):
+        other = SITE | {"id": "sci:2", "locationId": "bar", "lat_lon_e7": [1000, 0]}
+        posts = {1: point(1, 0, 2)}
+        self.assertFalse(reconcile([SITE, other], posts)[0])
+        self.assertIn("proximity match", reconcile([SITE], posts)[0]["sci:1"]["review"])
+
+    def test_duplicate_or_multi_stall_points(self):
+        self.assertFalse(reconcile([SITE], {1: point(1, 0, 1), 2: point(2, 0, 1.5)})[0])
+        self.assertFalse(reconcile([SITE], {1: point(1, 0, 1, capacity="10")})[0])
+
+    def test_rows_are_separate_across_gaps_and_decks(self):
+        posts = [
+            point(i + 10 * j, 3 * i, y, level=l)
+            for j, (y, l) in enumerate([(0, "0"), (7, "0"), (0, "1")])
+            for i in [0, 1, 2, 5, 6, 7]
+        ]
+        self.assertEqual(len(rows(posts)), 6)
+        self.assertEqual(rows(posts), rows(posts[::-1]))
+        self.assertEqual(rows(posts[:2]), [])
+
+    def test_large_rows(self):
+        for size in (4, 12, 32, 64, 128):
+            self.assertEqual(
+                len(rows([point(i, 3 * i, 0) for i in range(size)])[0]["nodes"]), size
+            )

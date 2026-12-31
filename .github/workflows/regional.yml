@@ -1,0 +1,64 @@
+name: Regional OSM
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/regional.yml]
+  schedule:
+    - cron: '37 2 3 * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: regional-osm
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    strategy:
+      max-parallel: 2
+      fail-fast: false
+      matrix:
+        regions:
+          - germany austria belgium liechtenstein luxembourg switzerland
+          - france spain portugal malta cyprus
+          - united-kingdom ireland-and-northern-ireland netherlands denmark sweden finland norway iceland
+          - italy greece bulgaria romania croatia slovenia hungary slovakia czech-republic poland lithuania latvia estonia
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install -r requirements.txt
+          scripts/extract.sh ${{ matrix.regions }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: osm-${{ strategy.job-index }}
+          path: out/osm-public/points/*.json
+          if-no-files-found: error
+          retention-days: 2
+  audit:
+    needs: extract
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: osm-*
+          path: out/points
+          merge-multiple: true
+      - run: |
+          pip install -r requirements.txt
+          scripts/update.sh
+          test "$(find out/points -name '*.json' | wc -l)" = 32
+          python scripts/regional.py out/points/*.json
+          cat out/regional.md >> "$GITHUB_STEP_SUMMARY"
+          cp sources.json out/regional.md out/points/
+          cd out/points
+          sha256sum *.json regional.md > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: osm-points-v1-${{ github.run_id }}
+          path: out/points/
+          if-no-files-found: error

@@ -1,0 +1,311 @@
+"""Extract public OSM point evidence, then join it to a private discovery index."""
+
+import argparse
+import hashlib
+import json
+import math
+from collections import defaultdict
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import osmium
+
+FIELDS = (
+    "ref",
+    "ref:tesla",
+    "ref:supercharge_info",
+    "ref:EU:EVSE",
+    "website",
+    "brand",
+    "brand:wikidata",
+    "operator",
+    "network",
+    "name",
+    "capacity",
+    "direction",
+    "orientation",
+    "level",
+    "covered",
+    "surface",
+    "socket:tesla_supercharger",
+    "socket:tesla_supercharger_ccs",
+    "socket:type2_combo",
+    "socket:type2_combo:output",
+    "wheelchair",
+)
+ACTIVE = {"OPEN", "EXPANDING", "CLOSED_TEMP"}
+
+
+def tesla_id(t):
+    try:
+        url = urlsplit(t.get("website", ""))
+    except ValueError:
+        return t.get("ref:tesla")
+    if url.hostname in {"www.tesla.com", "tesla.com"} and "/supercharger/" in url.path:
+        return url.path.rstrip("/").split("/")[-1]
+    return t.get("ref:tesla")
+
+
+def is_post(tags):
+    if tags.get("man_made") != "charge_point":
+        return False
+    text = " ".join(
+        tags.get(k, "") for k in ("name", "brand", "operator", "network")
+    ).lower()
+    return bool(
+        tesla_id(tags)
+        or tags.get("brand:wikidata") == "Q17089620"
+        or ("tesla" in text and "supercharger" in text)
+        or any(
+            tags.get(k, "0").isdecimal() and int(tags.get(k, "0")) > 0
+            for k in ("socket:tesla_supercharger", "socket:tesla_supercharger_ccs")
+        )
+    )
+
+
+def write(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, sort_keys=True, separators=(",", ":")) + "\n")
+    tmp.replace(path)
+
+
+def extract(source, dest):
+    # Native filtering before crossing into Python. No location index or way geometry.
+    with source.open("rb") as f:
+        digest = hashlib.file_digest(f, "sha256").hexdigest()
+    proc = osmium.FileProcessor(source, osmium.osm.NODE).with_filter(
+        osmium.filter.TagFilter(("man_made", "charge_point"))
+    )
+    posts = []
+    for n in proc:
+        t = dict(n.tags)
+        if is_post(t):
+            posts.append(
+                {
+                    "node": n.id,
+                    "version": n.version,
+                    "lat_lon": [n.location.lat, n.location.lon],
+                    "tags": {k: t[k] for k in FIELDS if k in t},
+                }
+            )
+    write(
+        dest,
+        {
+            "version": 1,
+            "source": source.name,
+            "sha256": digest,
+            "timestamp": proc.header.get("osmosis_replication_timestamp"),
+            "license": "ODbL-1.0",
+            "attribution": "© OpenStreetMap contributors, https://www.openstreetmap.org/copyright",
+            "posts": sorted(posts, key=lambda p: p["node"]),
+        },
+    )
+    print(source, len(posts), flush=True)
+
+
+def xy(origin, p):
+    lat, lon = origin
+    return ((p[1] - lon) * 111320 * math.cos(math.radians(lat)), (p[0] - lat) * 111132)
+
+
+def rows(posts):
+    """Maximal straight runs. Their unsigned axes never imply bay direction."""
+    if len(posts) < 3:
+        return []
+    pts = {p["node"]: xy(posts[0]["lat_lon"], p["lat_lon"]) for p in posts}
+    levels = {p["node"]: p["tags"].get("level") for p in posts}
+    choices = set()
+    for i, (x, y) in pts.items():
+        for j, (u, v) in pts.items():
+            d = math.hypot(u - x, v - y)
+            if j <= i or levels[i] != levels[j] or not 1.8 <= d <= 4.6:
+                continue
+            c, s = (u - x) / d, (v - y) / d
+            line = sorted(
+                ((a - x) * c + (b - y) * s, k)
+                for k, (a, b) in pts.items()
+                if levels[k] == levels[i] and abs((a - x) * s - (b - y) * c) < 0.28
+            )
+            run = []
+            last = None
+            for along, k in line:
+                if last is not None and not 1.8 <= along - last <= 4.6:
+                    run = []
+                run.append(k)
+                last = along
+                if len(run) >= 3:
+                    choices.add(min(tuple(run), tuple(reversed(run))))
+    result = []
+    used = set()
+    for run in sorted(choices, key=lambda a: (-len(a), a)):
+        if used.intersection(run):
+            continue
+        used.update(run)
+        x, y = pts[run[0]]
+        u, v = pts[run[-1]]
+        result.append(
+            {
+                "nodes": run,
+                "axis_deg": round(math.degrees(math.atan2(u - x, v - y)) % 180, 2),
+                "confidence": "derived",
+            }
+        )
+    return result
+
+
+def reconcile(stations, points):
+    refs = defaultdict(set)
+    grid = defaultdict(set)
+    sites = {s["id"]: s for s in stations}
+    origins = {}
+    for key, s in sites.items():
+        if not s.get("lat_lon_e7"):
+            continue
+        a, b = origins[key] = [v / 1e7 for v in s["lat_lon_e7"]]
+        grid[math.floor(a * 100), math.floor(b * 100)].add(key)
+        if s.get("locationId"):
+            refs[s["locationId"]].add(key)
+    groups = defaultdict(list)
+    rejected = []
+    for node, p in sorted(points.items()):
+        tags = p["tags"]
+        pos = p["lat_lon"]
+        a, b = [math.floor(v * 100) for v in pos]
+        ids = set()
+        for i in range(a - 1, a + 2):
+            for j in range(b - 1, b + 2):
+                ids.update(grid.get((i, j), ()))
+        near = sorted((math.hypot(*xy(origins[k], pos)), k) for k in ids)
+        explicit = tesla_id(tags)
+        sci = tags.get("ref:supercharge_info")
+        reason = None
+        if tags.get("capacity", "1") != "1":
+            reason = "capacity is not one"
+        elif explicit or sci:
+            keys = refs.get(explicit, set()) if explicit else {"sci:" + sci}
+            if sci:
+                keys = keys.intersection({"sci:" + sci})
+            if len(keys) != 1 or not keys.issubset(origins):
+                reason = "unknown or conflicting references"
+            else:
+                key = next(iter(keys))
+                if math.hypot(*xy(origins[key], pos)) > 180:
+                    reason = "reference too far"
+        elif (
+            not near
+            or near[0][0] > 50
+            or (len(near) > 1 and near[1][0] - near[0][0] < 35)
+        ):
+            reason = "ambiguous or distant"
+        else:
+            key = near[0][1]
+        if not reason and sites[key]["status"] not in ACTIVE:
+            reason = "inactive inventory record"
+        if reason:
+            rejected.append([node, reason])
+            continue
+        groups[key].append(
+            dict(p, association="derived" if explicit or sci else "estimated")
+        )
+    joined = {}
+    for key, posts in sorted(groups.items()):
+        issues = []
+        if len(posts) != sites[key].get("capacity"):
+            issues.append("individual post count differs from capacity")
+        if any(p["association"] == "estimated" for p in posts):
+            issues.append("proximity match")
+        if any(
+            p["tags"].get("level") == q["tags"].get("level")
+            and math.hypot(*xy(p["lat_lon"], q["lat_lon"])) < 0.7
+            for i, p in enumerate(posts)
+            for q in posts[:i]
+        ):
+            rejected.extend([p["node"], "coincident posts"] for p in posts)
+            continue
+        joined[key] = {"posts": posts, "rows": rows(posts), "review": issues}
+    return joined, rejected
+
+
+def join(folder, inputs):
+    inventory = json.loads((folder / "inventory.json").read_text())
+    points = {}
+    sources = []
+    for f in sorted(inputs):
+        doc = json.loads(f.read_text())
+        if (
+            doc["version"] != 1
+            or doc["license"] != "ODbL-1.0"
+            or not doc["attribution"]
+        ):
+            raise ValueError(f"unrecognized extract {f}")
+        for p in doc.pop("posts"):
+            old = points.get(p["node"])
+            if old and old["version"] == p["version"] and old != p:
+                raise ValueError(f"conflicting OSM node {p['node']}")
+            if not old or old["version"] < p["version"]:
+                points[p["node"]] = p
+        sources.append(doc)
+    joined, rejected = reconcile(inventory["stations"], points)
+    write(
+        folder / "matches.json",
+        {
+            "version": 1,
+            "inventory": inventory["sha256"],
+            "sources": sources,
+            "sites": joined,
+            "rejected": rejected,
+        },
+    )
+    report = [
+        "# Regional point audit",
+        "",
+        "Country|Sites with points|Reference only¹|Individual points|Derived rows|Review",
+        ":--|--:|--:|--:|--:|--:",
+    ]
+    totals = [0] * 5
+    for code in sorted(json.loads(Path("countries.json").read_text())):
+        sites = [
+            joined[s["id"]]
+            for s in inventory["stations"]
+            if s["country"] == code and s["id"] in joined
+        ]
+        counts = [
+            len(sites),
+            sum(all(p["association"] == "derived" for p in s["posts"]) for s in sites),
+            sum(len(s["posts"]) for s in sites),
+            sum(len(s["rows"]) for s in sites),
+            sum(bool(s["review"]) for s in sites),
+        ]
+        totals = [x + y for x, y in zip(totals, counts)]
+        if sites:
+            report.append(code + "|" + "|".join(map(str, counts)))
+    report += [
+        "Total|" + "|".join(map(str, totals)),
+        "",
+        f"{len(rejected)} points withheld. ¹Every point at the site has a matching identifier. Others include proximity candidates. This audit counts observed points, not render-ready installations. Row axes have no facing direction.",
+        "",
+        "© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via [Geofabrik](https://download.geofabrik.de/). Local reconciliation with Supercharge.info.",
+        "",
+    ]
+    report.extend(
+        f"* {d['source']} · {d['timestamp']} · `{d['sha256']}`" for d in sources
+    )
+    (folder / "regional.md").write_text("\n".join(report) + "\n")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out", type=Path, default=Path("out"))
+    parser.add_argument("inputs", nargs="+", type=Path)
+    args = parser.parse_args()
+    inputs = []
+    for src in args.inputs:
+        if src.name.endswith(".osm.pbf"):
+            file = args.out / "points" / (src.name.removesuffix(".osm.pbf") + ".json")
+            extract(src, file)
+            inputs.append(file)
+        else:
+            inputs.append(src)
+    if (args.out / "inventory.json").exists():
+        join(args.out, inputs)
