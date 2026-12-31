@@ -674,7 +674,7 @@ def _jamb(x, s):
 
 
 def _wheelhouse(m, xs, s, a):
-    m.wheel((a, s * 0.792, 0.335), 0.335, 0.235, "model3")
+    m.wheel((a, s * 0.792, 0.335), 0.335, 0.241, "model3")
     # Parameterise the full annulus by angle. Ordinary vertical sampling
     # loses the bevel where the fender runs down the sides of the tyre.
     angles = [((x - a) / _ARCH, 0.0) for x in xs if a - _ARCH <= x <= a + _ARCH]
