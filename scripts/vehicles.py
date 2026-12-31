@@ -23,7 +23,7 @@ FINISH = {
     "bezel": ("15181c", 0.44, 0.215),
     "marker": ("8e0812", 0.23, 0.18),
     "silver": ("b9bec5", 0.85, 0.235),
-    "alloy": ("cccccc", 0.83, 0.233),
+    "alloy": ("c6c6c3", 0.72, 0.294),
     "lens": ("1b2d34", 0.07, 0.06),
     "prism": ("c62620", 0.32, 0.19),
     "lightpipe": ("ff760a", 0.12, 0.18),
@@ -46,6 +46,7 @@ FINISH = {
     "side_screen": ("203138", 0.15, 0.105),
     "rear_screen": ("202831", 0.14, 0.135),
     "sunroof": ("131921", 0.21, 0.11),
+    "friction": ("92918f", 0.81, 0.70),
     "rotor": ("67676a", 0.72, 0.47),
     "gap": ("282a2e", 0.13, 0.48),
     "handle": ("141518", 0.0, 0.54),
@@ -314,6 +315,7 @@ class Model:
         materials = []
         names = []
         images = []
+        wheel_maps = None
 
         def texture(png):
             data.extend(b"\0" * (-len(data) % 4))
@@ -321,6 +323,8 @@ class Model:
             views.append({"buffer": 0, "byteOffset": len(data), "byteLength": len(png)})
             data.extend(png)
             return {"index": len(images) - 1}
+
+        shared = {}
 
         def stream(values, indices=False):
             n = len(values)
@@ -336,6 +340,13 @@ class Model:
                 size = len(values[0])
                 pack = struct.Struct(f"<{size}f").pack
                 data.extend(b"".join(pack(*p) for p in values))
+            # Reuse identical streams on matching wheel assemblies. Each node
+            # still has its own pivot for independent animation.
+            key = (0 if indices else size, n, bytes(data[length:]))
+            if key in shared:
+                del data[length:]
+                return shared[key]
+            shared[key] = len(access)
             acc = {
                 "bufferView": len(views),
                 "componentType": (5123 if small else 5125) if indices else 5126,
@@ -392,7 +403,7 @@ class Model:
                         strength, spread = {
                             "paint": (0.97, 0.072),
                             "lens": (0.55, 0.054),
-                            "alloy": (0.46, 0.145),
+                            "alloy": (0.41, 0.18),
                             "marker": (0.68, 0.075),
                         }[mat]
                         material["extensions"] = {
@@ -401,8 +412,10 @@ class Model:
                                 "clearcoatRoughnessFactor": spread,
                             }
                         }
-                    if mat == "compound":
-                        colour, orm, normal = map(texture, nova.compound())
+                    if mat in ("compound", "friction"):
+                        if wheel_maps is None:
+                            wheel_maps = tuple(map(texture, nova.compound()))
+                        colour, orm, normal = wheel_maps
                         pbr["baseColorTexture"] = colour
                         pbr["metallicRoughnessTexture"] = orm
                         material["occlusionTexture"] = {**orm, "strength": 0.53}

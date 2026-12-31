@@ -6,6 +6,7 @@ from functools import lru_cache
 from math import cos, dist, exp, hypot, pi, sin
 
 import cabin
+import panels
 from loft import camber, sections, spline
 
 # Longitudinal stations from the side and overhead photos. The roof spans
@@ -688,9 +689,10 @@ def _body(m):
     xs.update(_wing_x(609 * t) for t in _steps(54) if 609 * t > _JAMB)
     xs.add(_wing_x(_FENDER))
     xs = sorted(x for x in xs if x <= _FRONT)
+    hood = []
     _canopy(m, xs)
     for s in (-1, 1):
-        _forebody(m, xs, s)
+        hood.extend(_forebody(m, xs, s))
         _front(m, _lens_steps(xs), s)
         for a in _AXLES:
             _wheelhouse(m, xs, s, a)
@@ -723,7 +725,7 @@ def _body(m):
                     [
                         [
                             (_bottom(x, y, z), y, z)
-                            for t in _steps(4)
+                            for t in _steps(1)
                             for y in [_mix(row[0][1], s * 0.614, t)]
                         ]
                         for x, row in zip(stations, rows)
@@ -750,7 +752,7 @@ def _body(m):
                 ]
             )
         _grid(m, "trim", sill, s > 0)
-    for lo, hi, n in [(-_END, -1.81, 16), (-1.81, _FRONT, 1)]:
+    for lo, hi, n in [(-_END, -1.81, 8), (-1.81, _FRONT, 1)]:
         stations = [lo] + [x for x in xs if lo < x < hi] + [hi]
         _grid(
             m,
@@ -796,6 +798,9 @@ def _body(m):
             rows[-1] + [_flank(x, 0, s)],
             [(i, 6, i + 1)[::-s] for i in range(5)],
         )
+    # Continue around the leading edge as one continuous seam.
+    main = hood[0][::-1] + hood[2][1:]
+    return [main, hood[1], hood[3]]
 
 
 def _line(m, material, points, radius):
@@ -943,7 +948,7 @@ def _canopy(m, xs):
                 p, q, r = (_mix(l, h, t) for l, h in zip(a, b))
                 return p, q + s * 0.009 * t * (1 - t), r + 0.025 * t * (1 - t) * edge
 
-            _grid(m, "paint", [[rail(x, t) for t in _steps(3)] for x in run], (s > 0) != bool(edge))
+            _grid(m, "paint", [[rail(x, t) for t in _steps(2)] for x in run], (s > 0) != bool(edge))
 
             # Flush satin exterior strips, narrow rubber reveal on the glass.
             def seal(x, q, s=s, edge=edge):
@@ -958,7 +963,7 @@ def _canopy(m, xs):
             _grid(
                 m,
                 "black",
-                [[seal(x, q) for q in (-0.009, 0, 0.009, 0.014)] for x in run],
+                [[seal(x, q) for q in (-0.009, 0, 0.014)] for x in run],
                 (s > 0) == bool(edge == 0),
             )
             _line(m, "trim", [seal(x, -0.008) for x in run], 0.0023)
@@ -1014,23 +1019,28 @@ def _canopy(m, xs):
 def _doors(m, s):
     # Door shuts run from the window aperture across the shoulder, then
     # around the rear haunch. All of the lines follow the door relief.
+    paths = []
     for x, lean, path in [
         (
             -1.262,
             -0.003,
             [
-                (0.305, -0.724),
-                (0.322, -0.790),
-                (0.357, -0.849),
-                (0.403, -0.893),
-                (0.533, -0.992),
-                (0.696, -1.105),
-                (0.814, -1.188),
+                (0.305, -0.686),
+                (0.322, -0.754),
+                (0.357, -0.806),
+                (0.403, -0.853),
+                (0.533, -0.965),
+                (0.696, -1.094),
+                (0.814, -1.187),
                 (0.857, -1.225),
             ],
         ),
-        (-0.231, 0.047, [(0.287, -0.178), (0.441, -0.169), (0.698, -0.161), (0.805, -0.184)]),
-        (0.917, 0.069, [(0.262, 0.943), (0.447, 0.974), (0.652, 0.999), (0.742, 0.986)]),
+        (
+            -0.222,
+            0.032,
+            [(0.287, -0.183), (0.441, -0.174), (0.59, -0.175), (0.705, -0.18), (0.805, -0.19)],
+        ),
+        (0.917, 0.052, [(0.262, 0.943), (0.447, 0.96), (0.652, 0.97), (0.742, 0.969)]),
     ]:
         if x < -1:
             # The rear door shut turns at the light-catching edge of the
@@ -1042,36 +1052,31 @@ def _doors(m, s):
         else:
 
             def along(t, x=x, lean=lean):
-                return x + lean * (1 - t)
+                return x + lean * (1 - t) + (0.019 if x > 0 else 0.004) * sin(pi * t)
 
         tip = along(0)
-        seam = [_flank(along(t), t, s, 0.0015) for t in reversed(_steps(14))]
-        a, b = seam[0], _pane(x, 0, s, 0.002)
+        seam = [_flank(along(t), t, s) for t in reversed(_steps(14))]
+        a, b = seam[0], _pane(x, 0, s)
         seam[:0] = [b, tuple(_mix(v, w, 0.46) for v, w in zip(b, a))]
         top = _section(tip)[4]
         path[-1] = (top, tip)
         seam.extend(
-            _side(_curve(path, z)[0], z, s, 0.0015)
+            _side(_curve(path, z)[0], z, s)
             for t in _steps(46)[1:]
             for z in [_mix(top, path[0][0], t)]
         )
-        _line(m, "gap", seam, 0.00165)
-    _line(
-        m,
-        "gap",
-        [_side(_mix(-0.724, 0.943, t), _mix(0.305, 0.262, t), s, 0.0016) for t in _steps(55)],
-        0.0016,
+        paths.append(seam)
+    paths.append([_side(_mix(-0.686, 0.943, t), _mix(0.305, 0.262, t), s) for t in _steps(55)])
+    paths.append(
+        [_side(_mix(0.943, _AXLES[1] - _RIM, t), _mix(0.262, 0.26, t), s) for t in _steps(15)]
     )
-
-    # The forward wing meets the same sill extrusion as the doors.
-    _line(
+    panels.recess(
         m,
-        "gap",
-        [
-            _side(_mix(0.943, _AXLES[1] - _RIM, t), _mix(0.262, 0.26, t), s, 0.0016)
-            for t in _steps(15)
-        ],
-        0.0015,
+        paths,
+        ((1, 0, 0), (0, -0.36 * s, 0.933)),
+        lambda x, y, z: (s * y > 0.568) & (z < 1.23),
+        width=0.0031,
+        roll=0.002,
     )
 
     # The narrow lever flares at the rear. Locate each independently of
@@ -1553,7 +1558,7 @@ def _forebody(m, xs, s):
     )
     front = lead + [-42, -28, -14] + ds
     face = [d for d in front if d <= _JAMB]
-    levels = (0, 0.005, 0.012, 0.035, 0.076, 0.13, 0.24, 0.49, 0.78, 0.918, 0.99, 1)
+    levels = (0, 0.012, 0.035, 0.076, 0.13, 0.24, 0.49, 0.78, 0.918, 0.99, 1)
     stations, lower = _lower_face(m, face[:-1], s)
     _grid(m, "paint", lower, s < 0)
     apron = [[_bumper(d, t, s) for t in levels] for d in face[:-1]]
@@ -1564,7 +1569,7 @@ def _forebody(m, xs, s):
     m.mesh("black", [(_FRONT, 0, 0.193), *rim], [(0, i, i + 1)[::-s] for i in range(1, len(rim))])
     # Sample either side of the transverse crease before the broader
     # convex face. This limits the roll of the highlight to the pressed edge.
-    over = [[_apron(d, t, s) for t in (0, 0.024, 0.08, 0.21, 0.42, 0.68, 1)] for d in front]
+    over = [[_apron(d, t, s) for t in (0, 0.032, 0.135, 0.38, 0.68, 1)] for d in front]
     _grid(m, "paint", over, s < 0)
     run = ds + sorted([_wing_d(x) for x in xs if 1.064 < x < _wing_x(_FENDER)]) + [_COWL]
     _grid(m, "paint", [[_hood(d, u, s) for u in hood_ts] for d in run], s > 0)
@@ -1578,19 +1583,12 @@ def _forebody(m, xs, s):
     _grid(m, "paint", side, s > 0)
     _bridge(m, [_wing(run[-2], t, s) for t in small], [_wing(_COWL, t, s) for t in last], s > 0)
 
-    _line(
-        m,
-        "gap",
-        [_hood(0, u, s, 0.0008) for u in hood_ts] + [_hood(d, 1, s, 0.0008) for d in run[1:]],
-        0.0017,
-    )
-    # The short return above the lamp continues around the top of the wing.
-    _line(
-        m,
-        "gap",
-        [_lerp(_hood(79, 1, s, 0.0013), _lens(79, 0, s, 1.5), t) for t in _steps(4)],
-        0.0014,
-    )
+    # Return the two cut paths so the adjacent panels can share the
+    # reflection across the rolled edge before opening the joint.
+    return [
+        [_hood(0, u, s) for u in hood_ts] + [_hood(d, 1, s) for d in run[1:]],
+        [_hood(79, 1, s), _lens(79, 0, s)],
+    ]
 
 
 def _front(m, stations, s):
@@ -1600,7 +1598,7 @@ def _front(m, stations, s):
         return _lens(d, t, s, lift - 8.5)
 
     _grid(m, "lens", [[_lens(d, v, s) for v in _steps(7)] for d in stations], s > 0)
-    _grid(m, "optic", [[lens(d, v) for v in _steps(4)] for d in stations], s > 0)
+    _grid(m, "optic", [[lens(d, v) for v in _steps(3)] for d in stations], s > 0)
     for edge in (0, 1):
         _grid(
             m,
@@ -1992,12 +1990,12 @@ def _rear(m, s):
         (0.929, 0.827, 0.855),
         (0.966, 0.826, 0.854),
     ]
-    for path, n, end in [(upper, 86, _CUT - 0.006 if s == 1 else 1.337), (lower, 23, 0.966)]:
+    for path, n, end in [(upper, 72, _CUT - 0.006 if s == 1 else 1.337), (lower, 19, 0.966)]:
         _grid(
             m,
             "optic",
             [
-                [lamp(u, _mix(*_curve(path, u), v)) for v in _steps(6)]
+                [lamp(u, _mix(*_curve(path, u), v)) for v in _steps(4)]
                 for t in _steps(n)
                 for u in [_mix(path[0][0], end, t)]
             ],
@@ -2193,8 +2191,8 @@ def _rear(m, s):
         f = (1 - v) ** 2
         return p[0] - 0.004 * f, p[1] + s * 0.001 * f * _ramp((t - 0.38) / 0.58), p[2]
 
-    arc = [0.93 * t for t in _steps(80)]
-    _grid(m, "trim", [[skirt(t, v) for v in _steps(10)] for t in arc], s > 0)
+    arc = [0.93 * t for t in _steps(55)]
+    _grid(m, "trim", [[skirt(t, v) for v in _steps(5)] for t in arc], s > 0)
 
     # A narrow rolled edge turns down from the black valance at both corners.
     _line(m, "trim", [skirt(q, 1, 0.008) for q in arc], 0.0045)
@@ -2411,8 +2409,16 @@ def _badges(m):
 
 def build(m):
     """Build the Highland once for both exterior finishes."""
-    _body(m)
+    hood = _body(m)
     m.join_normals("paint")
+    panels.recess(
+        m,
+        hood,
+        ((0.921, 0, -0.39), (0, 1, 0)),
+        lambda x, y, z: (x > 1.03) & (z > 0.54),
+        width=0.0033,
+        roll=0.0015,
+    )
     for s in (-1, 1):
         _doors(m, s)
         _rear(m, s)

@@ -119,57 +119,150 @@ def _panel(m, material, center, whd, r, *, tilt=0, taper=0, yaw=0):
 
 
 def _headliner(m):
-    # The thin headlining dips towards each cant rail and wraps over the
-    # leading edge of the panoramic roof, behind the camera mount.
-    _loft(
-        m,
-        "fabric",
+    # The header and visors follow the crown of the glass. Recess the central
+    # console between the visors and wrap the ends behind the A-pillar garnish.
+    def header(section, width, finish):
+        rows = []
+        for j in range(-8, 9):
+            t = j / 8
+            rows.append([(x - 0.02 * t * t, width * t, z - 0.032 * t * t) for x, z in section])
+        _loft(m, finish, rows)
+
+    header(
         [
-            [
-                (x, 0.59 * t, z - 0.034 * t * t)
-                for x, z in (
-                    (0.051, 1.327),
-                    (0.089, 1.359),
-                    (0.205, 1.327),
-                    (0.241, 1.298),
-                    (0.203, 1.279),
-                    (0.089, 1.298),
-                )
-            ]
-            for t in [j / 7 for j in range(-7, 8)]
+            (0.024, 1.342),
+            (0.053, 1.369),
+            (0.193, 1.345),
+            (0.259, 1.315),
+            (0.256, 1.291),
+            (0.222, 1.286),
+            (0.088, 1.319),
         ],
+        0.598,
+        "fabric",
     )
-    m.box("trim", (0.159, 0, 1.298), (0.124, 0.175, 0.057))
-    for s in (-1, 1):
-        m.ellipsoid("linen", (0.133, s * 0.325, 1.283), (0.09, 0.212, 0.015), 16, 6)
-        m.ellipsoid("display", (0.171, s * 0.052, 1.271), (0.013, 0.014, 0.004), 10, 4)
+    header(
+        [
+            (0.167, 1.347),
+            (0.263, 1.329),
+            (0.315, 1.318),
+            (0.301, 1.291),
+            (0.246, 1.283),
+            (0.171, 1.299),
+        ],
+        0.603,
+        "duct",
+    )
+    # Rear crossbar sits just forward of the break between the roof panels.
+    header(
+        [
+            (-0.811, 1.386),
+            (-0.787, 1.407),
+            (-0.721, 1.41),
+            (-0.692, 1.393),
+            (-0.727, 1.363),
+            (-0.791, 1.362),
+        ],
+        0.561,
+        "fabric",
+    )
+    m.ellipsoid("fabric", (0.139, 0, 1.309), (0.111, 0.112, 0.042), 16, 6)
+    for side in (-1, 1):
+        visor = []
+        for t in (-1, -0.93, -0.63, 0.63, 0.93, 1):
+            y = 0.327 + side * 0.212 * t
+            a = 0.072 if abs(t) == 1 else 0.089
+            z = 1.286 - 0.09 * y * y
+            visor.append(
+                [
+                    (0.125 + dx, side * y, z + dz - 0.217 * dx)
+                    for dx, dz in [
+                        (-a, 0),
+                        (-a + 0.01, 0.014),
+                        (a, 0.015),
+                        (a, 0),
+                        (a - 0.012, -0.006),
+                        (-a + 0.012, -0.006),
+                    ]
+                ]
+            )
+        _loft(m, "fabric", visor)
+        m.ellipsoid("display", (0.155, side * 0.052, 1.271), (0.017, 0.018, 0.005), 10, 4)
 
 
 def _mirror(m):
-    # Staggered section depths keep the camera pod under the raked screen.
-    _loft(
-        m,
-        "black",
-        [
-            [(x, -w * 0.85, z - 0.031), (x, w * 0.85, z - 0.031), (x, w, z), (x, -w, z)]
-            for x, w, z in (
-                (0.188, 0.106, 1.326),
-                (0.288, 0.094, 1.306),
-                (0.384, 0.076, 1.271),
-                (0.433, 0.061, 1.254),
-            )
-        ],
-    )
-    m.tube("trim", [(0.382, 0, 1.25), (0.346, 0, 1.244)], 0.013)
-    _panel(m, "trim", (0.333, 0, 1.247), (0.199, 0.064, 0.021), 0.014, taper=0.11, yaw=0.12)
+    # Section stations follow the underside of the curved windshield. The
+    # camera cover is flush with it at the perimeter, hollow ahead of the optics.
+    rows = []
+    for x, w, z, depth in [
+        (0.155, 0.071, 1.357, 0.056),
+        (0.216, 0.099, 1.349, 0.082),
+        (0.285, 0.105, 1.333, 0.082),
+        (0.333, 0.099, 1.318, 0.073),
+        (0.372, 0.088, 1.304, 0.059),
+        (0.401, 0.071, 1.294, 0.043),
+        (0.436, 0.059, 1.281, 0.025),
+        (0.478, 0.051, 1.265, 0.008),
+    ]:
+        rows.append(
+            [
+                (x, w * t, z + depth * v)
+                for t, v in [
+                    (-0.99, -0.11),
+                    (-0.91, -0.57),
+                    (-0.77, -0.85),
+                    (-0.52, -0.97),
+                    (0, -1),
+                    (0.52, -0.97),
+                    (0.77, -0.85),
+                    (0.91, -0.57),
+                    (0.99, -0.11),
+                    (0.94, 0),
+                    (-0.94, 0),
+                ]
+            ]
+        )
+    # Recess the leading portion so the two optics have a clear view.
+    for j in range(4, len(rows)):
+        bottom = min(p[2] for p in rows[j])
+        rows[j] = [(x, y, bottom + 0.41 * (z - bottom)) for x, y, z in rows[j]]
+    _loft(m, "duct", rows)
+    for side in (-1, 1):
+        y = side * 0.027
+        m.tube("trim", [(0.350, y, 1.288), (0.374, y, 1.288)], 0.014, 12)
+        m.ellipsoid("optic", (0.374, y, 1.288), (0.005, 0.012, 0.012), 12, 5)
+        m.ellipsoid("projector", (0.379, y, 1.288), (0.002, 0.007, 0.007), 10, 4)
+
+    # Neck, friction joint and a frameless mirror with rolled housing.
+    m.tube("trim", [(0.286, 0, 1.265), (0.277, 0, 1.247), (0.251, 0, 1.241)], 0.012, 10)
+    m.ellipsoid("black", (0.247, 0, 1.240), (0.017, 0.016, 0.016), 10, 5)
+    rows = []
+    for dx, w, h in [
+        (0, 0.103, 0.034),
+        (0.004, 0.105, 0.035),
+        (0.009, 0.105, 0.035),
+        (0.017, 0.10, 0.033),
+        (0.026, 0.083, 0.028),
+        (0.035, 0.034, 0.017),
+        (0.036, 0.019, 0.015),
+    ]:
+        row = []
+        for j in range(24):
+            t = tau * j / 24
+            v = h * _power(sin(t), 0.43)
+            u = (w + 0.104 * v) * _power(cos(t), 0.38)
+            row.append((0.208 + dx + 0.123 * u + 0.061 * v, u, 1.244 + v))
+        rows.append(row)
+    _loft(m, "black", rows)
     _panel(
         m,
-        "chrome",
-        (0.331, 0, 1.247),
-        (0.191, 0.056, 0.003),
-        0.011,
-        taper=0.11,
-        yaw=0.12,
+        "mirror",
+        (0.206, 0, 1.244),
+        (0.199, 0.063, 0.003),
+        0.014,
+        tilt=0.061,
+        taper=0.104,
+        yaw=0.123,
     )
 
 
@@ -185,7 +278,27 @@ def _wheel(m):
 
     m.steering(at(0, 0), 0.318)
     m.tube("leather", [rim(tau * i / 48) for i in range(49)], 0.018, 10)
+    # Thumb grips flow into the switches. The split lower spoke has a satin lip.
+    m.tube(
+        "brushed",
+        [at(-0.033, -0.139, -0.003), at(0, -0.143, -0.003), at(0.033, -0.139, -0.003)],
+        0.006,
+        6,
+    )
     for s in (-1, 1):
+        m.tube(
+            "leather", [at(s * 0.139, 0.015), at(s * 0.147, 0.046), at(s * 0.142, 0.071)], 0.018, 10
+        )
+        m.tube(
+            "brushed",
+            [
+                at(s * 0.048, 0.032, -0.022),
+                at(s * 0.119, 0.046, -0.021),
+                at(s * 0.147, 0.047, -0.014),
+            ],
+            0.0022,
+            6,
+        )
         m.tube(
             "trim",
             [at(s * 0.06, 0.009), at(s * 0.12, 0.019), at(s * 0.163, 0.024)],
@@ -244,18 +357,53 @@ def _dash(m):
         [
             (0.663, 0.642),
             (0.663, 0.878),
-            (0.697, 0.932),
-            (0.734, 0.946),
-            (0.881, 0.946),
+            (0.686, 0.929),
+            (0.702, 0.940),
+            (0.738, 0.948),
+            (0.841, 0.948),
+            (0.876, 0.943),
             (1.098, 0.906),
             (1.098, 0.642),
         ],
     )
+    # The matte speaker grille spans the base of the screen. The demister
+    # and cowl bend forward at the centre to meet the lower glass seal.
+    cowl = []
+    slot = []
+    for i in range(-10, 11):
+        t = i / 10
+        y = 0.720 * t
+        edge = 1.228 - 0.176 * t * t
+        z = 0.921 - 0.004 * t * t
+        start = 0.867 - 0.055 * t * t
+        high = 0.949 - 0.022 * t * t
+        cowl.append(
+            [
+                (start - 0.020, y, high - 0.005),
+                (start, y, high),
+                (edge - 0.048, y, z + 0.006),
+                (edge, y, z),
+                (edge, y, 0.88 - 0.008 * t * t),
+            ]
+        )
+        slot.append(
+            [
+                (start + q * (edge - 0.048 - start), y, high + q * (z + 0.006 - high) + d)
+                for q, d in ((0.55, 0.0008), (0.565, 0.002), (0.708, 0.002), (0.72, 0.0008))
+            ]
+        )
+    for material, rows in [("leather", cowl), ("duct", slot)]:
+        n = len(rows[0])
+        m.mesh(
+            material,
+            [p for row in rows for p in row],
+            [(a, a + 1, a + n + 1, a + n) for a in range(n * (len(rows) - 1)) if (a + 1) % n],
+        )
     fascia("linen", [(0.642, 0.874), (0.668, 0.924), (0.755, 0.927), (0.755, 0.874)])
     fascia("black", [(0.637, 0.845), (0.644, 0.877), (0.696, 0.877), (0.696, 0.845)])
     fascia("fabric", [(0.639, 0.813), (0.637, 0.844), (0.695, 0.851), (0.695, 0.784)])
     m.tube(
-        "silver",
+        "brushed",
         [
             (0.666 - 0.055 * (i / 8) ** 2, 0.729 * i / 8, 0.925 - 0.022 * (i / 8) ** 2)
             for i in range(-8, 9)
@@ -267,7 +415,8 @@ def _dash(m):
     # Screen is mounted proud of the vent, with the top edge visible
     # above the dashboard in the head-on view.
     m.box("trim", (0.614, 0, 0.891), (0.082, 0.091, 0.055))
-    _panel(m, "fabric", (0.570, 0, 0.901), (0.347, 0.220, 0.023), 0.012, tilt=0.108)
+    _panel(m, "carrier", (0.570, 0, 0.901), (0.347, 0.220, 0.018), 0.012, tilt=0.108)
+    _panel(m, "interior", (0.583, 0, 0.901), (0.334, 0.204, 0.008), 0.011, tilt=0.108)
     _panel(m, "display", (0.568, 0, 0.901), (0.340, 0.213, 0.003), 0.009, tilt=0.108)
     m.box("trim", (0.09, 0, 0.46), (0.751, 0.235, 0.244))
     m.box("leather", (-0.063, 0, 0.59), (0.319, 0.235, 0.055))
@@ -294,16 +443,75 @@ def _sides(m, s):
             )
         _loft(m, material, rows)
 
-    # The pale inner trim is inset from a dark outer windscreen seal.
-    post = [
-        (0.945, 0.637, 0.889, 0.092, 0.036),
-        (0.674, 0.597, 1.034, 0.083, 0.032),
-        (0.395, 0.567, 1.158, 0.076, 0.027),
-        (0.207, 0.545, 1.227, 0.083, 0.025),
-        (0.046, 0.525, 1.286, 0.103, 0.024),
+    # Cant rail into A pillar. Each station gives X, inner Y, outer Y,
+    # upper Z and section depth. Keep the lip just under the windshield
+    # instead of leaving an open gap above the light-coloured trim.
+    rail = [
+        (-1.506, 0.472, 0.601, 1.225, 0.093),
+        (-1.330, 0.485, 0.602, 1.274, 0.092),
+        (-1.154, 0.494, 0.601, 1.327, 0.100),
+        (-0.935, 0.508, 0.603, 1.363, 0.093),
+        (-0.724, 0.509, 0.613, 1.387, 0.089),
+        (-0.417, 0.514, 0.618, 1.398, 0.086),
+        (-0.173, 0.522, 0.631, 1.388, 0.085),
+        (0.041, 0.536, 0.644, 1.360, 0.083),
+        (0.185, 0.539, 0.654, 1.323, 0.091),
+        (0.342, 0.551, 0.672, 1.267, 0.096),
+        (0.512, 0.571, 0.692, 1.200, 0.102),
+        (0.686, 0.594, 0.726, 1.121, 0.109),
+        (0.835, 0.614, 0.753, 1.047, 0.112),
+        (0.931, 0.619, 0.757, 0.998, 0.113),
+        (1.049, 0.642, 0.750, 0.937, 0.108),
     ]
-    pillar("linen", post)
-    pillar("interior", [(x, y + 1.55 * ry, z, rx, 1.22 * ry) for x, y, z, rx, ry in post])
+    rows = []
+    for x, low, high, z, depth in rail:
+        rows.append(
+            [
+                (x, s * (low + (high - low) * u), z - depth * v)
+                for u, v in [
+                    (0.017, 0.336),
+                    (0, 0.539),
+                    (0.04, 0.776),
+                    (0.215, 0.972),
+                    (0.428, 1),
+                    (0.822, 0.806),
+                    (1, 0.588),
+                    (0.954, 0.361),
+                    (0.689, 0.117),
+                    (0.386, 0.022),
+                    (0.112, 0.082),
+                ]
+            ]
+        )
+    _loft(m, "interior", [row[::s] for row in rows])
+    # Rounded inner face, leaving visible black seals on both sides.
+    trim = []
+    for x, low, high, z, depth in rail[7:]:
+        trim.append(
+            [
+                (x, s * (low + (high - low) * u), z - depth * v)
+                for u, v in [
+                    (0.085, 0.171),
+                    (0.005, 0.302),
+                    (-0.011, 0.541),
+                    (0.028, 0.792),
+                    (0.21, 0.994),
+                    (0.348, 1.012),
+                    (0.438, 0.978),
+                ]
+            ][::s]
+        )
+    _loft(m, "linen", trim)
+    # Lower triangles close against the dashboard speaker housings.
+    pillar(
+        "trim",
+        [
+            (0.922, 0.702, 0.86, 0.098, 0.054),
+            (0.922, 0.699, 0.917, 0.105, 0.053),
+            (0.897, 0.694, 0.95, 0.084, 0.049),
+            (0.870, 0.695, 0.975, 0.053, 0.036),
+        ],
+    )
     pillar(
         "fabric",
         [
@@ -312,23 +520,6 @@ def _sides(m, s):
             (-0.271, 0.668, 1.146, 0.061, 0.034),
             (-0.311, 0.591, 1.33, 0.063, 0.033),
         ],
-    )
-    m.tube(
-        "fabric",
-        [
-            (x, s * y, z)
-            for x, y, z in (
-                (0.143, 0.558, 1.277),
-                (-0.05, 0.561, 1.322),
-                (-0.38, 0.557, 1.343),
-                (-0.63, 0.554, 1.338),
-                (-0.94, 0.549, 1.307),
-                (-1.22, 0.538, 1.248),
-                (-1.347, 0.535, 1.201),
-            )
-        ],
-        0.035,
-        10,
     )
     # Recessed upper anchors and webbing on the forward face of the pillar.
     m.ellipsoid("trim", (-0.289, s * 0.591, 1.247), (0.04, 0.023, 0.026), 10, 4)
@@ -402,22 +593,108 @@ def _sides(m, s):
 
 
 def _bench(m):
-    # Broad rear seat, parcel shelf and lower centre restraint.
+    # Raked bench with padded shoulders, inset central armrest and a lower
+    # central restraint. Follow the aft sweep of the glass along the shelf.
     m.ellipsoid("seats", (-0.906, 0, 0.497), (0.298, 0.605, 0.091), 20, 6)
-    _panel(m, "seats", (-1.249, 0, 0.825), (1.21, 0.604, 0.129), 0.109, tilt=-0.269)
-    m.box("interior", (-1.439, 0, 1.098), (0.376, 1.149, 0.058))
-    for y in (-0.391, 0, 0.391):
-        z = 1.14 if y else 1.126
-        w = 0.235 if y else 0.189
-        _panel(
-            m,
-            "seats",
-            (-1.313, y, z),
-            (w, 0.176, 0.112),
-            0.059,
-            tilt=-0.168,
-            taper=-0.111,
+    for side in (-1, 1):
+        back = []
+        for x, z, depth, width in [
+            (-1.021, 0.516, 0.082, 0.216),
+            (-1.079, 0.698, 0.088, 0.227),
+            (-1.180, 0.919, 0.085, 0.213),
+            (-1.229, 1.030, 0.071, 0.193),
+            (-1.244, 1.066, 0.059, 0.173),
+            (-1.250, 1.078, 0.026, 0.149),
+        ]:
+            back.append(
+                [
+                    (
+                        x + depth * _power(cos(i * tau / 16), 0.53),
+                        side * 0.389 + width * _power(sin(i * tau / 16), 0.56),
+                        z,
+                    )
+                    for i in range(16)
+                ]
+            )
+        _loft(m, "seats", back)
+        m.tube("trim", [row[2 * side] for row in back[1:-1]], 0.0016, 5)
+        m.tube(
+            "interior",
+            [
+                (-1.244, side * 0.532, 1.061),
+                (-1.202, side * 0.520, 1.024),
+                (-1.089, side * 0.506, 0.762),
+            ],
+            0.012,
+            6,
         )
+    _panel(m, "leather", (-1.217, 0, 0.812), (0.396, 0.532, 0.126), 0.045, tilt=-0.398)
+    _panel(m, "seats", (-1.081, 0, 0.819), (0.283, 0.408, 0.027), 0.031, tilt=-0.398)
+    shelf = []
+    for j in range(-9, 10):
+        t = j / 9
+        aft = -1.943 + 0.420 * t**4
+        shelf.append(
+            [
+                (x, t * 0.601, z)
+                for x, z in [
+                    (aft, 1.027),
+                    (aft, 1.107),
+                    (aft + 0.026, 1.119),
+                    (-1.349, 1.071),
+                    (-1.272, 1.057),
+                    (-1.194, 1.004),
+                    (-1.208, 0.928),
+                    (aft + 0.105, 0.961),
+                ]
+            ]
+        )
+    _loft(m, "interior", shelf)
+    for y in (-0.391, 0, 0.391):
+        width = 0.121 if y else 0.089
+        top = 1.222 if y else 1.195
+        shape = [
+            (1.039, 0.058, 0.77),
+            (1.068, 0.070, 0.96),
+            (1.093, 0.070, 1),
+            (top - 0.034, 0.068, 0.918),
+            (top - 0.009, 0.052, 0.797),
+            (top, 0.032, 0.556),
+        ]
+        head = [
+            [
+                (
+                    -1.237 - 0.185 * (z - 1.039) + depth * _power(cos(i * tau / 16), 0.52),
+                    y + width * f * _power(sin(i * tau / 16), 0.55),
+                    z,
+                )
+                for i in range(16)
+            ]
+            for z, depth, f in shape
+        ]
+        _loft(m, "seats", head)
+    # Recess the unlit stop lamp into the lower backlight garnish. Sweep
+    # both outer corners forward under the radiused lower edge of the glass.
+    surround = []
+    for i in range(-9, 10):
+        t = i / 9
+        x = -1.926 + 0.38 * t**4
+        z = 1.141 + 0.101 * t**4 - 0.033 * t * t
+        surround.append(
+            [
+                (x + dx, t * 0.532, z + dz)
+                for dx, dz in [
+                    (0.0, -0.04),
+                    (0.0, 0),
+                    (0.075, 0.024),
+                    (0.104, 0.017),
+                    (0.154, -0.052),
+                ]
+            ]
+        )
+    _loft(m, "duct", surround)
+    _panel(m, "black", (-1.940, 0, 1.132), (0.363, 0.027, 0.104), 0.011, tilt=0.24)
+    _panel(m, "marker", (-1.941, 0, 1.133), (0.294, 0.011, 0.006), 0.004, tilt=0.24)
 
 
 def build(m, *, cab=False):

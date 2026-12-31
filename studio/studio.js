@@ -1,3 +1,4 @@
+import { Reflector } from 'three/addons/objects/Reflector.js';
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -46,72 +47,186 @@ function error(e) {
     document.body.dataset.ready='error';
 }
 function lights(){
-    // A dark lower sweep and broad reflected cards model a studio without
-    // shipping an HDR map. The capture is prefiltered only once.
-    const studio = new T.Scene();
-    studio.background = new T.Color(.17,.185,.204);
-    const panels=[];
-    function panel(x,y,z,w,h,luma,warmth=0){
-        const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({
-            side:T.DoubleSide,toneMapped:false,color:new T.Color(luma*(1+warmth),luma,luma*(1-warmth))
-        }));
-        mesh.position.set(x,y,z);
-        if(x===0 && z===0)mesh.rotation.x=-Math.PI/2;
-        else mesh.lookAt(0,0,0);
-        panels.push(mesh);
-        studio.add(mesh);
-    }
-    panel(0,-3,0,55,52,.05,.02);
-    panel(0,6,0,8,17,.75,-.02);
-    panel(-5,4.1,0,12,2.15,3.8,.04);
-    panel(6,3.5,0,12,1.3,5.2,-.045);
-    panel(-6,1.45,0,14,.36,.82,-.04);
-    panel(6,1.95,0,13,.24,.5,-.06);
-    panel(0,5.8,-8,4.8,1.6,1.8,-.03);
-    panel(0,3.9,7,6.3,1.95,2.3,.03);
-    panel(-4,1,5,1.8,5,1.65,.06);
+    // Photograph both cars in one room. Reflect the softboxes and overhead
+    // diffusion through the same prefiltered probe on every material.
+    const studio=new T.Scene();
+    const room=new T.Mesh(new T.BoxGeometry(2,2,2),new T.ShaderMaterial({
+        side:T.BackSide, toneMapped:false,
+        vertexShader:`
+            varying vec3 ray;
+            void main(){
+                ray=position;
+                gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+            }
+        `,
+        fragmentShader:`
+            varying vec3 ray;
+            float card(vec2 p, vec2 extent, float blur){
+                vec2 a=smoothstep(-blur,blur,extent-abs(p));
+                return a.x*a.y;
+            }
+            float softbox(vec3 d, vec3 direction, vec2 size){
+                vec3 n=normalize(direction);
+                if(dot(n,d)<=0.)return 0.;
+                vec3 r=normalize(cross(n,vec3(0.,1.,0.)));
+                vec3 u=cross(r,n);
+                vec2 p=vec2(dot(d,r),dot(d,u))/(max(.01,dot(n,d))*size);
+                vec2 a=abs(p);
+                float box=max(max(a.x,a.y),.705*(a.x+a.y));
+                return (1.-smoothstep(.8,1.,box))*(1.-.55*box);
+            }
+            void main(){
+                vec3 d=normalize(ray);
+                vec3 cool=vec3(.875,.95,1.05),warm=vec3(1.,.965,.93);
+                vec3 light=vec3(.015);
+                // Matte backdrop from one wall down to the floor. Separate
+                // lamps wash the two ends, leaving a darker centre.
+                vec2 wall=vec2(d.x*.844-d.z*.536,d.y)/max(d.z*.844+d.x*.536,.001);
+                float sweep=card(wall-vec2(.05,.22),vec2(1.15,1.),.09);
+                float v=1.-smoothstep(.03,.72,abs(wall.y));
+                light+=sweep*(.41+.23*v)*mix(warm,cool,smoothstep(-1.,1.,wall.x));
+                float lamps=exp(-4.*pow(abs(abs(wall.x)-.68),2.)-2.*wall.y*wall.y);
+                light+=cool*sweep*lamps*.85;
+                // Floor bounce and a skylight.
+                light+=warm*.285*smoothstep(.085,.6,-d.y);
+                light+=cool*softbox(d,vec3(.16,1.,-.55),vec2(1.05,.54))*1.9;
+                // Raised softboxes and a pair of strip lights.
+                light+=warm*softbox(d,vec3(-1.,.58,-.62),vec2(.35,.24))*7.9;
+                light+=cool*softbox(d,vec3(1.,.37,-.84),vec2(.36,.28))*11.;
+                vec2 side=d.zy/max(.01,abs(d.x));
+                if(d.x<0.){
+                    light+=cool*card(side-vec2(.25,.48),vec2(1.75,.14),.056)*2.5;
+                    light+=warm*card(side-vec2(-.2,.14),vec2(2.2,.02),.017)*4.8;
+                }else{
+                    light+=cool*card(side-vec2(.2,.63),vec2(2.,.13),.12)*2.5;
+                }
+                gl_FragColor=vec4(light,1.);
+            }
+        `,
+    }));
+    studio.add(room);
+    const pmrem=new T.PMREMGenerator(renderer);
+    scene.environment=pmrem.fromScene(studio,0,.02,10).texture;
+    scene.environmentIntensity=.985;
+    room.geometry.dispose();room.material.dispose();pmrem.dispose();
 
-    const pmrem = new T.PMREMGenerator(renderer);
-    const target=pmrem.fromScene(studio,.012,.02,90,{size:128});
-    scene.environment=target.texture;
-    scene.environmentIntensity=.86;
-    for(const item of panels){item.geometry.dispose();item.material.dispose()}
-    pmrem.dispose();
-
-    keyLight=new T.DirectionalLight(0xfff5e9,1.08);
-    keyLight.position.set(-2.6,5.8,-3.9);
+    keyLight=new T.DirectionalLight(0xfffcf6,1.32);
+    keyLight.position.set(2.9,5.5,-4.9);
     keyLight.castShadow=true;
     Object.assign(keyLight.shadow.camera,{left:-3.3,right:3.3,top:3.3,bottom:-3.3,near:.3,far:14});
     keyLight.shadow.mapSize.set(1024,1024);
-    keyLight.shadow.normalBias=.0045;
+    keyLight.shadow.normalBias=.005;
     keyLight.shadow.bias=-.00018;
-    keyLight.shadow.radius=4.5;
+    keyLight.shadow.radius=5;
     scene.add(keyLight);
-    const fill=new T.DirectionalLight(0xe0edff,.78);
-    fill.position.set(1.5,2.1,4.8);
-    scene.add(fill);
-    const receiver=new T.Mesh(new T.PlaneGeometry(60,60),new T.ShadowMaterial({opacity:.072,color:0x19232e,depthWrite:false}));
-    receiver.receiveShadow=true;
-    receiver.rotation.x=-Math.PI/2;
-    receiver.position.y=-.003;
-    receiver.renderOrder=-3;
-    scene.add(receiver);
+    const rim=new T.DirectionalLight(0xf3f8ff,.42);
+    rim.position.set(-1.8,2.4,4.8);
+    scene.add(rim);
+}
+// Move highlights along the panels as the camera orbits, as on a real
+// vehicle standing a few metres from the studio walls.
+function stageMaterial(material){
+    const glass=['rear_screen','sunroof','windscreen','side_screen'].includes(material.name);
+    if(glass)material.side=T.DoubleSide;
+    material.customProgramCacheKey=()=>glass?'glass':'body';
+    material.onBeforeCompile=shader=>{
+        const probe=T.ShaderChunk.envmap_physical_pars_fragment.replace(
+            'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );',
+            `reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );
+            vec3 local = cameraPosition -
+                (vec4(vViewPosition,0.)*viewMatrix).xyz - vec3(0.,1.,0.);
+            vec3 extent=vec3(3.3,2.9,4.3);
+            vec3 dist=(extent-local*sign(reflectVec))/max(abs(reflectVec),vec3(.0001));
+            float hit=min(dist.x,min(dist.y,dist.z));
+            reflectVec=normalize(reflectVec*hit+local*(1.-roughness));`);
+        shader.fragmentShader=shader.fragmentShader.replace('#include <envmap_physical_pars_fragment>',probe);
+        // The ground blocks overhead reflections on the underside of
+        // the tyres, even with the wheels lifted away from the body.
+        if(!glass){
+            shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+                float h=cameraPosition.y-(vec4(vViewPosition,0.)*viewMatrix).y;
+                outgoingLight*=.18+.82*smoothstep(-.025,.16,h);
+                #include <opaque_fragment>
+            `);
+            return;
+        }
+        // Keep the far pane visible and preserve reflections on the near one.
+        shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+            float cosTheta=saturate(dot(normal,geometryViewDir));
+            float opticalPath=inversesqrt(.55+.45*cosTheta*cosTheta);
+            float fresnel=.0415+.9585*pow(1.-cosTheta,5.);
+            float through=pow(1.-diffuseColor.a,opticalPath)*(1.-fresnel);
+            diffuseColor.a=1.-through*sqrt(through);
+            outgoingLight=totalDiffuse*.11+reflectedLight.indirectSpecular*
+                (gl_FrontFacing ? .74 : .055)/diffuseColor.a;
+            #include <opaque_fragment>
+        `);
+    };
+}
+function floorReflection(){
+    // A low-resolution mirror, deliberately defocused away from the
+    // contact patches. This pass is shared between all three finishes.
+    const floor=new Reflector(new T.PlaneGeometry(10,12),{
+        textureWidth:384,textureHeight:256,multisample:0,
+        shader:{
+            ...Reflector.ReflectorShader,
+            vertexShader:`
+                uniform mat4 textureMatrix;
+                varying vec4 image;
+                varying vec2 ground;
+                void main(){
+                    image=textureMatrix*vec4(position,1.);
+                    ground=position.xy;
+                    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+                }
+            `,
+            fragmentShader:`
+                uniform sampler2D tDiffuse;
+                varying vec4 image;
+                varying vec2 ground;
+                void main(){
+                    vec2 uv=image.xy/image.w;
+                    float d=length(max(abs(ground)-vec2(.86,2.04),vec2(0.)));
+                    vec3 ray=cameraPosition-vec3(ground.x,0.,-ground.y);
+                    float cosTheta=clamp(normalize(ray).y,0.,1.);
+                    float amount=(.045+.41*pow(1.-cosTheta,3.5))*(1.-smoothstep(.1,2.,d));
+                    float lod=1.65+2.85*smoothstep(.04,1.4,d);
+                    vec2 tap=exp2(lod)*.55/vec2(textureSize(tDiffuse,0));
+                    vec4 reflected=(textureLod(tDiffuse,uv+tap,lod)+
+                        textureLod(tDiffuse,uv-tap,lod)+
+                        textureLod(tDiffuse,uv+vec2(tap.x,-tap.y),lod)+
+                        textureLod(tDiffuse,uv+vec2(-tap.x,tap.y),lod))*.25;
+                    gl_FragColor=vec4(reflected.rgb,amount);
+                    #include <tonemapping_fragment>
+                    #include <colorspace_fragment>
+                }
+            `,
+        },
+    });
+    const rt=floor.getRenderTarget();
+    rt.texture.generateMipmaps=true;
+    rt.texture.minFilter=T.LinearMipmapLinearFilter;
+    floor.material.transparent=true;
+    floor.material.depthWrite=false;
+    floor.renderOrder=-3;
+    floor.rotation.x=-Math.PI/2;
+    scene.add(floor);
 }
 function backdrop(){
     // Use the same backdrop in the canvas, PNGs and full-screen views.
     const c=document.createElement('canvas');c.width=972;c.height=972;
     const ctx=c.getContext('2d');
     const grad=ctx.createLinearGradient(0,0,0,c.height);
-    for(const [p,color] of [[0,'#f4f5f6'],[.27,'#e8ebed'],[.47,'#d3d9dd'],[.56,'#c5ccd0'],[.77,'#d6dade'],[1,'#eef0f1']])grad.addColorStop(p,color);
+    for(const [p,color] of [[0,'#eff1f4'],[.27,'#d5dbe1'],[.47,'#afb6c0'],[.56,'#a7b0ba'],[.77,'#b9bfc6'],[1,'#e1e4e7']])grad.addColorStop(p,color);
     ctx.fillStyle=grad;ctx.fillRect(0,0,c.width,c.height);
-    const shine=ctx.createRadialGradient(570,385,0,570,385,628);
+    const shine=ctx.createRadialGradient(390,440,0,390,440,530);
     shine.addColorStop(0,'rgba(255,255,255,.72)');shine.addColorStop(1,'rgba(255,255,255,0)');
     ctx.fillStyle=shine;ctx.fillRect(0,0,c.width,c.height);
     const px=ctx.getImageData(0,0,c.width,c.height);
     let seed=314159;
     for(let i=0;i<px.data.length;i+=4){
         seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-        const n=(seed/4294967296-.5)*2;
+        const n=(seed/4294967296-.5)*4;
         for(let k=0;k<3;k++)px.data[i+k]+=n;
     }
     ctx.putImageData(px,0,0);
@@ -119,32 +234,43 @@ function backdrop(){
     scene.background=tex;
 }
 function undercarriage(car){
+    const wheels=car.children.filter(o=>o.name.startsWith('Wheel_')).map(o=>o.position);
+    const shoulder=Math.max(...wheels.map(w=>Math.abs(w.x)))+.074;
+    const overhang=Math.max(...wheels.map(w=>Math.abs(w.z)))+.74;
     const c=document.createElement('canvas');
     c.width=512;c.height=768;
     const g=c.getContext('2d');
-    g.translate(c.width/2,c.height/2);g.scale(86,86);
-    const wheels=car.children.filter(o=>o.name.startsWith('Wheel_'));
-    const half=Math.max(...wheels.map(w=>Math.abs(w.position.z)))+.43;
-    function oval(x,z,a,b,intensity,spread){
-        g.save();g.translate(x,z);g.scale(a,b);
-        const stops=g.createRadialGradient(0,0,0,0,0,1);
-        stops.addColorStop(0,'rgba(12,18,24,'+intensity+')');
-        stops.addColorStop(spread,'rgba(12,18,24,'+intensity*.8+')');
-        stops.addColorStop(1,'rgba(12,18,24,0)');
-        g.fillStyle=stops;g.fillRect(-1,-1,2,2);g.restore();
+    const pixels=g.createImageData(c.width,c.height);
+    // Approximate the fraction of sky occluded by the chassis. Near the
+    // silhouette this is a half-plane seen from the floor at height h.
+    function sky(distance,h){
+        return .5+.5*distance/Math.sqrt(distance*distance+h*h);
     }
-    oval(.06,.13,1.98,half+1.62,.43,.33);
-    oval(0,0,1.32,half+.96,.71,.55);
-    oval(0,0,1.13,half+.48,.87,.65);
-    for(const w of wheels){
-        const {x,z}=w.position;
-        oval(x,z,.415,.76,.64,.06);
-        oval(x,z,.235,.37,.82,.17);
-        oval(x,z,.16,.18,.97,.52);
+    let i=0;
+    for(let row=0;row<c.height;row++){
+        const z=(row+.5-c.height/2)/88;
+        for(let column=0;column<c.width;column++){
+            const x=(column+.5-c.width/2)/88;
+            // Rounded corners and a broad directional penumbra.
+            const dx=Math.max(0,Math.abs(x)-shoulder+.52);
+            const dz=Math.max(0,Math.abs(z)-overhang+.52);
+            const d=Math.sqrt(dx*dx+dz*dz)-.52;
+            const broad=Math.sqrt((x+.18)**2+(.53*z-.15)**2)-.98;
+            let light=(.107+.893*sky(d,.225))*(.59+.41*sky(broad,.61));
+            for(const w of wheels){
+                const a=(x-w.x)**2,b=(z-w.z)**2;
+                if(a+b>.9)continue;
+                light*=1-.61*Math.exp(-a*13-b*6);
+                light*=1-.95*Math.exp(-a*47-b*29);
+            }
+            pixels.data[i++]=7;pixels.data[i++]=10;pixels.data[i++]=14;
+            pixels.data[i++]=255*(1-light)*Math.min(1,Math.max(0,2-d));
+        }
     }
+    g.putImageData(pixels,0,0);
     const tex=new T.CanvasTexture(c);
     tex.colorSpace=T.SRGBColorSpace;
-    const plane=new T.Mesh(new T.PlaneGeometry(c.width/86,c.height/86),
+    const plane=new T.Mesh(new T.PlaneGeometry(c.width/88,c.height/88),
         new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false}));
     plane.rotation.x=-Math.PI/2;
     plane.position.y=-.0015;
@@ -185,6 +311,7 @@ async function load(name){
         o.castShadow=!o.material.transparent;
         o.receiveShadow=!o.material.transparent;
         if(o.material.transparent)o.material.depthWrite=false;
+        stageMaterial(o.material);
         const a=o.geometry.attributes.position;
         const step=Math.max(1,Math.floor(a.count/95));
         for(let i=0;i<a.count;i+=step)samples.push(new V().fromBufferAttribute(a,i).applyMatrix4(o.matrixWorld));
@@ -195,7 +322,7 @@ async function load(name){
     return entry;
 }
 const layouts={
-    overview:[52,12,8.4],
+    overview:[35.15,4.13,5.56],
     front:[0,6,10.8],
     side:[90,4,12.6],
     rear:[180,7,10.8],
@@ -203,7 +330,7 @@ const layouts={
 };
 function framing(name){
     const portrait=innerWidth<=650 && innerHeight>innerWidth;
-    const [az,el,d]=name==='overview' && portrait?[35,15,7.95]:layouts[name];
+    const [az,el,d]=name==='overview' && portrait?[32,7,6.1]:layouts[name];
     const dir=new V(-Math.sin(az*rad)*Math.cos(el*rad),Math.sin(el*rad),-Math.cos(az*rad)*Math.cos(el*rad));
     const right=up.clone().cross(dir).normalize(), vertical=dir.clone().cross(right);
     const center=new V(0,.72,0);
@@ -330,7 +457,7 @@ async function select(name){
 }
 function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight;
-    renderer.setPixelRatio(Math.min(2,devicePixelRatio,Math.sqrt(4200000/(w*h))));
+    renderer.setPixelRatio(Math.min(2,Math.max(1.5,devicePixelRatio),Math.sqrt(4200000/(w*h))));
     renderer.setSize(w,h,false);
     const old=camera.aspect;
     camera.aspect=w/h;
@@ -365,7 +492,7 @@ function snapshot(){
 async function init(){
     renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
     renderer.toneMapping=T.NeutralToneMapping;
-    renderer.toneMappingExposure=1.12;
+    renderer.toneMappingExposure=1.01;
     renderer.shadowMap.enabled=true;
     renderer.shadowMap.type=T.PCFShadowMap;
     renderer.shadowMap.autoUpdate=false;
@@ -381,7 +508,7 @@ async function init(){
     controls.rotateSpeed=.63;
     controls.addEventListener('change',request);
     controls.addEventListener('start',manual);
-    backdrop();lights();
+    backdrop();lights();floorReflection();
     resize();
     window.addEventListener('resize',resize);
     canvas.addEventListener('webglcontextlost',e=>{

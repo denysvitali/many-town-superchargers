@@ -57,7 +57,7 @@ The camera fit estimates pinhole poses from mapped post spacing, top edges, lowe
 
 ## Vehicle models
 
-Build the models with Python alone. The optional standalone viewer uses Node 22 at build time.
+Build the models in the Python environment above. The optional standalone viewer uses Node 22 at build time.
 
 ```sh
 python scripts/vehicles.py
@@ -72,7 +72,7 @@ Open `out/vehicles/vehicle-studio.html` locally in a WebGL 2 browser. Drag to or
 * `highland-white.glb` and `model3.glb` share the same Long Range body, left-hand-drive cockpit, 19-inch Nova wheels and hinged CCS2 door. Pearl white matches the [Japan launch photos](https://commons.wikimedia.org/wiki/File:Tesla_Model_3_%282023%29,_long_range,_Japan,_left-front.jpg), which show a right-hand-drive car. Graphite keeps the original preview finish. [Tesla's measurements](https://www.tesla.com/ownersmanual/model3/en_us/GUID-56562137-FC31-4110-A13C-9A9FC6657BF0.html) give 4,720 × 1,850 × 1,440 mm, a 2,875 mm wheelbase and 1,584 mm tracks.
 * `cybercab.glb` represents the [gold display car](https://commons.wikimedia.org/wiki/File:Tesla_Cybercab_font_right_20261126.jpg), with staggered wheels, a two-seat cabin, painted roof and wraparound light bars. Its 4.47 m length and 2.68 m wheelbase are photo estimates. The [rider guide](https://www.tesla.com/robotaxi/riderguides/cybercab/en_us/GUID-3229BCDF-16D8-447B-BCED-77E3E067AFBB.html) supplies the 1.408 m height. Do not transfer these proportions to a different prototype or production revision.
 
-The meshes are original procedural reconstructions. Panels, optics, glass and interior details are estimates. Passenger doors are fixed. The exporter maps metres from forward, left, up to glTF −Z, −X, +Y. The fsdviz rig pivots at the rear axle. The charge door exposes its open matrix in node extras. Explicit clearcoat and emissive light guides feed the native lighting paths. The offline studio also uses the tyre textures, normal maps and occlusion.
+The meshes are original procedural reconstructions. Panels, optics, glass and interior details are estimates. Passenger doors are fixed. The exporter maps metres from forward, left, up to glTF −Z, −X, +Y. The fsdviz rig pivots at the rear axle. The charge door exposes its open matrix in node extras. Explicit clearcoat and emissive light guides feed the native lighting paths. The offline studio also uses angle-dependent reflections on the glazing, a reflected floor, and shared tread and brake textures. The Highland’s bonnet and door joints are cut into the mesh, with rounded painted edges. Identical wheel buffer data is shared across the moving nodes.
 
 [Photo measurements](validation/vehicles.json) include source hashes, hand-traced outlines, feature pixels and fitted cameras. The pose stores azimuth, downward pitch and roll in degrees, distance, lateral offset and pivot height in metres, then focal length and principal point in pixels. The fit tool projects exported triangles at those fixed poses. It measures silhouette intersection over union and distance from marked details to the nearest projected vertex of the named material. White shows agreement, orange excess and cyan missing area. These are regression checks in the calibration views. They cannot verify depth, visibility of a particular vertex or real-world dimensional accuracy.
 
