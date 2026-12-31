@@ -29,9 +29,9 @@ FINISH = {
     "prism": ("c62620", 0.32, 0.19),
     "lightpipe": ("ff760a", 0.12, 0.18),
     "ember": ("ff1f08", 0.12, 0.18),
-    "flame": ("ff4408", 0.12, 0.18),
-    "blaze": ("ff6c10", 0.12, 0.18),
-    "core": ("ff9420", 0.12, 0.18),
+    "flame": ("ff5008", 0.12, 0.18),
+    "blaze": ("ff8014", 0.12, 0.18),
+    "core": ("ffac30", 0.12, 0.18),
     "tint": ("2b070b", 0.1, 0.14),
     "smoke": ("7d6163", 0.3, 0.3),
     "brushed": ("8e9194", 0.89, 0.30),
@@ -43,10 +43,10 @@ FINISH = {
     "inlet_led": ("a5eaff", 0.03, 0.21),
     "headlight": ("e5faff", 0.12, 0.18),
     "red": ("a50914", 0.34, 0.21),
-    "tail": ("fa0a0f", 0.14, 0.18),
+    "tail": ("ff1408", 0.0, 0.22),
     "amber": ("8f400e", 0.10, 0.20),
-    "model3": ("565b61", 0.40, 0.25),
-    "pearl": ("e5e5df", 0.055, 0.25),
+    "model3": ("43474c", 0.72, 0.30),
+    "pearl": ("f1f2f2", 0.0, 0.34),
     "cybercab": ("ab905c", 0.86, 0.34),
     "gold_ring": ("ab915f", 0.62, 0.42),
     "windscreen": ("263a41", 0.13, 0.105),
@@ -55,7 +55,9 @@ FINISH = {
     "sunroof": ("131921", 0.21, 0.11),
     "friction": ("92918f", 0.81, 0.70),
     "rotor": ("67676a", 0.72, 0.47),
-    "gap": ("282a2e", 0.13, 0.48),
+    "gap": ("1d1e20", 0.0, 0.6),
+    # The walls of a shut line are painted, so it reads grey on a white car.
+    "pearl_gap": ("58595b", 0.0, 0.6),
     "handle": ("2a2b2e", 0.25, 0.38),
     "satin": ("17181a", 0.0, 0.50),
     "carrier": ("48494c", 0.0, 0.48),
@@ -80,7 +82,7 @@ TRANSPARENCY = {
 # Emissive strength.
 GLOW = {
     "headlight": 2.5,
-    "tail": 1.75,
+    "tail": 1.0,
     "ember": 1.9,
     "flame": 2.2,
     "blaze": 2.6,
@@ -392,7 +394,8 @@ class Model:
                     continue
                 if mat not in names:
                     names.append(mat)
-                    color, metal, rough = FINISH[finish if mat == "paint" else mat]
+                    own = finish if mat == "paint" else f"{finish}_{mat}"
+                    color, metal, rough = FINISH[own if own in FINISH else mat]
                     rgb = [(c / 255) ** 2.2 for c in bytes.fromhex(color)]
                     pbr = {
                         "baseColorFactor": rgb + [1],
@@ -411,7 +414,7 @@ class Model:
                         material["doubleSided"] = False
                     if mat in ("paint", "lens", "alloy", "marker"):
                         strength, spread = {
-                            "paint": (0.97, 0.072),
+                            "paint": (1.0, 0.03),
                             "lens": (0.55, 0.054),
                             "alloy": (0.41, 0.18),
                             "marker": (0.68, 0.075),
@@ -432,6 +435,9 @@ class Model:
                         material["normalTexture"] = {**normal, "scale": 0.78}
                     if mat in GLOW:
                         material["emissiveFactor"] = rgb
+                        if mat in ("tail", "ember", "flame", "blaze", "core"):
+                            # An unlit lamp is dark. Bright plastic would wash out the red.
+                            pbr["baseColorFactor"] = [0.12 * c for c in rgb] + [1]
                         material["extensions"] = {
                             "KHR_materials_emissive_strength": {"emissiveStrength": GLOW[mat]}
                         }
