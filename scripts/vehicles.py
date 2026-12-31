@@ -55,6 +55,7 @@ FINISH = {
     "sunroof": ("131921", 0.21, 0.11),
     "friction": ("92918f", 0.81, 0.70),
     "rotor": ("67676a", 0.72, 0.47),
+    "enamel": ("f0f1f1", 0, 0.30),
     "gap": ("1d1e20", 0.0, 0.6),
     # The walls of a shut line are painted, so it reads grey on a white car.
     "pearl_gap": ("58595b", 0.0, 0.6),

@@ -3,10 +3,10 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from explorer import build, sites
+from explorer import build, genuine, sites
 
 
-def extract(name, stations=(), posts=()):
+def extract(name, stations=(), posts=(), points=(), bays=()):
     return {
         "source": f"{name}.osm.pbf",
         "timestamp": "2026-12-30T00:00:00Z",
@@ -14,14 +14,16 @@ def extract(name, stations=(), posts=()):
         "attribution": "© OpenStreetMap contributors",
         "stations": list(stations),
         "posts": list(posts),
+        "nearby": {"points": list(points), "bays": list(bays)},
     }
 
 
 def station(id, x, **tags):
-    return {"id": id, "lat_lon": [0, x / 111320], "tags": tags}
+    return {"id": id, "lat_lon": [0, x / 111320], "tags": {"brand": "Tesla"} | tags}
 
 
 def post(node, x, **tags):
+    tags = {"brand": "Tesla"} | tags
     return {"node": node, "version": 1, "lat_lon": [0, x / 111320], "tags": tags}
 
 
@@ -37,11 +39,40 @@ class ExplorerTest(unittest.TestCase):
             [post(4, 0), post(5, 3), post(6, 6), post(7, 5000), post(8, 5003)],
         )
         foo, bar, loose = sorted(sites([doc]), key=lambda s: s["at"][1])
-        self.assertEqual((foo["stalls"], foo["kw"], len(foo["posts"]), foo["rows"]), (8, 250, 3, 1))
+        self.assertEqual((foo["stalls"], foo["kw"], len(foo["posts"])), (8, 250, 3))
         self.assertNotIn("web", bar)
         self.assertNotIn("stalls", bar)
         self.assertEqual((loose["id"], loose["stalls"]), ("node/7", 2))
         self.assertNotIn("name", loose)
+
+    def test_other_networks(self):
+        self.assertFalse(genuine({"operator": "GOFAST", "socket:tesla_supercharger": "1"}))
+        self.assertFalse(genuine({"name": "Tesla Destination Charger"}))
+        self.assertFalse(genuine({"brand": "Tesla", "socket:type2_combo:output": "22 kW"}))
+        self.assertTrue(genuine({"brand": "Tesla", "socket:type2_combo:output": "250 kW"}))
+        self.assertTrue(genuine({"brand:wikidata": "Q17089620"}))
+
+    def test_layout_evidence(self):
+        def corner(x, y):
+            return [y / 111132, x / 111320]
+
+        # Two posts north of their bays, the second without any brand.
+        bays = [[corner(x, 0), corner(x + 3, 0), corner(x + 3, -5), corner(x, -5)] for x in (0, 3)]
+        doc = extract(
+            "austria",
+            [station("way/1", 3, capacity="2") | {"outline": [corner(0, 0), corner(6, 0)]}],
+            [post(2, 1.5)],
+            [{"node": 3, "lat_lon": corner(4.5, 0.4)}],
+            bays,
+        )
+        (site,) = sites([doc])
+        self.assertEqual([p[2] for p in site["posts"]], [180, 180])
+        self.assertEqual(len(site["bays"]), 2)
+        self.assertNotIn("axis", site)
+        doc["posts"], doc["nearby"] = [], {"points": [], "bays": []}
+        (site,) = sites([doc])
+        self.assertEqual(site["axis"], 90)
+        self.assertNotIn("posts", site)
 
     def test_border_overlap(self):
         shared = station("node/1", 0, name="Border")

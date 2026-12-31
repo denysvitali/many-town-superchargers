@@ -43,11 +43,14 @@ Read `out/regional.md` alongside the inventory. The regional audit counts observ
 
 ## Public explorer
 
-The [Pages workflow](.github/workflows/pages.yml) publishes a map of the Supercharger sites found in OSM and the vehicle studio. It runs after each regional extraction and when the scripts or studio change. The site list holds OSM data only and is offered under ODbL as `sites.json`. The Supercharge.info inventory stays out, so the counts differ from the coverage report. Stations mapped twice are merged, and nearby posts attach to their station. The browser loads the background map from [OpenFreeMap](https://openfreemap.org/).
+The [Pages workflow](.github/workflows/pages.yml) publishes a map of the Supercharger sites found in OSM and the vehicle studio. It runs after each regional extraction and when the scripts or studio change. The site list holds OSM data only and is offered under ODbL as `sites.json`. The Supercharge.info inventory stays out, so the counts differ from the coverage report. Stations mapped twice are merged, nearby posts attach to their station, and other networks with a Tesla plug are dropped.
+
+Every site opens in 3D. Where OSM has individual posts they stand at their mapped positions and face the mapped bay, or square to their row without one. Other sites get a see-through row with the right number of posts in an assumed arrangement, along the station outline if there is one. OSM does not record the hardware generation, so posts look like V2/V3 unless the output exceeds 250 kW or we reviewed the site. `scripts/chargers.py` builds both posts. The V4 follows the dimensions of the native scene, and the V2/V3 proportions are estimated from photographs. The browser loads the background map from [OpenFreeMap](https://openfreemap.org/).
 
 After building the studio as described below, preview it with some regional extracts.
 
 ```sh
+python scripts/chargers.py
 python scripts/explorer.py out/osm-public/points/*.json
 npm run site --prefix studio
 python -m http.server --directory out/site

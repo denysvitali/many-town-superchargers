@@ -1,8 +1,9 @@
 // Assemble the public site in out/site from the viewer, the map and an OSM-only site list.
 import { strict as assert } from 'node:assert';
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const dest = resolve(root, '../out/site');
@@ -13,6 +14,11 @@ assert(sites.length);
 mkdirSync(resolve(dest, 'cars'), { recursive: true });
 cpSync(resolve(root, 'explorer.html'), resolve(dest, 'index.html'));
 cpSync(resolve(root, 'explorer.js'), resolve(dest, 'explorer.js'));
+await build({
+    absWorkingDir: root, entryPoints: ['chargers.js'], outfile: resolve(dest, 'chargers.js'),
+    format: 'esm', target: 'es2022', bundle: true, minify: true, legalComments: 'inline',
+});
+for (const post of ['hoop', 'slab']) assert(existsSync(resolve(dest, `posts/${post}.glb`)));
 const maplibre = resolve(root, 'node_modules/maplibre-gl');
 for (const file of ['maplibre-gl.mjs', 'maplibre-gl-shared.mjs', 'maplibre-gl-worker.mjs', 'maplibre-gl.css'])
     cpSync(resolve(maplibre, 'dist', file), resolve(dest, 'maplibre', file));

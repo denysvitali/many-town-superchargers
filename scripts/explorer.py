@@ -1,16 +1,27 @@
 """Build the public site list for the web explorer from OpenStreetMap extracts only."""
 
 import argparse
+import itertools
 import json
 import math
 import re
 from collections import Counter
 from pathlib import Path
 
-from regional import rows, tesla_id, write, xy
+from regional import tesla_id, write, xy
 
 # Geofabrik extract names that differ from the lower case country name.
 REGIONS = {"ireland-and-northern-ireland": "Ireland & Northern Ireland"}
+
+
+# OSM has no hardware generation. Above 250 kW it has to be V4, and we reviewed these sites.
+V4 = {
+    review["tesla"]
+    for review in (
+        json.loads(f.read_text()) for f in (Path(__file__).parents[1] / "overrides").glob("*.json")
+    )
+    if review.get("generation") == "v4"
+}
 
 
 def region(doc):
@@ -33,6 +44,13 @@ def power(tags):
     return round(max(found)) if found else None
 
 
+def genuine(tags):
+    """Other networks share the Tesla socket tags, and so do slow hotel chargers."""
+    names = " ".join(tags.get(k, "") for k in ("name", "brand", "operator", "network")).lower()
+    ours = "tesla" in names or tesla_id(tags) or tags.get("brand:wikidata") == "Q17089620"
+    return bool(ours) and "destination" not in names and (power(tags) or 50) >= 50
+
+
 def distance(p, q):
     return math.hypot(*xy(p, q))
 
@@ -48,15 +66,52 @@ def collect(docs):
     stations, posts = {}, {}
     for doc in sorted(docs, key=lambda d: len(d["stations"]) + len(d["posts"])):
         place = region(doc)
-        for s in doc["stations"]:
+        for s in filter(lambda s: genuine(s["tags"]), doc["stations"]):
             stations.setdefault(s["id"], dict(s, region=place))
-        for p in doc["posts"]:
+        for p in filter(lambda p: genuine(p["tags"]), doc["posts"]):
             old = posts.get(p["node"])
             if not old:
                 posts[p["node"]] = dict(p, region=place)
             elif old["version"] < p["version"]:
                 posts[p["node"]] = dict(p, region=old["region"])
     return stations, posts
+
+
+def axis(outline):
+    """Compass axis of the longest edge, for rows whose posts are not mapped."""
+    edges = [xy(a, b) for a, b in itertools.pairwise(outline)]
+    x, y = max(edges, key=lambda e: math.hypot(*e))
+    return round(math.degrees(math.atan2(x, y)) % 180)
+
+
+def facings(posts, bays):
+    """Compass bearing from each post towards its car, and how it was found."""
+    result = []
+    for i, p in enumerate(posts):
+        best = None
+        for bay in bays:
+            ring = [xy(p, c) for c in bay]
+            sides = list(zip(ring, ring[1:] + ring[:1]))
+            sides.sort(key=lambda s: math.dist(*s))
+            centre = [sum(v) / 4 for v in zip(*ring)]
+            # Cars reach the post over either short end of the bay.
+            for a, b in sides[:2]:
+                end = [(u + v) / 2 for u, v in zip(a, b)]
+                gap = math.hypot(*end)
+                if gap < 2.6 and (not best or gap < best[0]):
+                    turn = math.degrees(math.atan2(centre[0] - end[0], centre[1] - end[1]))
+                    best = gap, turn % 360
+        if best:
+            result.append(round(best[1]))
+            continue
+        # Otherwise stand square to the line through the closest neighbour.
+        others = [xy(p, q) for j, q in enumerate(posts) if j != i]
+        if others:
+            x, y = min(others, key=lambda o: math.hypot(*o))
+            result.append(round((math.degrees(math.atan2(x, y)) + 90) % 180))
+        else:
+            result.append(0)
+    return result
 
 
 def sites(docs):
@@ -73,6 +128,10 @@ def sites(docs):
                 break
         else:
             result.append(dict(s, ref=ref, posts=[]))
+    # Mappers often leave the brand off individual posts beside a branded site.
+    for doc in docs:
+        for p in doc["nearby"]["points"]:
+            posts.setdefault(p["node"], dict(p, tags={}, region=region(doc)))
     loose = []
     for _, p in sorted(posts.items()):
         ref = tesla_id(p["tags"])
@@ -84,7 +143,7 @@ def sites(docs):
         near = [n for n in near if n[0] < (300 if ref and ref == n[2]["ref"] else 120)]
         if near:
             min(near)[2]["posts"].append(p)
-        else:
+        elif "version" in p:
             loose.append(p)
     # Posts without a mapped station still show where a site is.
     groups = []
@@ -105,6 +164,15 @@ def sites(docs):
                 "posts": g,
             }
         )
+    bays = {json.dumps(b): b for doc in docs for b in doc["nearby"]["bays"]}
+    for bay in bays.values():
+        close = [
+            (distance(s["lat_lon"], bay[0]), s["id"], s)
+            for s in result
+            if abs(s["lat_lon"][0] - bay[0][0]) < 0.001
+        ]
+        if close and min(close)[0] < 100:
+            min(close)[2].setdefault("bays", []).append(bay)
     return [describe(s) for s in sorted(result, key=lambda s: s["id"])]
 
 
@@ -112,7 +180,9 @@ def describe(site):
     tags = site["tags"]
     sockets = [number(v) for k, v in tags.items() if re.fullmatch(r"socket:[a-z0-9_]+", k)]
     stalls = number(tags.get("capacity")) or max(filter(None, sockets), default=None)
+    places = [p["lat_lon"] for p in site["posts"]]
     powers = [power(t) for t in (tags, *(p["tags"] for p in site["posts"]))]
+    kw = max(filter(None, powers), default=None)
     link = tags.get("website", "")
     item = {
         "id": site["id"],
@@ -121,13 +191,18 @@ def describe(site):
         "region": site["region"],
         "address": address(tags),
         "stalls": stalls or len(site["posts"]) or None,
-        "kw": max(filter(None, powers), default=None),
+        "kw": kw,
         "hours": tags.get("opening_hours"),
         "web": link if re.match(r"https://(www\.)?tesla\.com/", link) else None,
-        "posts": [[round(v, 7) for v in p["lat_lon"]] for p in site["posts"]],
-        "rows": len(rows(site["posts"])),
+        "posts": [
+            [*(round(v, 7) for v in place), turn]
+            for place, turn in zip(places, facings(places, site.get("bays", [])))
+        ],
+        "bays": [[[round(v, 7) for v in c] for c in bay] for bay in site.get("bays", [])],
+        "axis": axis(site["outline"]) if site.get("outline") and not places else None,
+        "v4": (kw or 0) > 250 or site.get("ref") in V4,
     }
-    return {k: v for k, v in item.items() if v not in (None, [], 0)}
+    return {k: v for k, v in item.items() if v not in (None, [], False)}
 
 
 def build(inputs):
