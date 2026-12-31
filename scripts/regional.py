@@ -90,7 +90,7 @@ def stations(source):
         site = {"tags": {k: t[k] for k in FIELDS + PLACE if k in t}}
         if item.is_way():
             site["id"] = f"way/{item.id}"
-            corners[site["id"]] = {n.ref for n in item.nodes}
+            corners[site["id"]] = [n.ref for n in item.nodes]
         else:
             site["id"] = f"node/{item.id}"
             site["lat_lon"] = [item.location.lat, item.location.lon]
@@ -108,7 +108,47 @@ def stations(source):
             ring = [places[n] for n in corners[site["id"]] if n in places]
             if ring:
                 site["lat_lon"] = [round((min(v) + max(v)) / 2, 7) for v in zip(*ring)]
+                site["outline"] = ring
     return sorted((s for s in found if "lat_lon" in s), key=lambda s: s["id"])
+
+
+def surroundings(source, places):
+    """Charging bays and unbranded posts within 100 m of a known site."""
+    grid = defaultdict(list)
+    for p in places:
+        grid[math.floor(p[0] * 100), math.floor(p[1] * 50)].append(p)
+
+    def near(p):
+        a, b = math.floor(p[0] * 100), math.floor(p[1] * 50)
+        return any(
+            math.hypot(*xy(q, p)) < 100
+            for i in (a - 1, a, a + 1)
+            for j in (b - 1, b, b + 1)
+            for q in grid.get((i, j), ())
+        )
+
+    points, rings = [], []
+    kinds = osmium.osm.NODE | osmium.osm.WAY
+    tags = osmium.filter.TagFilter(("man_made", "charge_point"), ("amenity", "parking_space"))
+    for item in osmium.FileProcessor(source, kinds).with_filter(tags):
+        t = item.tags
+        if item.is_way():
+            if t.get("parking_space") == "charging" or "capacity:charging" in t:
+                rings.append([n.ref for n in item.nodes][:-1])
+        elif t.get("man_made") == "charge_point":
+            p = [item.location.lat, item.location.lon]
+            branded = any(k in t for k in ("brand", "operator", "network", "name"))
+            if not branded and near(p):
+                points.append({"node": item.id, "lat_lon": p})
+    wanted = {n for ring in rings for n in ring}
+    corners = {}
+    if wanted:
+        nodes = osmium.FileProcessor(source, osmium.osm.NODE).with_filter(
+            osmium.filter.IdFilter(wanted)
+        )
+        corners = {n.id: [n.location.lat, n.location.lon] for n in nodes}
+    bays = [[corners[n] for n in ring] for ring in rings if all(n in corners for n in ring)]
+    return {"points": points, "bays": [b for b in bays if len(b) == 4 and near(b[0])]}
 
 
 def write(path, data):
@@ -137,6 +177,7 @@ def extract(source, dest):
                     "tags": {k: t[k] for k in FIELDS if k in t},
                 }
             )
+    sites = stations(source)
     write(
         dest,
         {
@@ -147,7 +188,8 @@ def extract(source, dest):
             "license": "ODbL-1.0",
             "attribution": "© OpenStreetMap contributors, https://www.openstreetmap.org/copyright",
             "posts": sorted(posts, key=lambda p: p["node"]),
-            "stations": stations(source),
+            "stations": sites,
+            "nearby": surroundings(source, [s["lat_lon"] for s in sites]),
         },
     )
     print(source, len(posts), flush=True)
@@ -296,7 +338,8 @@ def join(folder, inputs):
                 raise ValueError(f"conflicting OSM node {p['node']}")
             if not old or old["version"] < p["version"]:
                 points[p["node"]] = p
-        doc.pop("stations", None)
+        for key in ("stations", "nearby"):
+            doc.pop(key, None)
         sources.append(doc)
     joined, rejected = reconcile(inventory["stations"], points)
     write(
