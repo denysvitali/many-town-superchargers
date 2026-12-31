@@ -8,7 +8,7 @@ from math import cos, dist, exp, hypot, pi, sin
 import cabin
 import panels
 from loft import camber, sections, spline
-from vehicles import sub, unit
+from vehicles import cross, sub, unit
 
 # Longitudinal stations from the side and overhead photos. The roof spans
 # between the rails. The longitudinal bow of each screen is in _glazing.
@@ -648,7 +648,7 @@ _ARCH = 0.423
 _JAMB_SAMPLES = (1.0, 0.925, 0.80, 0.70, 0.675, 0.655, 0.638, 0.58, 0.49, 0.29)
 
 
-def _bridge(m, left, right, flip):
+def _bridge(m, left, right, flip, *, normal_at=None):
     """Stitch differently sampled neighbours without T-junctions."""
     faces = []
     i = j = 0
@@ -663,7 +663,7 @@ def _bridge(m, left, right, flip):
             f = (i, n + j, n + j + 1)
             j += 1
         faces.append(f[::-1] if flip else f)
-    m.mesh("paint", left + right, faces)
+    m.mesh("paint", left + right, faces, normal_at=normal_at)
 
 
 def _jamb(x, s):
@@ -1389,17 +1389,17 @@ _FACE=[
 # The shut was triangulated between the nose and three-quarter photos.
 _HOOD=[
  (   0,2240,362,650,2289,644),
- (  31,2212,399,659,2245,661),
- (  82,2160,433,681,2196,681),
+ (  31,2209,395,660,2238,664),
+ (  82,2160,433,681,2188,685),
  ( 166,2090,467,708,2122,714),
  ( 275,1994,508,749,2040,750),
- ( 417,1869,555,799,1926,791),
- ( 544,1752,594,829,1824,819),
- ( 686,1622,630,862,1704,845),
- ( 825,1495,659,884,1588,867),
- ( 995,1348,687,906,1461,889),
- (1150,1215,706,920,1350,909),
- (1250,1125,718,929,1287,925),
+ ( 417,1869,558,799,1926,791),
+ ( 544,1752,592,829,1824,819),
+ ( 686,1622,626,862,1704,845),
+ ( 825,1495,657,884,1588,867),
+ ( 995,1348,691,901,1461,889),
+ (1150,1215,713,914,1350,909),
+ (1250,1125,724,923,1287,925),
  (1318,1064,730,935,1246,936),
 ]
 # fmt: on
@@ -1429,11 +1429,13 @@ def _hood(d, t, s, lift=0):
     u = t * t
     # A faint longitudinal rib runs inboard of the panel gap. It fades
     # out at both ends, where the nose and the scuttle are smooth.
-    end = 1 - _ramp(d / 175)
+    end = 1 - _ramp(d / 95)
     # The leading seam is almost level through the middle then
     # sweeps aft into the two nearly straight side seams.
-    g = _mix(u, 0.25 * u**2 + 0.75 * u**4, end)
-    x = _mix(cx, ex, g)
+    g = _mix(u, 0.5 * u**2 + 0.5 * u**4, end)
+    # The front edge runs almost straight into the side shut. Draw the rows
+    # behind it inwards so the panel does not fold over at that corner.
+    x = _mix(cx, ex, g) - 62 * min(1, d / 15) * end * u**3 * (1 - u)
     ridge = exp(-(((t - 0.852) / 0.14) ** 2)) - t**8 * exp(-((0.148 / 0.14) ** 2))
     # Crown the centreline profile across the panel. Blending heights along
     # each row instead leaves a step where the rows bunch up at the corners.
@@ -1467,9 +1469,9 @@ def _brow_point(d, s):
     return x * 0.001, s * y * 0.001, z * 0.001
 
 
-def _face_blend(d):
+def _face_blend(d, start=290):
     """Fade of the central relief into the panel beside the wheel."""
-    return _ramp((d - 280) / (_JAMB - 280))
+    return _ramp((d - start) / (_JAMB - start))
 
 
 @lru_cache(maxsize=1024)
@@ -1490,7 +1492,7 @@ def _fascia_levels(d):
     )
     lip = [_mix(base, ledge, t) for t in (0, 0.08, 0.19, 0.32, 0.45, 0.57, 0.68, 0.79, 0.9, 1)]
     below = [_mix(lip[-1], crease - 26, t) for t in (0.35, 0.7, 1)]
-    shelf = [crease + h for h in (-13, -5, -1.5, 0)]
+    shelf = [crease + h for h in (-13, -5, -1.5, 0.5)]
     shelf += [crease + h * foot for h in (3, 8, 16, 26, 37, 47, 57, 72)]
     above = [_mix(shelf[-1], top, t) for t in (0.3, 0.65, 0.93, 0.985, 1)]
     return lip + below + shelf + above, foot
@@ -1502,14 +1504,14 @@ def _fascia_relief(d):
     levels, foot = _fascia_levels(d)
     top, crease = _face_section(d)[2:]
     fade = 1 - _face_blend(d)
-    shelf = [(180, 0), (262, 0)] + [
-        (crease + h, v)
-        for h, v in ((-74, 1.4), (-50, 5.8), (-26, 10), (-8, 12.4), (-2, 12.9), (0, 12.6))
-    ]
+    shelf = [(180, 0), (262, 0)]
+    shelf += [(crease + h, v) for h, v in ((-74, 1.6), (-50, 6), (-26, 10), (-8, 12.7))]
     shelf += [
         (crease + h * foot, v)
         for h, v in (
-            (3, 11),
+            (-1, 13.7),
+            (0.5, 13.3),
+            (3, 11.6),
             (12, 5),
             (24, -2.6),
             (36, -8.7),
@@ -1545,15 +1547,15 @@ def _bumper(d, h, s, lift=0):
     x, y, top, _ = _face_section(d)
     levels = _fascia_levels(d)[0]
     shelf, ledge, fade, lip = _fascia_relief(d)
-    # The lean is linear between the edge and the lip. Pressings are added to it.
-    out = (
-        fade * (_curve(shelf, h)[0] - 13 * (top - h) / 330)
-        + lip * _curve(ledge, max(levels[0], h))[0]
-    )
+    # The lean is linear between the edge and the lip, and fades over a longer
+    # span than the pressings on top of it to avoid a hollow at the corner.
+    side = _face_blend(d, 60)
+    out = fade * _curve(shelf, h)[0] - (1 - side) * 13 * (top - h) / 330
+    out += lip * _curve(ledge, max(levels[0], h))[0]
     u, v = (_face_section(d + 1)[i] - _face_section(d - 1)[i] for i in (0, 1))
     k = (out + 1000 * lift) / hypot(u, v)
     # Match the vertical section at the wheel opening.
-    y += (1 - fade) * 1000 * (_side(_FRONT, h * 0.001, 1)[1] - _side(_FRONT, top * 0.001, 1)[1])
+    y += side * 1000 * (_side(_FRONT, h * 0.001, 1)[1] - _side(_FRONT, top * 0.001, 1)[1])
     return 0.001 * (x + v * k), s * 0.001 * (y - u * k), 0.001 * h
 
 
@@ -1572,7 +1574,7 @@ def _upper(d, s, bottom):
     a = _lens(_CORNER, 0, s)
     b = _brow_point(_FENDER, s)
     x, y, z = _lerp(a, b, t)
-    return x, y + s * 0.030 * t * (1 - t), z + 0.028 * t * (1 - t)
+    return x, y + s * 0.016 * t * (1 - t), z + 0.004 * t * (1 - t)
 
 
 def _wing_edge(d):
@@ -1587,11 +1589,9 @@ def _wing_edge(d):
         z = _section(x)[4]
         return unit(sub(_side(x, z - 0.012, 1), _side(x, z, 1)))
 
-    if d <= _CORNER:
-        return lamp(d)
     if d >= _FENDER:
         return arch(d)
-    return unit(_lerp(lamp(_CORNER), arch(_FENDER), _ramp((d - _CORNER) / (_FENDER - _CORNER))))
+    return unit(_lerp(lamp(d), arch(d), _ramp((d - 430) / (_FENDER - 430))))
 
 
 @lru_cache(maxsize=256)
@@ -1646,12 +1646,44 @@ _GRILLE=[(-475,252,314),(-235,253,314),(-70,254,314),
 # fmt: on
 
 
-def _lower_face(m, face, s):
-    """Cut the inlet through the bumper and return its edge into a baffled duct."""
+def _sampled(surface, steps, limits, sign, fallback=None):
+    """Sampler for a parametric panel with a callback for its analytic normals.
+
+    Estimates from the mesh alone break the reflection where stations bunch up.
+    """
+    points = {}
+    lo, hi = limits
+    du, dv = steps
+
+    def at(u, v, *lift):
+        p = surface(u, v, *lift)
+        points.setdefault(p, (u, v))
+        return p
+
+    def normal(p):
+        u, v = points[p] if p in points else fallback(p)
+        u = min(hi, max(lo, u))
+        a = sub(surface(u + du, v), surface(u - du, v))
+        b = sub(surface(u, v + dv), surface(u, v - dv))
+        return tuple(sign * c for c in unit(cross(a, b)))
+
+    return at, normal
+
+
+def _bumper_skin(m, face, s):
+    """Draw the bumper, cut the inlet and return its edge into a baffled duct."""
     stations = [d for d in face if d < 94] + [94, 97, 99, 100, 101]
 
+    skin, normal = _sampled(
+        lambda d, h, lift=0: _bumper(d, h, s, lift),
+        (2, 0.6),
+        (-2 * _JAMB, _JAMB - 2),
+        s,
+        lambda p: (_JAMB, p[2] * 1000),
+    )
+
     def at(d, h, depth=0):
-        return _bumper(d, h, s, -depth)
+        return skin(d, h, -depth)
 
     rows = []
     upper = []
@@ -1667,8 +1699,8 @@ def _lower_face(m, face, s):
         w = levels[13]
         upper.append([at(d, h) for h in (b, b + 2, _mix(b, w, 0.5), *levels[13:])])
         duct.append([at(d, _mix(a, b, t), 0.033) for t in (0, 0.5, 1)])
-    _grid(m, "paint", rows, s < 0)
-    _grid(m, "paint", upper, s < 0)
+    _grid(m, "paint", rows, s < 0, normal_at=normal)
+    _grid(m, "paint", upper, s < 0, normal_at=normal)
     _grid(m, "duct", duct, s < 0)
 
     for edge in (0, 1):
@@ -1684,21 +1716,27 @@ def _lower_face(m, face, s):
         _grid(m, "paint", [r[:2] for r in sections], (s < 0) != bool(edge))
         _grid(m, "trim", [r[1:] for r in sections], (s < 0) != bool(edge))
 
-    # Three satin vanes, with a slightly polished leading edge.
-    for h, end in [(267, 100), (284, 84), (301, 52)]:
+    # Fine slats set back in the shadow, tied by thin ribs.
+    for h, end in [(266, 99), (278, 88), (290, 74), (302, 49)]:
         blades = []
-        for t in _steps(26):
+        for t in _steps(20):
             d = _mix(_CENTER, end, t)
             blades.append(
                 [
                     at(d, h + dh, depth)
-                    for dh, depth in [(-2, 0.032), (-2, 0.009), (0, 0.007), (1, 0.008), (1, 0.032)]
+                    for dh, depth in [(-1.2, 0.032), (-0.8, 0.015), (0.8, 0.015), (1.2, 0.032)]
                 ]
             )
         _grid(m, "duct", blades, s < 0)
+    for d in (-396, -238, -80, 40):
+        a, b = _curve(_GRILLE, d)
+        _grid(m, "duct", [[at(d + w, h, 0.0145) for h in (a, b)] for w in (-1.2, 1.2)], s < 0)
     main = [rows[-1] + upper[-1][1:]]
     main += [[at(d, h) for h in _fascia_levels(d)[0]] for d in face if d > 101]
-    return stations, main
+    _bridge(m, main[0], main[1], s < 0, normal_at=normal)
+    _grid(m, "paint", main[1:], s < 0, normal_at=normal)
+    _bridge(m, main[-1], _jamb(_FRONT, s), s < 0, normal_at=normal)
+    return stations
 
 
 def _forebody(m, xs, s):
@@ -1713,10 +1751,7 @@ def _forebody(m, xs, s):
     )
     front = lead + [-42, -28, -14] + ds
     face = [d for d in front if d <= _JAMB]
-    stations, lower = _lower_face(m, face[:-1], s)
-    _bridge(m, lower[0], lower[1], s < 0)
-    _grid(m, "paint", lower[1:], s < 0)
-    _bridge(m, lower[-1], _jamb(_FRONT, s), s < 0)
+    stations = _bumper_skin(m, face[:-1], s)
     # Close the lower edge against the belly.
     rim = [_bumper(d, _fascia_levels(d)[0][0], s) for d in stations + [q for q in face if q > 101]]
     m.mesh("black", [(_FRONT, 0, 0.193), *rim], [(0, i, i + 1)[::-s] for i in range(1, len(rim))])
@@ -1725,22 +1760,24 @@ def _forebody(m, xs, s):
     over = [[_apron(d, t, s) for t in (0, 0.032, 0.135, 0.38, 0.68, 1)] for d in front]
     _grid(m, "paint", over, s < 0)
     run = ds + sorted([_wing_d(x) for x in xs if 1.064 < x < _wing_x(_FENDER)]) + [_COWL]
-    _grid(m, "paint", [[_hood(d, u, s) for u in hood_ts] for d in run], s > 0)
+    hood, hood_normal = _sampled(lambda d, u: _hood(d, u, s), (2, 0.004), (12, _COWL - 3), -s)
+    _grid(m, "paint", [[hood(d, u) for u in hood_ts] for d in run], s > 0, normal_at=hood_normal)
     small = (0, 0.08, 0.16, 0.24, 0.32, 0.47, 0.64, 0.82, 0.949, 1)
     last = [0.32 * t for t in _steps(8)] + [
         0.32 + 0.68 * t for t in (0.08, 0.22, 0.39, 0.58, 0.75, 0.88, 0.965, 1)
     ]
     start = [row[-1] for row in over[len(lead) - 1 : len(lead) + 4]]
-    side = [[_wing(d, t, s) for t in small] for d in run[1:-1]]
+    wing, wing_normal = _sampled(lambda d, t: _wing(d, t, s), (2, 0.004), (12, _COWL - 3), -s)
+    side = [[wing(d, t) for t in small] for d in run[1:-1]]
     _bridge(m, start, side[0], s > 0)
-    _grid(m, "paint", side, s > 0)
+    _grid(m, "paint", side, s > 0, normal_at=wing_normal)
     _bridge(m, [_wing(run[-2], t, s) for t in small], [_wing(_COWL, t, s) for t in last], s > 0)
 
     # Return the two cut paths so the adjacent panels can share the
     # reflection across the rolled edge before opening the joint.
     return [
         [_hood(0, u, s) for u in hood_ts] + [_hood(d, 1, s) for d in run[1:]],
-        [_hood(79, 1, s), _lens(79, 0, s)],
+        [_hood(67, 1, s), _lens(86, 0, s)],
     ]
 
 
@@ -1884,18 +1921,25 @@ def _front(m, stations, s):
         ],
         s > 0,
     )
-    seam = [_upper(_mix(609, _FENDER, t), s, True) for t in _steps(14)]
-    x = seam[-1][0]
-    start = seam[-1][2]
-    seam.extend(
-        _side(
-            x - 0.042 * t,
-            _mix(start, 0.34 + (_RIM**2 - (x - 0.042 - _AXLES[1]) ** 2) ** 0.5, t),
-            s,
-            0.0017,
-        )
-        for t in (0.35, 0.65, 1)
+    # Shut between the bumper and the wing, from the tip of the lamp to the tyre.
+    path = sections(
+        [
+            (0, 1.747, 0.7475),
+            (1, 1.7096, 0.7495),
+            (2, 1.6841, 0.7458),
+            (3, 1.6603, 0.7353),
+            (4, 1.6371, 0.7188),
+            (5, 1.6155, 0.7008),
+        ]
     )
+    seam = [_lens(_CORNER, 0, s)]
+    for x, z in map(path, (5 * t for t in _steps(20)[1:])):
+        top = _side(x, _section(x)[4], s)
+        if z > top[2]:
+            d = _wing_d(x)
+            seam.append(_apron(d, (z - top[2]) / max(0.001, _upper(d, s, True)[2] - top[2]), s))
+        else:
+            seam.append(_side(x, z, s, 0.0002))
     _line(m, "gap", seam, 0.0009)
 
     if s == 1:
@@ -2643,7 +2687,7 @@ def _plate(m, e):
         ]
 
     for mat, w, height, r, h, d in [
-        ("trim", 0.325, 0.160, 0.015, -0.004, 0.024),
+        ("trim", 0.325, 0.160, 0.015, -0.004, 0.014 if e == 1 else 0.024),
         ("plate", 0.331, 0.166, 0.017, 0, 0.004),
     ]:
         rows = [
