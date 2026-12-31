@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'">
+<title>Highland and Cybercab · Photo comparison</title>
+<style>
+*{box-sizing:border-box}
+body{font:15px/1.5 system-ui,sans-serif;background:#121418;color:#f4f4f1;margin:0}
+main{width:min(96%,1240px,135vh);margin:auto;padding:24px 14px 30px}
+a{color:inherit;text-underline-offset:3px}
+header,.group,.legend{display:flex;gap:10px;align-items:center;justify-content:space-between}
+header{flex-wrap:wrap;gap:14px;margin:0 0 18px}
+h1{font:500 clamp(22px,2.5vw,36px)/1.2 system-ui;letter-spacing:-.045em;margin:4px 0}
+small,.tag{font:600 11px/1.4 system-ui;letter-spacing:.14em;text-transform:uppercase}
+small,.note,.legend{color:#b6bbc4}
+.group{border:1px solid #46494e;border-radius:24px;gap:0;padding:3px;max-width:100%;justify-content:start;overflow:auto}
+button{border:0;background:transparent;padding:8px 15px;color:#ced1d7;cursor:pointer;border-radius:19px;font:500 14px/1.25 system-ui;white-space:nowrap}
+button:hover{background:#333538}
+button[aria-pressed=true]{background:#f2f3f4;color:#151618}
+button:focus-visible{outline:2px solid #78c2ff;outline-offset:-2px}
+#plate{--cut:50%;position:relative;aspect-ratio:5/3;border-radius:10px;overflow:hidden;user-select:none;isolation:isolate;background:#1d2127}
+#plate img,.slide,#bar{position:absolute;inset:0;height:100%;width:100%;pointer-events:none}
+#bar{width:2px;background:white;left:var(--cut);transform:translateX(-50%);box-shadow:0 0 6px #1118}
+#bar::after{content:'‹  ›';position:absolute;top:50%;left:50%;width:40px;line-height:40px;text-align:center;transform:translate(-50%,-50%);background:white;color:#18191c;border-radius:50%;font-size:19px;font-weight:600;box-shadow:0 1px 14px #1114}
+#capture{clip-path:inset(0 calc(100% - var(--cut)) 0 0)}
+#plate[data-mode=fade] #capture{clip-path:none;opacity:var(--opacity)}
+#plate[data-mode=fade] #bar,#plate[data-mode=mask] #bar,#plate[data-mode=mask] input,#plate[data-mode=mask] .tag{display:none}
+#plate:not([data-mode=mask]) #mask{display:none}
+input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0;touch-action:pan-y}
+#plate:focus-within{outline:3px solid #78bdea;outline-offset:3px}
+.tag{position:absolute;top:16px;color:#fff;background:#121519b8;border-radius:5px;padding:7px 10px;font-size:10px}
+.tag.left{left:16px}.tag.right{right:16px}
+.legend{margin:14px 0;flex-wrap:wrap}
+#position{flex:1;text-align:center;font-variant-numeric:tabular-nums}
+#stat{font-variant-numeric:tabular-nums;color:#f0f1f2}
+.group[hidden]{display:none}
+.byline{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#renderers button{padding:6px 14px;font-size:13px}
+.note{font-size:13px;max-width:94ch;margin:12px 0 0}
+#details{font-size:15px;margin:16px 0 0;border-top:1px solid #343840;padding-top:17px}
+#source{color:#e3e8ed}
+@media(max-width:880px){
+main{width:100%;padding:15px}.group{width:max-content}
+header{gap:10px}
+button{padding:8px 12px}#views{width:100%}#views button{flex:1}
+#position{order:3;flex-basis:100%;text-align:left}
+.tag{padding:5px 8px;top:8px;font-size:9px}.tag.left{left:8px}.tag.right{right:8px}
+#bar::after{width:32px;line-height:32px}#stat{font-size:13px}}
+@media(max-width:510px){
+#views{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-radius:18px}
+#views button{grid-column:span 2;font-size:13px;padding:9px 1px}#views button:nth-child(n+4){grid-column:span 3}
+.legend{font-size:13px}.legend button{font-size:13px;padding:7px 10px}
+#plate{width:calc(100% + 18px);margin-left:-9px}#details{font-size:14px}}
+</style>
+<main>
+<header>
+ <div><small>Many-town &nbsp; / &nbsp; Photo study</small><h1 id="name">Model 3 Highland</h1></div>
+ <nav class="group" id="views" aria-label="Reference view"></nav>
+</header>
+<section id="plate" data-mode="wipe" aria-label="Photo and model comparison">
+ <img alt="Model render" id="render" draggable="false">
+ <img alt="Reference photograph" id="capture" draggable="false">
+ <img alt="Silhouette overlap" id="mask" draggable="false">
+ <span class="tag left">Photo</span><span class="tag right" id="kind">fsdviz</span>
+ <span id="bar" aria-hidden="true"></span>
+ <input type="range" min="0" max="1000" step="1" value="500" id="mix" aria-label="Amount of photograph shown">
+</section>
+<div class="legend">
+ <nav class="group" aria-label="Comparison mode" id="modes"></nav>
+ <span id="position">Drag across the picture to compare</span><span id="stat"></span>
+</div>
+<p id="details" aria-live="polite"></p>
+<div class="byline">
+ <nav class="group" id="renderers" aria-label="Renderer" hidden></nav>
+ <p class="note" id="source"></p>
+</div>
+<p class="note" id="lighting"></p>
+<p class="note">The overlap score divides the area shared by the projected mesh and a hand-traced outline by their combined area. It measures framing and silhouette in the reference view. Interior details, reflections and surfaces can still differ.</p>
+<p class="note">Arbedo map © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Source: Federal Office of Topography swisstopo. Terrain via <a href="https://mapterhorn.com/attribution/">Mapterhorn and its providers</a>.</p>
+</main>
+<script type="application/json" id="data">__STUDIES__</script>
+<script>
+const el=id=>document.getElementById(id), studies=JSON.parse(el('data').textContent);
+el('data').remove();
+const notes={
+ 'highland-front':'Compare the stepped light guide, the hood seam and the sweep of the lower intake. The bumper still catches a different highlight below the headlamp.',
+ 'highland-side':'Follow the roofline, hubs, window corners and door handles. The display car is right-hand drive. The reconstructed cabin has the steering wheel on the left.',
+ 'highland-rear':'Compare the width of the rear glass, the lip above the letters and the white paint inside the light guides. The rear apron and lamp internals are approximations.',
+ 'cybercab-front':'This is the gold show car with staggered wheels and a solid roof. The wheel discs, cabin and door graphics come from separate observations.',
+ 'cybercab-rear':'The rear light bar meets the shoulder above the rear wheels. The deck height, wheelbase and rear bumper depth are estimates from photographs.'
+};
+let current=studies[0], useCycles=false;
+function light(){
+ el('render').src=useCycles ? current.cycles : current.native;
+ el('kind').textContent=useCycles?'Cycles':'fsdviz';
+ el('lighting').textContent=useCycles
+   ? 'Blender Cycles uses the exported vehicle, thin glass shading and an approximate set.'+
+      (current.view.startsWith('cyber')?' The light bars are switched off for this view.':'')
+   : 'The native fsdviz viewer shows the same car at Arbedo-Castione with a camera fitted to the reference photograph. Location and lighting differ from the original.';
+}
+function tabs(id,labels,action){
+ const nav=el(id);
+ labels.forEach((title,index)=>{
+  const b=document.createElement('button');b.textContent=title;nav.appendChild(b);
+  b.onclick=()=>{for(const other of nav.children)other.setAttribute('aria-pressed',String(b===other));action(index)};
+ });
+ nav.firstChild.click();
+}
+function blend(){
+ const v=+el('mix').value/1000;
+ const p=el('plate');
+ p.style.setProperty('--cut',(v*100)+'%');p.style.setProperty('--opacity',v);
+ el('mix').setAttribute('aria-valuetext',Math.round(v*100)+' percent photo');
+ if(p.dataset.mode==='mask')el('position').textContent='Orange adds area. Cyan marks missing area.';
+ if(p.dataset.mode==='fade')el('position').textContent='Photo opacity  '+Math.round(v*100)+'%';
+ if(p.dataset.mode==='wipe')el('position').textContent='Drag across the picture to compare';
+}
+tabs('modes',['Split','Fade','Outline'],idx=>{el('plate').dataset.mode=['wipe','fade','mask'][idx];blend()});
+if(current.cycles){
+ el('renderers').hidden=false;
+ tabs('renderers',['Cycles','fsdviz'],idx=>{useCycles=idx===0;light()});
+}
+const labels=studies.map(({view})=>{
+ const [car,side]=view.split('-');
+ return (car==='highland'?'3':'Cab')+' · '+side[0].toUpperCase()+side.slice(1);
+});
+tabs('views',labels,idx=>{
+ const s=current=studies[idx];
+ el('name').textContent=s.view.startsWith('highland')?'Model 3 Highland':'Cybercab';
+ el('plate').style.aspectRatio=s.ratio;
+ light();
+ for(const key of ['capture','mask'])el(key).src=s[key];
+ el('stat').textContent=s.score+' overlap';el('details').textContent=notes[s.view];
+ const a=document.createElement('a');a.href=s.url;a.textContent=s.author;a.target='_blank';a.rel='noopener noreferrer';
+ el('source').replaceChildren('Photo by ',a,'  ·  Wikimedia Commons  ·  CC0');
+ el('mix').value=500;blend();
+});
+el('mix').oninput=blend;
+</script>
+</html>

@@ -24,6 +24,25 @@ jobs:
       - run: |
           python -m pip install -r requirements.txt
           python -m unittest discover -s scripts
+          python scripts/vehicles.py
+          (cd out/vehicles && sha256sum -c SHA256SUMS)
+          python scripts/vehicle_fit.py --features --overlays out/vehicles/outlines > out/vehicles/fit.txt
+          cat out/vehicles/fit.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          npm ci --prefix studio --ignore-scripts --no-audit --no-fund
+          npm run build --prefix studio
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: vehicle-models-${{ github.sha }}
+          path: |
+            out/vehicles/
+            validation/vehicles.json
+            sources.json
+          if-no-files-found: error
       - if: github.event_name != 'pull_request'
         run: |
           scripts/update.sh

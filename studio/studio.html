@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src blob:; base-uri 'none'; form-action 'none'">
+<title>Vehicle studio · many-town</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{font:14px/1.25 -apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;color:#1a2023;--x:clamp(24px,3.7vw,82px);--top:max(26px,env(safe-area-inset-top));--bottom:max(36px,env(safe-area-inset-bottom));--bg:rgba(253,254,255,.8);--border:#15252d18;--shadow:0 1px 2px #1a252917,0 6px 24px #303a4107}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#e2e6e8}
+body{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button{cursor:pointer;padding:0;background:none;color:inherit;border:0;font:inherit;letter-spacing:inherit;display:inline-flex;align-items:center;justify-content:center;gap:9px;white-space:nowrap;transition:background-color .18s,color .18s,box-shadow .2s}
+button:focus-visible,canvas:focus-visible{outline:3px solid #3377b8;outline-offset:3px}
+button:active{transform:scale(.97)}
+[hidden]{display:none!important}
+svg{display:block;flex-shrink:0;stroke:currentColor;width:18px;height:18px;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#scene{display:block;position:fixed;inset:0;width:100%;height:100%;outline-offset:-4px;touch-action:none;cursor:grab}
+#scene:active{cursor:grabbing}
+header,footer{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);position:fixed;left:var(--x);right:var(--x);align-items:center;pointer-events:none;gap:16px}
+header>* ,footer>*{pointer-events:auto}
+header{top:var(--top)}
+.brand{display:flex;align-items:center;font-size:19px;letter-spacing:-.85px;gap:10px;white-space:nowrap}
+.brand strong{font-weight:650}
+.brand .mark{width:35px;height:28px;stroke-width:3.3;stroke-linecap:square;stroke-linejoin:miter}
+.brand span{font-size:13px;font-weight:450;letter-spacing:0;color:#566065;display:block;margin-left:7px;padding:3px 0 3px 18px;border-left:1px solid #28374032}
+.models,.views{display:flex;align-items:center;gap:3px;border-radius:40px;box-shadow:var(--shadow);padding:5px;background:var(--bg);border:1px solid #fff9;backdrop-filter:blur(8px)}
+.models{background:#17252d0a;border:1px solid #18232a0b;box-shadow:none}
+.models button,.views button{height:38px;border-radius:40px;padding:0 20px;font-weight:530;letter-spacing:-.15px;font-size:14px;color:#4d555a}
+.models button{min-width:112px}
+.models [aria-pressed=true]{background:white;box-shadow:0 1px 4px #1232;color:#151c20}
+.views button{height:40px;min-width:72px}
+.views [aria-pressed=true],#download{background:#1c2327;color:white}
+.actions{justify-self:end;display:flex;align-items:center;gap:11px}
+.round,.actions button{height:44px;border-radius:24px;border:1px solid var(--border)}
+.round{width:44px;background:#fff6}
+.actions #download{border-color:#19212600;padding:0 20px;font-weight:500;font-size:13px}
+.detail{position:fixed;top:calc(var(--top) + clamp(60px,10vh,135px));left:var(--x);pointer-events:none}
+.eyebrow{font-size:10.5px;font-weight:600;line-height:1.2;letter-spacing:2.1px;text-transform:uppercase;color:#5a6368}
+#finish{font-size:clamp(27px,2.35vw,47px);font-weight:470;letter-spacing:-.054em;margin:7px 0 16px;line-height:1.15}
+#paints{display:flex;align-items:center;gap:5px;pointer-events:auto;margin-left:-3px}
+#paints button{width:41px;height:41px;border-radius:50%;position:relative}
+#paints button::before{content:'';width:29px;height:29px;background:var(--paint);border-radius:50%;border:1px solid #0002;box-shadow:inset 0 1px 3px #fff5,0 2px 6px #26384212}
+#paints [aria-pressed=true]{box-shadow:inset 0 0 0 1.7px #1f262b}
+#pearl{--paint:linear-gradient(140deg,#f1f1ef 22%,#fff 37%,#c4c6c9 100%)}
+#graphite{--paint:linear-gradient(140deg,#31363b 4%,#78838d 33%,#24282e 94%)}
+#gold{--paint:linear-gradient(140deg,#e0bf87 10%,#fbe0ad 33%,#946538)}
+#gold{cursor:default}
+.tools{position:fixed;right:var(--x);top:48%;transform:translateY(-50%);background:#fff9;border:1px solid #fffc;box-shadow:var(--shadow);border-radius:28px;padding:3px;display:flex;flex-direction:column;gap:2px}
+.tools button{width:40px;height:40px;border-radius:50%}
+#reset{position:relative;margin-top:8px}
+#reset::before{position:absolute;content:'';height:1px;left:8px;right:8px;top:-5px;background:#24334019}
+footer{bottom:var(--bottom)}
+.tip{display:flex;align-items:center;color:#515b60;font-size:12px;gap:10px;white-space:nowrap}
+.tip svg{width:19px;height:19px}
+.touch-hint{display:none}
+.views{grid-column:2}
+.port{grid-column:3;position:relative;display:flex;align-items:center;gap:11px;justify-self:end;min-height:44px;padding:0 2px;font-size:14px}
+.switch{display:block;position:relative;width:42px;height:24px;background:#c2c8cc;border-radius:40px;transition:background .2s}
+.switch:after{content:'';position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:white;box-shadow:0 1px 3px #0002;transition:transform .25s}
+.port[aria-checked=true] .switch{background:#202a30}
+.port[aria-checked=true] .switch:after{transform:translateX(18px)}
+#status{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:#313b40;text-align:center;font-size:14px;line-height:1.5;max-width:320px}
+#status.loading:before{content:'';display:block;width:32px;height:32px;border-radius:50%;border:2px solid #20292e22;border-top-color:#2a343a;animation:turn .85s infinite linear;margin:0 auto 16px}
+#status.error{background:#fff;padding:24px;border-radius:18px;box-shadow:var(--shadow);width:80%}
+@keyframes turn{to{transform:rotate(360deg)}}
+@media (hover:hover){
+  .round:hover,.tools button:hover,.views button[aria-pressed=false]:hover,.models button[aria-pressed=false]:hover{background:#ffffffa8;color:#080d10}
+  #download:hover{background:#384147}
+  .port:hover{color:#000}
+  #paints button[aria-pressed=false]:hover{box-shadow:inset 0 0 0 1px #1f262b52}
+}
+@media (max-width:1200px){
+ .brand span{display:none}.tip{font-size:11px}.views button{min-width:58px;padding:0 16px}
+}
+@media (max-width:1050px){
+ .tip{display:none}.views{grid-column:2}.port{grid-column:3;font-size:13px}.port svg{display:none}
+}
+@media (max-width:895px){
+ .brand strong{display:none}.actions #download{padding:0;width:44px}.actions span{display:none}
+ .models button{min-width:96px}.views button{min-width:52px;font-size:13px;padding:0 13px}
+ .port{position:fixed;right:var(--x);bottom:calc(var(--bottom) + 65px)}
+ .tools button{width:36px;height:36px}
+}
+@media (max-width:650px){
+ :root{--x:20px;--top:max(18px,env(safe-area-inset-top));--bottom:max(22px,calc(12px + env(safe-area-inset-bottom)))}
+ .detail{top:calc(var(--top) + 9vh + 22px)}
+ header,footer{gap:6px}
+ .models{padding:3px;gap:1px}.models button{padding:0 11px;min-width:81px;height:35px;font-size:13px}
+ .actions{gap:7px}.actions button,.actions #download{height:39px;width:39px}
+ .actions{margin-right:-4px}
+ .brand .mark{width:31px}
+ .views{padding:4px;gap:0;width:100%;grid-column:1/-1;justify-content:space-around}
+ .views button{height:38px;font-size:12px;flex:1;padding:0 8px;min-width:0}
+ footer{grid-template-columns:1fr}
+ .tip{position:fixed;bottom:calc(var(--bottom) + 76px);left:var(--x);display:flex;font-size:11px;flex-direction:column;align-items:flex-start;gap:4px}
+ .touch-hint{display:block}.mouse-hint,.tip svg{display:none}
+ .port{bottom:calc(var(--bottom) + 60px);font-size:12px;gap:8px}
+ .tools{top:calc(var(--top) + 9vh + 26px);transform:none}
+ .tools #in,.tools #out,.tools #reset:before{display:none}
+ .tools #reset{margin-top:0}
+ #finish{margin:6px 0 12px;font-size:29px}
+ #paints button{width:39px;height:39px}
+ .eyebrow{font-size:10px}
+}
+@media(max-width:410px){
+ :root{--x:16px}
+ .actions{gap:5px}
+ .actions button,.actions #download{height:34px;width:34px}
+ .actions svg{width:16px;height:16px}
+ .actions{margin-right:0}
+ .tip{font-size:10px}
+}
+@media (max-width:355px){
+ #photo{display:none}
+ :root{--x:12px}.tip{display:none}.models button{min-width:70px}.brand .mark{width:24px}
+}
+@media (max-height:570px) and (orientation:landscape) {
+ :root{--x:20px;--top:12px;--bottom:12px}
+ .brand strong,.brand span,.tip,.tools #in,.tools #out,#reset::before{display:none}
+ .models,.views{padding:3px}.models button,.views button{height:32px;font-size:12px;padding:0 12px}
+ .models button{min-width:82px}
+ .detail{top:calc(var(--top) + 58px)}
+ #finish{font-size:21px;margin:5px 0 10px}
+ .tools{top:40%;transform:none}
+ #reset{margin-top:0}
+ .port{position:fixed;right:var(--x);bottom:var(--bottom);gap:6px;font-size:12px}
+ .port span:not(.switch){display:none}
+ .port svg{display:block}
+ .actions button,.actions #download{height:38px;width:38px}
+ .actions span{display:none}
+}
+/* Keep the controls legible when zoomed into the bodywork. */
+.brand{width:max-content;pointer-events:none;position:relative}
+body.inspect .detail #finish,body.inspect .detail #trim,body.inspect .tip,body.inspect .brand span{display:none}
+body.inspect .brand,body.inspect .detail,body.inspect .port{isolation:isolate}
+body.inspect .brand:before,body.inspect .detail:before,body.inspect .port:before{
+ content:'';position:absolute;inset:-9px -14px;z-index:-1;box-shadow:var(--shadow);border-radius:34px;
+ background:rgba(249,251,252,.92);backdrop-filter:blur(12px)
+}
+body.inspect .detail:before{inset:-5px -8px -5px -10px}
+body.inspect .port:before{inset:0 -11px}
+body.inspect .models,body.inspect .round{background:#eff2f4e6}
+body.inspect .views{background:#f8fafbf2}
+body.inspect .tools{background:#ffffffde}
+@media(max-width:650px){body.inspect .brand:before{inset:-6px}}
+@media (max-width:650px) and (orientation:landscape){
+ .port{bottom:calc(var(--bottom) + 47px)}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<canvas id="scene" tabindex="0" aria-label="Orbit the vehicle by dragging or using the arrow keys. Zoom with plus and minus. Press 0 to reset."></canvas>
+<header>
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 38 26" aria-hidden="true"><path d="M2.5 21 12.5 5l7 11L26 5l9.5 16M12.5 21l3.2-5.1M26 21l-3.2-5.1"/></svg>
+    <strong>many-town</strong><span>Vehicle studio</span>
+  </div>
+  <nav class="models" aria-label="Vehicle">
+    <button id="m3" aria-pressed="true">Model 3</button><button id="cc" aria-pressed="false">Cybercab</button>
+  </nav>
+  <div class="actions">
+    <button class="round" id="photo" title="Save image" aria-label="Save image">
+      <svg viewBox="0 0 24 24"><path d="M3 6.5h3.5L8.7 4h6.6l2.2 2.5H21q1 0 1 1V19q0 1-1 1H3q-1 0-1-1V7.5q0-1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
+    </button>
+    <button id="download" title="Download the displayed GLB" aria-label="Download the displayed GLB">
+      <svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg><span>Download GLB</span>
+    </button>
+  </div>
+</header>
+<section class="detail" aria-label="Finish">
+  <div class="eyebrow" id="trim">Highland</div>
+  <h1 id="finish" aria-live="polite">Pearl White</h1>
+  <div id="paints">
+    <button id="pearl" aria-label="Pearl White" aria-pressed="true" title="Pearl White"></button>
+    <button id="graphite" aria-label="Graphite" aria-pressed="false" title="Graphite"></button>
+    <button id="gold" aria-label="Gold" aria-pressed="true" title="Gold" disabled hidden></button>
+  </div>
+</section>
+<div class="tools" aria-label="Camera controls">
+  <button id="in" title="Zoom in (+)" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
+  <button id="out" title="Zoom out (−)" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+  <button id="reset" title="Reset camera (0)" aria-label="Reset camera"><svg viewBox="0 0 24 24"><path d="M9 4H4v5M4 15v5h5M15 20h5v-5M20 9V4h-5"/></svg></button>
+</div>
+<footer>
+  <div class="tip" aria-hidden="true">
+    <svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-26 12 12)"/><path d="M12 3v3m0 12v3"/></svg>
+    <span class="mouse-hint">Drag to orbit &nbsp;·&nbsp; Scroll to zoom</span>
+    <span class="touch-hint">Drag to orbit · Pinch to zoom</span>
+  </div>
+  <nav class="views" aria-label="Camera view">
+    <button data-view="overview" aria-pressed="true">Overview</button>
+    <button data-view="front" aria-pressed="false">Front</button>
+    <button data-view="side" aria-pressed="false">Side</button>
+    <button data-view="rear" aria-pressed="false">Rear</button>
+    <button data-view="port" aria-pressed="false" id="port">Port</button>
+  </nav>
+  <button id="cap" class="port" role="switch" aria-checked="false" aria-label="Open charge port" title="Open or close the charge port">
+    <svg viewBox="0 0 24 24"><path d="M9 2v5m6-5v5M6 7h12v4a6 6 0 0 1-12 0Z M12 17v5"/></svg>
+    <span>Charge port</span><span class="switch" aria-hidden="true"></span>
+  </button>
+</footer>
+<div id="status" class="loading" role="status">Preparing the studio…</div>
+<!-- Three.js and its bundled examples — __THREE_LICENSE__ -->
+<script type="application/json" id="assets">__MODELS__</script>
+<script>__BUNDLE__</script>
+</body>
+</html>

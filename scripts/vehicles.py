@@ -1,27 +1,70 @@
 """Build standalone metre-scale GLBs with fsdviz wheel mounts. No external assets."""
 
+import argparse
+import hashlib
 import json
 import struct
 from math import cos, sin, sqrt, tau
 from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import nova
 
 # sRGB, metallic, roughness. The native viewer restyles materials named
 # paint/glass, so retain explicit finishes under neutral material names.
 FINISH = {
     "glass": ("16242e", 0.36, 0.115),
+    "duct": ("0c0e11", 0.02, 0.66),
     "trim": ("222327", 0.32, 0.33),
     "rubber": ("27272a", 0, 0.75),
-    "chrome": ("e4e6e9", 0.9, 0.18),
-    "silver": ("b9bec5", 0.72, 0.28),
+    "compound": ("27282a", 0, 0.69),
+    "chrome": ("cbd0d3", 0.95, 0.155),
+    "badge": ("3a3d42", 0.90, 0.265),
+    "bezel": ("15181c", 0.44, 0.215),
+    "marker": ("8e0812", 0.23, 0.18),
+    "silver": ("b9bec5", 0.85, 0.235),
+    "alloy": ("c8c8c5", 0.69, 0.31),
+    "lens": ("1b2d34", 0.07, 0.06),
+    "prism": ("c62620", 0.32, 0.19),
+    "lightpipe": ("ff4f0a", 0.12, 0.18),
+    "brushed": ("8e9194", 0.89, 0.32),
+    "projector": ("16202a", 0.53, 0.085),
     "black": ("111115", 0.12, 0.32),
     "interior": ("222429", 0, 0.72),
     "plate": ("e6ebee", 0, 0.4),
-    "headlight": ("f1faff", 0.12, 0.16),
+    "plate_led": ("c8eaff", 0, 0.28),
+    "headlight": ("e5faff", 0.12, 0.18),
     "red": ("a50914", 0.34, 0.21),
-    "tail": ("ff2420", 0.14, 0.2),
+    "tail": ("fa0a0f", 0.14, 0.18),
     "amber": ("ff9516", 0.22, 0.22),
-    "model3": ("565b62", 0.53, 0.265),
-    "cybercab": ("efc078", 0.59, 0.29),
+    "model3": ("565b61", 0.40, 0.25),
+    "pearl": ("e5e5df", 0.055, 0.25),
+    "cybercab": ("d4aa70", 0.60, 0.245),
+    "gold_ring": ("cda36e", 0.32, 0.33),
+    "windscreen": ("263a41", 0.13, 0.105),
+    "side_screen": ("203138", 0.15, 0.105),
+    "rear_screen": ("202831", 0.14, 0.135),
+    "sunroof": ("131921", 0.21, 0.11),
+    "rotor": ("67676a", 0.72, 0.47),
+    "gap": ("282a2e", 0.13, 0.48),
+    "handle": ("141518", 0.0, 0.54),
+    "carrier": ("48494c", 0.0, 0.48),
+    "mirror": ("a9b5bf", 0.98, 0.038),
+    "optic": ("10121a", 0.24, 0.135),
+    "reflector": ("414552", 0.67, 0.165),
+    "fabric": ("444549", 0.035, 0.73),
+    "leather": ("343337", 0.07, 0.48),
+    "seats": ("37373a", 0.06, 0.5),
+    "linen": ("b4b5b3", 0.035, 0.59),
+    "display": ("0e141b", 0.24, 0.095),
+}
+
+TRANSPARENCY = {
+    "lens": 0.105,
+    "windscreen": 0.29,
+    "side_screen": 0.35,
+    "rear_screen": 0.48,
+    "sunroof": 0.83,
 }
 
 
@@ -58,6 +101,31 @@ class Model:
         self.style = style
         self.nodes = {"Body": ((0, 0, 0), {})}
         self.node = "Body"
+        self.frames = {}
+        self.open = {}
+        self.mapping = {}
+
+    def mount(self, name, center, axes=None):
+        """Start a rigid part authored in vehicle coordinates about its pivot."""
+        if name in self.nodes:
+            raise ValueError(name)
+        self.node = name
+        self.nodes[name] = (center, {})
+        if axes:
+            self.frames[name] = axes
+
+    def flap(self, name, pivot, opened, angle):
+        """fsdviz reads the open pose from a column-major glTF matrix."""
+        self.mount(name, pivot)
+        c, s = cos(angle), sin(angle)
+        # Model +X points down glTF -Z.
+        self.open[name] = [c, -s, 0, 0, s, c, 0, 0, 0, 0, 1, 0, *scene(opened), 1]
+
+    def steering(self, center, tilt):
+        # The viewer turns this part about local +X along the steering column.
+        self.mount(
+            "Steering_Wheel_Spatial", center, (unit((0, -tilt, -1)), unit((0, 1, -tilt)), (1, 0, 0))
+        )
 
     def mesh(self, material, vertices, faces):
         center, parts = self.nodes[self.node]
@@ -65,7 +133,26 @@ class Model:
         vertices = list(vertices)
         base = len(pos)
         normals = [[0.0, 0.0, 0.0] for p in vertices]
+        # Estimate both partial derivatives at every quad corner before
+        # triangulation. Area-weighted triangles alone bias the normal
+        # toward the diagonal where narrow crease loops meet broad panels.
+        smooth = material in {
+            "paint",
+            "side_screen",
+            "windscreen",
+            "rear_screen",
+            "sunroof",
+            "lens",
+        }
         for f in faces:
+            if smooth:
+                for i, at in enumerate(f):
+                    u = sub(vertices[f[(i + 1) % len(f)]], vertices[at])
+                    v = sub(vertices[f[i - 1]], vertices[at])
+                    k = sum(t * t for t in u) * sum(t * t for t in v)
+                    if k > 1e-19:
+                        for axis, t in enumerate(cross(u, v)):
+                            normals[at][axis] += t / k
             for k in range(2, len(f)):
                 a, b, c = f[0], f[k - 1], f[k]
                 n = cross(sub(vertices[b], vertices[a]), sub(vertices[c], vertices[a]))
@@ -73,10 +160,27 @@ class Model:
                     continue
                 for j in (a, b, c):
                     idx.append(base + j)
-                    for axis in range(3):
-                        normals[j][axis] += n[axis]
+                    if not smooth:
+                        for axis in range(3):
+                            normals[j][axis] += n[axis]
         pos.extend(scene(sub(p, center)) for p in vertices)
         norm.extend(scene(unit(n)) for n in normals)
+
+    def join_normals(self, material, threshold=0.5):
+        """Blend normals only across coincident, similarly oriented patch edges."""
+        pos, norm, _ = self.nodes[self.node][1][material]
+        by_position = {}
+        for i, pt in enumerate(pos):
+            by_position.setdefault(tuple(round(v, 6) for v in pt), []).append(i)
+        for ids in by_position.values():
+            if len(ids) < 2:
+                continue
+            directions = [norm[j] for j in ids]
+            for i, normal in zip(ids, directions):
+                group = [
+                    d for d in directions if sum(x * y for x, y in zip(d, normal)) >= threshold
+                ]
+                norm[i] = unit(tuple(map(sum, zip(*group))))
 
     def tube(self, material, points, radius, sides=8):
         points = list(points)
@@ -91,10 +195,7 @@ class Model:
             for j in range(sides):
                 a = tau * j / sides
                 vs.append(
-                    tuple(
-                        x + radius * (cos(a) * y + sin(a) * z)
-                        for x, y, z in zip(p, u, ref)
-                    )
+                    tuple(x + radius * (cos(a) * y + sin(a) * z) for x, y, z in zip(p, u, ref))
                 )
         self.mesh(material, vs, strips(sides, len(points)))
 
@@ -130,10 +231,12 @@ class Model:
         x, y, z = center
         side = 1 if y > 0 else -1
         name = "Wheel_" + ("L" if side > 0 else "R") + ("F" if x > 0 else "R")
-        if name in self.nodes:
-            raise ValueError(name)
-        self.node = name
-        self.nodes[name] = (center, {})
+        self.mount(name, center)
+
+        if style == "model3":
+            nova.build(self, center, radius, width)
+            self.node = "Body"
+            return
 
         def point(a, r, h):
             return (
@@ -149,83 +252,56 @@ class Model:
                 strips(n, len(profile)),
             )
 
-        # Profile runs inside to outside across the tread, inward on face.
-        tire = [(0.0, -0.89), (0.8, -0.89), (0.94, -0.92), (0.99, -0.81), (1, -0.72)]
-        for h in (-0.51, -0.17, 0.17, 0.51):
-            tire.extend(
-                [(1, h - 0.03), (0.981, h - 0.02), (0.981, h + 0.02), (1, h + 0.03)]
+        def circle(r, d, a):
+            return (
+                x - side * radius * r / 335 * cos(a),
+                y + side * width * d / 235,
+                z - radius * r / 335 * sin(a),
             )
-        tire.extend(
+
+        lathe("rubber", [(0, -0.86), (0.8, -0.86), (302 / 335, -116 / 117.5)])
+        nova.tyre(self, circle, side, covered=True)
+        # The champagne sidewall insert, a hairline gap and a shallow
+        # pressed disc are three distinct surfaces on the show car.
+        ring = 0.677 if x > 0 else 0.688
+        lathe("rubber", [(283 / 335, 1.0), (0.811, 0.985), (0.702, 0.962)])
+        lathe(
+            "gold_ring",
             [
-                (1, 0.72),
-                (0.99, 0.81),
-                (0.95, 0.94),
-                (0.87, 1),
-                (0.78, 1),
-                (0.73, 0.96),
-                (0.71, 0.89),
-                (0.69, 0.81),
-            ]
+                (0.872, 0.989),
+                (0.868, 1.006),
+                (0.854, 1.01),
+                (0.796, 1.007),
+                (ring + 0.016, 1.004),
+                (ring + 0.010, 0.996),
+                (ring + 0.009, 0.977),
+            ],
+            96,
         )
-        lathe("rubber", tire)
-        if style == "cybercab":
-            lathe("black", [(0.92, 0.96), (0.92, 1.024), (0.0, 1.024)])
-            lathe(
-                "paint",
-                [
-                    (0.894, 1.024),
-                    (0.891, 1.057),
-                    (0.87, 1.074),
-                    (0.73, 1.08),
-                    (0.54, 1.126),
-                    (0.18, 1.151),
-                    (0, 1.155),
-                ],
-            )
-        else:
-            lathe(
-                "trim",
-                [
-                    (0.72, 0.81),
-                    (0.71, 0.96),
-                    (0.68, 0.98),
-                    (0.66, 0.92),
-                    (0.64, 0.51),
-                    (0, 0.51),
-                ],
-            )
-            lathe("silver", [(0.71, 0.958), (0.7, 0.983), (0.685, 0.983)])
-            lathe("black", [(0.63, 0.54), (0.61, 0.59), (0, 0.59)])
-            for i in range(10):
-                a = i * tau / 10
-                for mat, offset, depth in [
-                    ("trim", 0, 0.945),
-                    ("silver", 0.045, 0.988),
-                ]:
-                    sections = [
-                        (0.14, -0.19, 0.2, 0.96),
-                        (0.32, -0.125, 0.08, 1.013),
-                        (0.6, -0.01, 0.18, 1),
-                        (0.69, 0.0, 0.2, 0.973),
-                    ]
-                    vs = []
-                    for r, lo, hi, h in sections:
-                        for t in [lo - offset, (lo + hi) * 0.5, hi + offset]:
-                            vs.append(
-                                point(
-                                    a + t,
-                                    r,
-                                    h * depth - (0.04 if t == hi + offset else 0),
-                                )
-                            )
-                    self.mesh(
-                        mat, vs, [(j, j + 3, j + 4, j + 1) for j in (0, 1, 3, 4, 6, 7)]
-                    )
-            lathe("trim", [(0.17, 0.92), (0.151, 1.006), (0.115, 1.017), (0, 1.02)], 32)
-            lathe("silver", [(0.089, 1.02), (0.085, 1.029), (0.076, 1.029)], 32)
+        lathe("black", [(ring + 0.01, 0.975), (ring - 0.02, 0.97), (0.0, 0.802)])
+        lathe(
+            "paint",
+            [
+                (ring, 0.965),
+                (ring - 0.001, 1.014),
+                (ring - 0.003, 1.027),
+                (ring - 0.010, 1.033),
+                (ring - 0.04, 1.034),
+                (0.45, 1.037),
+                (0.165, 1.058),
+                (0.120, 1.059),
+                (0.104, 1.055),
+                (0.079, 1.031),
+                (0.043, 1.018),
+                (0.018, 1.016),
+                (0, 1.018),
+            ],
+            96,
+        )
         self.node = "Body"
 
-    def glb(self):
+    def glb(self, finish=None):
+        finish = finish or self.style
         data = bytearray()
         views = []
         access = []
@@ -233,43 +309,65 @@ class Model:
         meshes = []
         materials = []
         names = []
+        images = []
+
+        def texture(png):
+            data.extend(b"\0" * (-len(data) % 4))
+            images.append({"bufferView": len(views), "mimeType": "image/png"})
+            views.append({"buffer": 0, "byteOffset": len(data), "byteLength": len(png)})
+            data.extend(png)
+            return {"index": len(images) - 1}
 
         def stream(values, indices=False):
             n = len(values)
             if not n:
                 raise ValueError("empty primitive")
+            # Align the next attribute even after an odd number of u16 triangles.
+            data.extend(b"\0" * (-len(data) % 4))
             length = len(data)
             if indices:
-                data.extend(struct.pack(f"<{n}I", *values))
+                small = max(values) < 65536
+                data.extend(struct.pack(f"<{n}" + ("H" if small else "I"), *values))
             else:
-                data.extend(b"".join(struct.pack("<3f", *p) for p in values))
+                size = len(values[0])
+                pack = struct.Struct(f"<{size}f").pack
+                data.extend(b"".join(pack(*p) for p in values))
             acc = {
                 "bufferView": len(views),
-                "componentType": 5125 if indices else 5126,
+                "componentType": (5123 if small else 5125) if indices else 5126,
                 "count": n,
-                "type": "SCALAR" if indices else "VEC3",
+                "type": "SCALAR" if indices else f"VEC{size}",
             }
             if not indices:
-                acc.update(
-                    min=list(map(min, zip(*values))), max=list(map(max, zip(*values)))
-                )
+                acc.update(min=list(map(min, zip(*values))), max=list(map(max, zip(*values))))
             views.append(
-                {"buffer": 0, "byteOffset": length, "byteLength": len(data) - length}
+                {
+                    "buffer": 0,
+                    "byteOffset": length,
+                    "byteLength": len(data) - length,
+                    "target": 34963 if indices else 34962,
+                }
             )
             access.append(acc)
             return len(access) - 1
 
         for node, (center, parts) in self.nodes.items():
-            nodes.append(
-                {"name": node, "mesh": len(meshes), "translation": scene(center)}
-            )
+            item = {"name": node, "mesh": len(meshes)}
+            axes = self.frames.get(node)
+            if axes:
+                item["matrix"] = [v for axis in axes for v in (*axis, 0)] + [*scene(center), 1]
+            else:
+                item["translation"] = scene(center)
+            if node in self.open:
+                item["extras"] = {"open": {"matrix": self.open[node]}}
+            nodes.append(item)
             primitives = []
             for mat, (pos, norm, idx) in parts.items():
                 if not idx:
                     continue
                 if mat not in names:
                     names.append(mat)
-                    color, metal, rough = FINISH[self.style if mat == "paint" else mat]
+                    color, metal, rough = FINISH[finish if mat == "paint" else mat]
                     rgb = [(c / 255) ** 2.2 for c in bytes.fromhex(color)]
                     pbr = {
                         "baseColorFactor": rgb + [1],
@@ -278,22 +376,73 @@ class Model:
                     }
                     name = {
                         "glass": "Canopy",
-                        "paint": self.style,
+                        "paint": finish,
                         "headlight": "DRL strip",
                     }.get(mat, mat)
-                    materials.append(
-                        {"name": name, "doubleSided": True, "pbrMetallicRoughness": pbr}
-                    )
+                    material = {"name": name, "doubleSided": True, "pbrMetallicRoughness": pbr}
+                    if mat in TRANSPARENCY:
+                        material["alphaMode"] = "BLEND"
+                        pbr["baseColorFactor"][3] = TRANSPARENCY[mat]
+                        material["doubleSided"] = False
+                    if mat in ("paint", "lens", "alloy", "marker"):
+                        strength, spread = {
+                            "paint": (0.97, 0.072),
+                            "lens": (0.55, 0.054),
+                            "alloy": (0.29, 0.244),
+                            "marker": (0.68, 0.075),
+                        }[mat]
+                        material["extensions"] = {
+                            "KHR_materials_clearcoat": {
+                                "clearcoatFactor": strength,
+                                "clearcoatRoughnessFactor": spread,
+                            }
+                        }
+                    if mat == "compound":
+                        colour, orm, normal = map(texture, nova.compound())
+                        pbr["baseColorTexture"] = colour
+                        pbr["metallicRoughnessTexture"] = orm
+                        material["occlusionTexture"] = {**orm, "strength": 0.53}
+                        material["normalTexture"] = {**normal, "scale": 0.78}
+                    if mat in ("headlight", "tail", "lightpipe", "plate_led"):
+                        material["emissiveFactor"] = rgb
+                        boost = {
+                            "headlight": 2.5,
+                            "tail": 2.35,
+                            "lightpipe": 4.95,
+                            "plate_led": 12.0,
+                        }[mat]
+                        material["extensions"] = {
+                            "KHR_materials_emissive_strength": {"emissiveStrength": boost}
+                        }
+                    materials.append(material)
+                if axes:
+                    # The mesh is authored in world axes. Undo only the
+                    # node rotation here so the rest pose remains unchanged.
+                    def local(points, axes=axes):
+                        return [
+                            tuple(sum(a * b for a, b in zip(v, basis)) for basis in axes)
+                            for v in points
+                        ]
+
+                    pos, norm = local(pos), local(norm)
+                attributes = {"POSITION": stream(pos), "NORMAL": stream(norm)}
+                if (node, mat) in self.mapping:
+                    uv, tangents = self.mapping[node, mat]
+                    if not len(uv) == len(tangents) == len(pos):
+                        raise ValueError(f"UV count for {node}/{mat}")
+                    attributes.update(TEXCOORD_0=stream(uv), TANGENT=stream(tangents))
                 primitives.append(
                     {
-                        "attributes": {"POSITION": stream(pos), "NORMAL": stream(norm)},
+                        "attributes": attributes,
                         "indices": stream(idx, True),
                         "material": names.index(mat),
                     }
                 )
             meshes.append({"primitives": primitives})
+        data.extend(b"\0" * (-len(data) % 4))
         doc = {
-            "asset": {"version": "2.0"},
+            "asset": {"version": "2.0", "generator": "many-town-superchargers / vehicles 2"},
+            "extensionsUsed": ["KHR_materials_clearcoat", "KHR_materials_emissive_strength"],
             "scene": 0,
             "scenes": [{"nodes": list(range(len(nodes)))}],
             "nodes": nodes,
@@ -303,25 +452,49 @@ class Model:
             "bufferViews": views,
             "accessors": access,
         }
+        if images:
+            doc["images"] = images
+            doc["samplers"] = [
+                {"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 33071}
+            ]
+            doc["textures"] = [{"sampler": 0, "source": i} for i in range(len(images))]
         raw = json.dumps(doc, separators=(",", ":"), allow_nan=False).encode()
         raw += b" " * (-len(raw) % 4)
         return (
-            struct.pack(
-                "<4sIII4s", b"glTF", 2, 28 + len(raw) + len(data), len(raw), b"JSON"
-            )
+            struct.pack("<4sIII4s", b"glTF", 2, 28 + len(raw) + len(data), len(raw), b"JSON")
             + raw
             + struct.pack("<I4s", len(data), b"BIN\0")
             + data
         )
 
 
-if __name__ == "__main__":
+def export(dest: Path):
+    """Publish a complete set after building both cars and their finishes."""
     import cybercab
     import model3
 
-    dest = Path("out/vehicles")
     dest.mkdir(parents=True, exist_ok=True)
-    for module in (model3, cybercab):
-        model = Model(module.__name__)
-        module.build(model)
-        (dest / (model.style + ".glb")).write_bytes(model.glb())
+    with TemporaryDirectory(dir=dest) as tmp:
+        stage = Path(tmp)
+        for module in (model3, cybercab):
+            model = Model(module.__name__)
+            module.build(model)
+            (stage / (model.style + ".glb")).write_bytes(model.glb())
+            if module is model3:
+                (stage / "highland-white.glb").write_bytes(model.glb("pearl"))
+
+        files = sorted(stage.glob("*.glb"))
+        manifest = stage / "SHA256SUMS"
+        manifest.write_text(
+            "".join(
+                f"{hashlib.sha256(file.read_bytes()).hexdigest()}  {file.name}\n" for file in files
+            )
+        )
+        for file in [*files, manifest]:
+            file.replace(dest / file.name)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=Path("out/vehicles"))
+    export(parser.parse_args().output)

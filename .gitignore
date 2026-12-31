@@ -5,3 +5,4 @@ __pycache__/
 *.glb
 /.venv/
 /.ruff_cache/
+/studio/node_modules/

@@ -87,5 +87,225 @@
     "provider":"Swiss Federal Office of Energy","url":"https://opendata.swiss/de/dataset/kennzahlen-offentliche-ladeinfrastruktur-elektromobilitat",
     "license":"check each resource separately","attribution":"SFOE","redistribution":"blocked","derivatives":"blocked",
     "coverage":"Switzerland","frequency":"by resource","use":"candidate for aggregate checks"
+  },
+  {
+    "provider":"Tesla",
+    "url":"https://www.tesla.com/ownersmanual/model3/en_us/GUID-56562137-FC31-4110-A13C-9A9FC6657BF0.html",
+    "related_urls":[
+      "https://www.tesla.com/ownersmanual/model3/en_us/GUID-FDDB10EF-FFA9-46EB-B8CC-03614AE92B6B.html",
+      "https://www.tesla.com/robotaxi/riderguides/cybercab/en_us/GUID-3229BCDF-16D8-447B-BCED-77E3E067AFBB.html"
+    ],
+    "license":"proprietary",
+    "attribution":"Tesla owner and rider guides",
+    "redistribution":"blocked",
+    "derivatives":"no assets",
+    "coverage":"Model 3 and Cybercab",
+    "frequency":"by publication",
+    "use":"published dimensions and tyre sizes"
+  },
+  {
+    "provider":"Wikimedia Commons",
+    "url":"https://commons.wikimedia.org/wiki/File:Tesla_Model_3_(2023),_long_range,_Japan,_left-front.jpg",
+    "related_urls":[
+      "https://commons.wikimedia.org/wiki/File:Tesla_Model_3_(2023),_long_range,_Japan,_left-side.jpg",
+      "https://commons.wikimedia.org/wiki/File:Tesla_Model_3_(2023),_long_range,_Japan,_right-rear.jpg",
+      "https://commons.wikimedia.org/wiki/File:Tesla_Model_3_(2023),_long_range,_Japan,_front.jpg",
+      "https://commons.wikimedia.org/wiki/File:Tesla_Model_3_(2023),_long_range,_Japan,_rear.jpg",
+      "https://commons.wikimedia.org/wiki/File:Tesla_Model_3_(2023),_Japan,_19-inch_wheel.jpg",
+      "https://commons.wikimedia.org/wiki/File:Tesla_Model_3_(2023),_long_range,_Japan,_interior.jpg"
+    ],
+    "license":"CC0-1.0",
+    "attribution":"Kazyakuruma",
+    "redistribution":"unrestricted under CC0",
+    "derivatives":"unrestricted under CC0",
+    "coverage":"Highland Long Range, Japan",
+    "frequency":"fixed photographs",
+    "use":"body, wheels and cabin references, photo calibration"
+  },
+  {
+    "provider":"Wikimedia Commons",
+    "url":"https://commons.wikimedia.org/wiki/File:Upgraded_Tesla_Model_3_-_2023_-_Chargeport.jpg",
+    "related_urls":[
+      "https://commons.wikimedia.org/wiki/File:Upgraded_Tesla_Model_3_-_2023_-_Tail_Ligths.jpg"
+    ],
+    "license":"CC0-1.0",
+    "attribution":"Mpelas199",
+    "redistribution":"unrestricted under CC0",
+    "derivatives":"unrestricted under CC0",
+    "coverage":"Highland",
+    "frequency":"fixed photographs",
+    "use":"CCS2 access door and rear light reference"
+  },
+  {
+    "provider":"Wikimedia Commons",
+    "url":"https://commons.wikimedia.org/wiki/File:Tesla_Cybercab_font_right_20261126.jpg",
+    "related_urls":[
+      "https://commons.wikimedia.org/wiki/File:Tesla_Cybercab_Right_back_20261126.jpg"
+    ],
+    "license":"CC0-1.0",
+    "attribution":"매일 누군가가 도둑맞을 때마다",
+    "redistribution":"unrestricted under CC0",
+    "derivatives":"unrestricted under CC0",
+    "coverage":"Cybercab prototype",
+    "frequency":"fixed photographs",
+    "use":"photo calibration"
+  },
+  {
+    "provider":"Wikimedia Commons",
+    "url":"https://commons.wikimedia.org/wiki/File:Tesla_Cybercab_003.jpg",
+    "related_urls":[
+      "https://commons.wikimedia.org/wiki/File:Tesla_Cybercab_004.jpg",
+      "https://commons.wikimedia.org/wiki/File:Tesla_Cybercab_005.jpg"
+    ],
+    "license":"CC0-1.0",
+    "attribution":"JustAnotherCarDesigner",
+    "redistribution":"unrestricted under CC0",
+    "derivatives":"unrestricted under CC0",
+    "coverage":"Cybercab prototype",
+    "frequency":"fixed photographs",
+    "use":"roof, door and cabin references"
+  },
+  {
+    "provider":"Wikimedia Commons",
+    "url":"https://commons.wikimedia.org/wiki/File:CybercabSTHLM2408.jpg",
+    "related_urls":[
+      "https://commons.wikimedia.org/wiki/File:CybercabSTHLM2409.jpg"
+    ],
+    "license":"PD-self",
+    "attribution":"Ulkl",
+    "redistribution":"released into the public domain by the author",
+    "derivatives":"released into the public domain by the author",
+    "coverage":"Cybercab prototype, Stockholm",
+    "frequency":"fixed photographs",
+    "use":"wheel and trim reference"
+  },
+  {
+    "provider":"Wikimedia Commons",
+    "url":"https://commons.wikimedia.org/wiki/File:Tesla_Cybercab_-_San_Francisco_-_June_2026.jpg",
+    "license":"CC-BY-4.0",
+    "attribution":"9yz",
+    "redistribution":"credit, link licence, indicate changes",
+    "derivatives":"credit, link licence, indicate changes",
+    "coverage":"Cybercab, San Francisco",
+    "frequency":"fixed photographs",
+    "use":"side profile reference, no photograph redistributed"
+  },
+  {
+    "provider":"Wikimedia Commons",
+    "url":"https://commons.wikimedia.org/wiki/File:Tesla_Model_3_Highland_Pearl_White_Multi-Coat_(1).jpg",
+    "related_urls":[
+      "https://commons.wikimedia.org/wiki/File:Tesla_Model_3_Highland_Pearl_White_Multi-Coat_(3).jpg"
+    ],
+    "license":"CC-BY-SA-4.0",
+    "attribution":"Damian B Oh",
+    "redistribution":"credit, link licence, indicate changes",
+    "derivatives":"credit, link licence, indicate changes, share alike",
+    "coverage":"Highland elevated views",
+    "frequency":"fixed photographs",
+    "use":"external visual check, photos and annotations excluded from releases"
+  },
+  {
+    "provider":"Wikimedia Commons",
+    "url":"https://commons.wikimedia.org/wiki/File:Tesla_Model_3_Highland_Dual_Motor_AWD_Quicksilver_01.jpg",
+    "related_urls":[
+      "https://commons.wikimedia.org/wiki/File:Tesla_Model_3_Highland_Dual_Motor_AWD_Quicksilver_02.jpg"
+    ],
+    "license":"CC-BY-SA-4.0",
+    "attribution":"Ethan Llamas",
+    "redistribution":"credit, link licence, indicate changes",
+    "derivatives":"credit, link licence, indicate changes, share alike",
+    "coverage":"Highland silhouette cross-check",
+    "frequency":"fixed photographs",
+    "use":"external visual check, photos and annotations excluded from releases"
+  },
+  {
+    "provider":"Wikimedia Commons",
+    "url":"https://commons.wikimedia.org/wiki/File:Tesla_Cybercab_Front_Three-Quarter.jpg",
+    "related_urls":[
+      "https://commons.wikimedia.org/wiki/File:Tesla_Cybercab_Rear_Three-Quarter.jpg"
+    ],
+    "license":"CC-BY-SA-4.0",
+    "attribution":"Lcaa9",
+    "redistribution":"credit, link licence, indicate changes",
+    "derivatives":"credit, link licence, indicate changes, share alike",
+    "coverage":"Cybercab silhouette cross-check",
+    "frequency":"fixed photographs",
+    "use":"external visual check, photos and annotations excluded from releases"
+  },
+  {
+    "provider":"Wikimedia Commons",
+    "url":"https://commons.wikimedia.org/wiki/File:Tesla_Cybercab_at_Santana_Row_interior_dllu.jpg",
+    "related_urls":[
+      "https://commons.wikimedia.org/wiki/File:Tesla_Cybercab_on_Interstate_280_near_Palo_Alto_dllu.jpg"
+    ],
+    "license":"CC-BY-SA-4.0",
+    "attribution":"Daniel Lu (Dllu)",
+    "redistribution":"credit, link licence, indicate changes",
+    "derivatives":"credit, link licence, indicate changes, share alike",
+    "coverage":"Cybercab cabin and road views",
+    "frequency":"fixed photographs",
+    "use":"external visual check, photos and annotations excluded from releases"
+  },
+  {
+    "provider":"Wikimedia Commons",
+    "url":"https://commons.wikimedia.org/wiki/File:Tesla_Cybercab_Auto_Zuerich_2026_IMG_9165.jpg",
+    "license":"CC-BY-SA-4.0",
+    "attribution":"Alexander Migl",
+    "redistribution":"credit, link licence, indicate changes",
+    "derivatives":"credit, link licence, indicate changes, share alike",
+    "coverage":"Cybercab exhibit view",
+    "frequency":"fixed photographs",
+    "use":"external visual check, photos and annotations excluded from releases"
+  },
+  {
+    "provider":"CAR Magazine",
+    "url":"https://www.carmagazine.co.uk/car-reviews/tesla/model-3-electric/",
+    "license":"no open licence confirmed",
+    "attribution":"CAR Magazine and photographers",
+    "redistribution":"blocked",
+    "derivatives":"no assets",
+    "coverage":"Model 3 Highland",
+    "frequency":"by publication",
+    "use":"visual comparison only"
+  },
+  {
+    "provider":"autoevolution",
+    "url":"https://www.autoevolution.com/news/the-tesla-cybercab-has-a-place-in-the-petersen-auto-museum-for-the-holidays-243514.html",
+    "related_urls":[
+      "https://s1.cdn.autoevolution.com/images/news/gallery/tesla-brings-futuristic-looking-v4-supercharger-stalls-with-ccs-plugs-and-nfc-to-the-uk_14.jpg"
+    ],
+    "license":"no open licence confirmed",
+    "attribution":"Original photographers via autoevolution",
+    "redistribution":"blocked",
+    "derivatives":"no assets",
+    "coverage":"Cybercab prototype and V4 handle",
+    "frequency":"by publication",
+    "use":"visual comparison only"
+  },
+  {
+    "provider":"Les Numériques",
+    "url":"https://www.lesnumeriques.com/voiture-electrique/on-a-vu-le-cybercab-le-robotaxi-de-tesla-qui-veut-revolutionner-la-mobilite-n229562.html",
+    "license":"no open licence confirmed",
+    "attribution":"Les Numériques",
+    "redistribution":"blocked",
+    "derivatives":"no assets",
+    "coverage":"Cybercab prototype",
+    "frequency":"by publication",
+    "use":"size cross-check"
+  },
+  {
+    "provider":"Poly Haven",
+    "url":"https://polyhaven.com/a/studio_small_09",
+    "related_urls":[
+      "https://polyhaven.com/a/parking_garage",
+      "https://polyhaven.com/license"
+    ],
+    "license":"CC0-1.0",
+    "attribution":"Studio Small 09 by Sergej Majboroda, Parking Garage by Greg Zaal",
+    "redistribution":"unrestricted under CC0",
+    "derivatives":"unrestricted under CC0",
+    "coverage":"studio lighting",
+    "frequency":"fixed captures",
+    "use":"off-line lighting tests only, no environment maps in GLBs"
   }
 ]
