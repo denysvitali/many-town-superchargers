@@ -80,7 +80,9 @@ After `scripts/reference.sh`, run `scripts/vehicles.sh` for native fsdviz captur
 
 The Highland study includes head-on and straight rear views alongside the profile and two three-quarter angles. The straight views expose the shape of the lower intake, the taper of the rear bumper and the ends of the light guides. Separate mesh tests check for breaks in the reflection across each windscreen and the Highland rear window.
 
-To compare all seven cameras offline, save the original CC0 JPEGs linked in [the measurements](validation/vehicles.json) in `out/photos/`. Keep their Commons filenames or use the view names such as `highland-front.jpg`. Run `python scripts/vehicle_study.py out/photos` after `scripts/vehicles.sh` and open `out/vehicles/photo-comparison.html`. Drag the divider, fade between views or inspect outline differences. The builder checks each original against its SHA-256 before embedding a preview. Optionally pass `--cycles DIRECTORY` with matching Cycles captures named after each view, such as `highland-front.png`, to compare lighting.
+To compare all seven cameras offline, run `python scripts/photos.py` to fetch the original CC0 JPEGs linked in [the measurements](validation/vehicles.json) into `out/photos/`. Run `python scripts/vehicle_study.py out/photos` after `scripts/vehicles.sh` and open `out/vehicles/photo-comparison.html`. Drag the divider, fade between views or inspect outline differences. The builder checks each original against its SHA-256 before embedding a preview. Optionally pass `--cycles DIRECTORY` with matching Cycles captures named after each view, such as `highland-front.png`, to compare lighting.
+
+For a quick check without the native renderer, install `bpy==4.5.18` with Python 3.11 and run `python scripts/photo_render.py`. It renders each GLB at the photo cameras and stacks photograph and render in `out/cycles/*-pair.jpg`. Name views to limit the run and zoom into a detail with `--scale 3 --crop X Y W H` in reference pixels.
 
 ## Station close-ups and gallery
 
