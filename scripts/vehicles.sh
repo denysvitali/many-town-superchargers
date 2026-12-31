@@ -17,7 +17,7 @@ done
 python3 - <<'PY'
 import os
 from pathlib import Path
-from PIL import Image, ImageStat
+from PIL import Image, ImageChops, ImageFilter, ImageStat
 
 for car in ("model3", "cybercab"):
     shots = set()
@@ -26,8 +26,9 @@ for car in ("model3", "cybercab"):
         with Image.open(path) as shot:
             if shot.size != (int(os.environ["WIDTH"]), int(os.environ["HEIGHT"])):
                 raise ValueError(f"Unexpected frame dimensions in {path}")
-            sample = shot.convert("L").resize((64, 36))
-            if ImageStat.Stat(sample).stddev[0] < 18 or sample.tobytes() in shots:
+            sample = shot.convert("L").resize((128, 72))
+            detail = ImageChops.difference(sample, sample.filter(ImageFilter.GaussianBlur(2)))
+            if ImageStat.Stat(detail).mean[0] < 5 or sample.tobytes() in shots:
                 raise ValueError(f"Check camera position in {path}")
             shots.add(sample.tobytes())
 PY
