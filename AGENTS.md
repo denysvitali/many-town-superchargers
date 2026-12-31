@@ -1,4 +1,4 @@
-Work on main. Keep generated data, real-world fixtures, model binaries and secrets out of Git. Do not add a site coordinate to the render path. Keep provider restrictions in sources.json and check the release allowlist when adding sources.
+Work on main. Keep generated data, real-world fixtures, model binaries and secrets out of Git. Do not add a site coordinate to the render path. Keep provider restrictions in sources.json and check the release allowlist when adding sources. The public explorer in studio/ takes OSM data only, never the Supercharge.info inventory.
 
 Run cargo fmt --check, cargo clippy --locked --all-targets -- -D warnings, cargo test --locked and python -m unittest discover -s scripts. For visual changes run scripts/reference.sh against disposable archives then run python scripts/check_views.py out/views and inspect the gallery from python scripts/gallery.py out/views.
 

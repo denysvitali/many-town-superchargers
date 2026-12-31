@@ -13,7 +13,13 @@
   {
     "provider":"OpenStreetMap","url":"https://www.openstreetmap.org/copyright",
     "license":"ODbL-1.0","attribution":"© OpenStreetMap contributors, https://www.openstreetmap.org/copyright",
-    "redistribution":"with credit and license","derivatives":"offer derived database under ODbL","coverage":"world","frequency":"continuous","use":"geometry"
+    "redistribution":"with credit and license","derivatives":"offer derived database under ODbL","coverage":"world","frequency":"continuous","use":"geometry, public site map"
+  },
+  {
+    "provider":"OpenFreeMap","url":"https://openfreemap.org/",
+    "license":"MIT styles, ODbL-1.0 map data","attribution":"OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
+    "redistribution":"tiles loaded from the provider, not repackaged","derivatives":"none",
+    "coverage":"world","frequency":"weekly","use":"background of the public site map"
   },
   {
     "provider":"Federal Office of Topography swisstopo","url":"https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices",

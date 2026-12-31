@@ -2,7 +2,7 @@
 
 A European discovery index and an offline rendering experiment at Arbedo-Castione. [Initial country report](coverage.md) · [Source and reuse registry](sources.json)
 
-The first import found **1,815 open** locations across 32 countries, plus 12 expanding and three temporarily closed. The full 2,455 records include voting candidates and closed sites. Only one installation has a compiled layout here. No changes have shipped to the public map or cars.
+The first import found **1,815 open** locations across 32 countries, plus 12 expanding and three temporarily closed. The full 2,455 records include voting candidates and closed sites. Only one installation has a compiled layout here. Explore the mapped sites and both cars at [denysvitali.github.io/many-town-superchargers](https://denysvitali.github.io/many-town-superchargers/).
 
 ## Build the index
 
@@ -22,7 +22,7 @@ The first run downloads the [Supercharge.info feed](https://supercharge.info/ser
 * `out/review.jsonl` flags conflicting counts, shared coordinates or identifiers and uncertain assignments. Identical records collapse by ID. Different sites at one address remain distinct. `changes.json` compares consecutive local snapshots. The refresh checks for country losses over 5% against the initial report.
 * `out/layout.json` is independent of the feed. It uses OSM node and way IDs, WGS84 decimal degrees and clockwise bearings from north. The input hash, evidence, geometry and review notes travel together. [Reviewed observations](overrides/286042.json) survive refresh. Identity or capacity changes stop the build.
 
-Keep the feed, derived inventory, point map and per-site deltas local. No redistribution grant was established for allSites. GitHub Actions runs checks on main and PRs, refreshes on Tuesdays, prints aggregate counts, and packages the separate OSM layout and sources with SHA-256 checksums. Scheduled builds also compile and validate the reference store. Manual runs exercise the renderers. No automatic world publication.
+Keep the feed, derived inventory, point map and per-site deltas local. No redistribution grant was established for allSites. GitHub Actions runs checks on main and PRs, refreshes on Tuesdays, prints aggregate counts, and packages the separate OSM layout and sources with SHA-256 checksums. Scheduled builds also compile and validate the reference store. Manual runs exercise the renderers. Only the OSM explorer is published automatically.
 
 ## Regional evidence
 
@@ -40,6 +40,18 @@ python scripts/regional.py out/osm-public/points/*.json
 ```
 
 Read `out/regional.md` alongside the inventory. The regional audit counts observed points, including incomplete installations. The inventory's Posts column counts only reviewed layouts. Keep `out/matches.json` local. It includes the source hashes, matched nodes, confidence, issues and rejected points. A proximity match requires one site within 50 m and at least 35 m separation in candidate distances. Identifiers must resolve uniquely within 180 m. The audit excludes inactive records, contradictory references, multi-stall points and coincident nodes. It derives straight segments separately by level. A row axis does not identify the side that faces vehicles. Unmatched and curved layouts retain their source positions without extrapolation.
+
+## Public explorer
+
+The [Pages workflow](.github/workflows/pages.yml) publishes a map of the Supercharger sites found in OSM and the vehicle studio. It runs after each regional extraction and when the scripts or studio change. The site list holds OSM data only and is offered under ODbL as `sites.json`. The Supercharge.info inventory stays out, so the counts differ from the coverage report. Stations mapped twice are merged, and nearby posts attach to their station. The browser loads the background map from [OpenFreeMap](https://openfreemap.org/).
+
+After building the studio as described below, preview it with some regional extracts.
+
+```sh
+python scripts/explorer.py out/osm-public/points/*.json
+npm run site --prefix studio
+python -m http.server --directory out/site
+```
 
 ## Reproduce the pictures
 

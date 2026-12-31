@@ -3,10 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "site": "node site.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
+    "maplibre-gl": "6.23.1",
     "three": "0.188.0"
   }
 }

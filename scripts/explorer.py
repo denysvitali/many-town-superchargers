@@ -1,0 +1,155 @@
+"""Build the public site list for the web explorer from OpenStreetMap extracts only."""
+
+import argparse
+import json
+import math
+import re
+from collections import Counter
+from pathlib import Path
+
+from regional import rows, tesla_id, write, xy
+
+# Geofabrik extract names that differ from the lower case country name.
+REGIONS = {"ireland-and-northern-ireland": "Ireland & Northern Ireland"}
+
+
+def region(doc):
+    name = doc["source"].removesuffix(".osm.pbf")
+    return REGIONS.get(name, name.replace("-", " ").title())
+
+
+def number(text):
+    return int(text) if text and text.isdecimal() else None
+
+
+def power(tags):
+    """Highest DC output in kW among the tagged sockets."""
+    found = [
+        float(kw.replace(",", "."))
+        for k, v in tags.items()
+        if k.endswith(":output") and "type2:" not in k
+        for kw in re.findall(r"(\d+(?:[.,]\d+)?)\s*kW", v, re.IGNORECASE)
+    ]
+    return round(max(found)) if found else None
+
+
+def distance(p, q):
+    return math.hypot(*xy(p, q))
+
+
+def address(tags):
+    street = " ".join(filter(None, (tags.get("addr:street"), tags.get("addr:housenumber"))))
+    town = " ".join(filter(None, (tags.get("addr:postcode"), tags.get("addr:city"))))
+    return ", ".join(filter(None, (street, town))) or None
+
+
+def collect(docs):
+    """Extracts overlap at borders. Prefer the newest version and the smaller country."""
+    stations, posts = {}, {}
+    for doc in sorted(docs, key=lambda d: len(d["stations"]) + len(d["posts"])):
+        place = region(doc)
+        for s in doc["stations"]:
+            stations.setdefault(s["id"], dict(s, region=place))
+        for p in doc["posts"]:
+            old = posts.get(p["node"])
+            if not old:
+                posts[p["node"]] = dict(p, region=place)
+            elif old["version"] < p["version"]:
+                posts[p["node"]] = dict(p, region=old["region"])
+    return stations, posts
+
+
+def sites(docs):
+    stations, posts = collect(docs)
+    result = []
+    # A site can be mapped both as a node and as an outline.
+    for s in sorted(stations.values(), key=lambda s: (s["id"].startswith("node"), s["id"])):
+        ref = tesla_id(s["tags"])
+        for other in result:
+            gap = distance(other["lat_lon"], s["lat_lon"])
+            same = ref and ref == other["ref"]
+            if gap < 40 or (same and gap < 300):
+                other["tags"] = s["tags"] | other["tags"]
+                break
+        else:
+            result.append(dict(s, ref=ref, posts=[]))
+    loose = []
+    for _, p in sorted(posts.items()):
+        ref = tesla_id(p["tags"])
+        near = [
+            (distance(s["lat_lon"], p["lat_lon"]), s["id"], s)
+            for s in result
+            if abs(s["lat_lon"][0] - p["lat_lon"][0]) < 0.01
+        ]
+        near = [n for n in near if n[0] < (300 if ref and ref == n[2]["ref"] else 120)]
+        if near:
+            min(near)[2]["posts"].append(p)
+        else:
+            loose.append(p)
+    # Posts without a mapped station still show where a site is.
+    groups = []
+    for p in loose:
+        touching = [g for g in groups if any(distance(q["lat_lon"], p["lat_lon"]) < 60 for q in g)]
+        groups = [g for g in groups if g not in touching]
+        groups.append([p, *(q for g in touching for q in g)])
+    for g in groups:
+        g.sort(key=lambda p: p["node"])
+        centre = [round(sum(v) / len(g), 7) for v in zip(*(p["lat_lon"] for p in g))]
+        tags = {k: v for k, v in g[0]["tags"].items() if k not in ("name", "ref", "capacity")}
+        result.append(
+            {
+                "id": f"node/{g[0]['node']}",
+                "lat_lon": centre,
+                "tags": tags,
+                "region": g[0]["region"],
+                "posts": g,
+            }
+        )
+    return [describe(s) for s in sorted(result, key=lambda s: s["id"])]
+
+
+def describe(site):
+    tags = site["tags"]
+    sockets = [number(v) for k, v in tags.items() if re.fullmatch(r"socket:[a-z0-9_]+", k)]
+    stalls = number(tags.get("capacity")) or max(filter(None, sockets), default=None)
+    powers = [power(t) for t in (tags, *(p["tags"] for p in site["posts"]))]
+    link = tags.get("website", "")
+    item = {
+        "id": site["id"],
+        "at": [round(v, 6) for v in site["lat_lon"]],
+        "name": tags.get("name") or tags.get("addr:city"),
+        "region": site["region"],
+        "address": address(tags),
+        "stalls": stalls or len(site["posts"]) or None,
+        "kw": max(filter(None, powers), default=None),
+        "hours": tags.get("opening_hours"),
+        "web": link if re.match(r"https://(www\.)?tesla\.com/", link) else None,
+        "posts": [[round(v, 7) for v in p["lat_lon"]] for p in site["posts"]],
+        "rows": len(rows(site["posts"])),
+    }
+    return {k: v for k, v in item.items() if v not in (None, [], 0)}
+
+
+def build(inputs):
+    docs = [json.loads(f.read_text()) for f in sorted(inputs)]
+    for doc in docs:
+        # The discovery index has no redistribution grant. Accept only our OSM extracts.
+        if doc.get("license") != "ODbL-1.0" or "OpenStreetMap" not in doc["attribution"]:
+            raise ValueError("the public explorer takes OpenStreetMap extracts only")
+    return {
+        "license": "ODbL-1.0",
+        "attribution": docs[0]["attribution"],
+        "updated": min(d["timestamp"] for d in docs),
+        "sites": sites(docs),
+    }
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("inputs", nargs="+", type=Path)
+    parser.add_argument("--output", type=Path, default=Path("out/site/sites.json"))
+    args = parser.parse_args()
+    data = build(args.inputs)
+    write(args.output, data)
+    totals = Counter(s["region"] for s in data["sites"])
+    print(len(data["sites"]), "sites", dict(totals))
