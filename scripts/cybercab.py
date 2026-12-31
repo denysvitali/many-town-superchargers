@@ -91,8 +91,8 @@ def build(m):
         (-0.092,  0.841, 0.872,  0.770, 0.993,  0.630, 1.332,  0.571, 1.377,  1.408),
         ( 0.104,  0.843, 0.854,  0.778, 0.975,  0.630, 1.325,  0.571, 1.371,  1.399),
         (header,  0.847, 0.838,  0.786, 0.958,  0.643, 1.290,  0.584, 1.338,  1.355),
-        ( 0.505,  0.854, 0.817,  0.795, 0.936,  0.686, 1.187,  0.623, 1.229,  1.228),
-        ( 0.726,  0.861, 0.799,  0.801, 0.915,  0.746, 1.035,  0.677, 1.073,  1.066),
+        ( 0.505,  0.854, 0.817,  0.795, 0.936,  0.686, 1.200,  0.623, 1.229,  1.228),
+        ( 0.726,  0.861, 0.799,  0.801, 0.915,  0.746, 1.050,  0.677, 1.073,  1.066),
         (corner,  0.867, 0.786,  0.807, 0.894,  0.807, 0.894,  0.728, 0.944,  0.937),
         (  cowl,  0.872, 0.780,  0.816, 0.883,  0.792, 0.887,  0.768, 0.881,  0.886),
         ( 1.333,  0.875, 0.769,  0.815, 0.839,  0.779, 0.857,  0.738, 0.861,  0.837),
@@ -139,8 +139,8 @@ def build(m):
             (-0.816, 0.163),
             (0, 0.165),
             (0.996, 0.17),
-            (1.65, 0.194),
-            (front, 0.209),
+            (1.65, 0.174),
+            (front, 0.176),
         ]
     )
     # End curvature measured at the upper edge of the front light blade.
@@ -219,7 +219,8 @@ def build(m):
     sill_start, sill_end = undertray[2:4]
     xs.extend(undertray)
     glass_start, glass_end = header + 0.049, cowl - 0.065
-    xs.extend([-0.391, 0.756, glass_start, glass_end])
+    pane_start, pane_end = header + 0.088, cowl - 0.095
+    xs.extend([-0.391, 0.756, glass_start, glass_end, pane_start, pane_end])
     wing_joint = 1.645
     xs.extend([wing_joint, 1.817, 1.819, 1.821, 1.823])
     xs.extend([sail + d for d in [0.008, 0.021, 0.038, 0.059, 0.182]])
@@ -281,16 +282,43 @@ def build(m):
         # pane its own arc, accounting for the curved header and cowl.
         if glass_start < x < glass_end:
             at = x + t * (2 - t) * rake(x)
-            return camber(at, roof_section(glass_start, t), roof_section(glass_end, t), 0.014)
+            return camber(at, roof_section(glass_start, t), roof_section(glass_end, t), 0.027)
         return _mix(rail_z(x), crown(x), t * (2 - t))
+
+    # Half-width stations, tight either side of the bonnet and roof creases.
+    fold, ridge = 7 / 22, 14 / 22
+    across = sorted(
+        {t for t in _span(0, 1, 22)} | {c + d for c in (fold, ridge) for d in (-0.008, 0.008)}
+    )
+
+    def bonnet(x, t):
+        # The crease stays about 0.46 m off the centreline as the shut line
+        # closes in on it, so the stations have to follow it forward.
+        at = fold - 0.10 * _ease((x - cowl) / 0.7)
+        t = _mix(0, at, t / fold) if t < fold else _mix(at, 1, (t - fold) / (1 - fold))
+        inside = max(0, t - at) * rail_y(x)
+        fade = _ease((x - cowl) / 0.35) * _ease((front + 0.02 - x) / 0.34)
+        drop = 1 - (1 - min(1, inside / 0.15)) ** 2
+        return t, 0.021 * fade * drop * (1 - 0.45 * t * t)
+
+    def roof(x, t):
+        # A raised centre panel, falling crisply to two shallow outer channels.
+        fade = _ease((header - x) * 3.5) * _ease((x + 1.78) * 1.2)
+        start = ridge - 0.15
+        side = _ease(t / start) if t < start else 1 - _clamp((t - start) / 0.15) ** 2
+        return 0.010 * fade * side
 
     def upper(x, band, t):
         # Interpolate across the shoulder, window and radiused roof rail.
         high_y, high_z = (glass_y, glass_z) if x <= corner else (post_y, post_z)
         if band == 0:
-            y = _mix(beam(x), low_y(x), t)
+            # Crisp and slightly hollow over the haunch. The fold relaxes into
+            # a tangent roll along the door and leaves the wing fully round.
+            crisp = _ease((0.75 - x) / 1.1)
+            roll = (t * t if t < 0.5 else t - 0.25) / 0.75
+            y = _mix(beam(x), low_y(x), _mix(roll, t, crisp))
             z = _mix(shoulder(x), low_z(x), t)
-            y += 0.012 * sin(pi * t) * _ease((front - x) * 3) * _ease((x - rear) * 3)
+            y -= 0.007 * sin(pi * t) * _ease((-0.75 - x) / 0.5) * _ease((x - rear) * 3)
         elif band == 1:
             y = _mix(low_y(x), high_y(x), t)
             z = _mix(low_z(x), high_z(x), t)
@@ -300,20 +328,13 @@ def build(m):
             z = _mix(high_z(x), roof_height(x, 0), t)
             z += 0.012 * sin(pi * t) * _ease((x - rear) * 1.34) * _ease((1.074 - x) * 4)
         else:
+            drop = 0
+            if x > cowl:
+                t, drop = bonnet(x, t)
+            elif x < header:
+                drop = roof(x, t)
             y = rail_y(x) * (1 - t)
-            z = roof_height(x, t)
-            # Paired longitudinal flutes beside the raised roof centre and
-            # two wider swages beside the recessed central bonnet panel.
-            roof = _ease((header - x) * 3.5) * _ease((x + 1.78) * 2)
-            hood = _ease((x - cowl) * 4) * _ease((front - x) * 4)
-            z -= (
-                0.012
-                * roof
-                * _clamp(5 * t)
-                * _clamp(5 * (1 - t))
-                / (1 + ((t - 0.622) / 0.085) ** 2)
-            )
-            z -= 0.011 * hood * sin(pi * t) ** 2
+            z = roof_height(x, t) - drop
         a = plan(x, y)
         if band == 3:
             a += t * (2 - t) * rake(x)
@@ -322,67 +343,69 @@ def build(m):
     def bands(nose):
         if nose:
             return [
-                ("gap", 0),
-                ("optic", 0.077),
-                ("headlight", 0.162),
-                ("reflector", 0.372),
-                ("optic", 0.439),
-                ("black", 0.935),
+                ("duct", 0),
+                ("optic", 0.07),
+                ("headlight", 0.13),
+                ("optic", 0.22),
+                ("black", 0.94),
             ]
-        return [
-            ("gap", 0),
-            ("red", 0.053),
-            ("tail", 0.127),
-            ("red", 0.337),
-            ("optic", 0.388),
-            ("black", 0.92),
-        ]
+        return [("duct", 0), ("optic", 0.05)]
 
     def bumper_profile(nose, base, low):
-        # Height and depth of each fold. The tail has a shallow undercut
-        # beneath the light that casts a narrow shadow across the boot.
+        # Height and depth of each fold.
         if nose:
             return [
-                (base, -0.017),
-                (_mix(base, low, 0.18), -0.009),
-                (_mix(base, low, 0.6), 0.002),
-                (low - 0.018, 0.009),
-                (low - 0.009, 0.010),
+                (base, -0.013),
+                (base + 0.007, -0.005),
+                (_mix(base, low, 0.2), 0.001),
+                (_mix(base, low, 0.6), 0.007),
+                (low - 0.018, 0.012),
+                (low - 0.007, 0.012),
             ]
+        # The boot face ends in a painted ledge. It runs back into the
+        # recess below the gloss bar and catches the glow of the lamp.
+        crease = low - 0.053
         return [
-            (base, -0.007),
-            (base + 0.012, 0.001),
-            (base + 0.095, 0.004),
-            (low - 0.064, 0.001),
-            (low - 0.058, 0),
-            (low - 0.011, -0.027),
+            (base, -0.006),
+            (base + 0.003, 0.001),
+            (base + 0.012, 0.002),
+            *((_mix(base, crease, t), 0.001 + 0.005 * sin(pi * t)) for t in (0.2, 0.4, 0.6, 0.8)),
+            (crease - 0.004, 0.003),
+            (crease, 0.002),
         ]
 
     def valance_profile(nose, base, h):
         if nose:
+            # The splitter climbs in one broad ramp to the slatted recess.
             return [
-                (h, 0.020),
-                (h + 0.008, 0.031),
-                (h + 0.017, 0.029),
-                (h + 0.024, -0.041),
-                (base - 0.006, -0.037),
-                (base, -0.017),
+                (h, 0.012),
+                (h + 0.005, 0.027),
+                (h + 0.012, 0.031),
+                (h + 0.019, 0.026),
+                (h + 0.034, -0.008),
+                (h + 0.046, -0.031),
+                (base - 0.012, -0.041),
+                (base, -0.013),
             ]
+        # Rolled lower lip, a hollow panel, then the overhanging shelf.
         return [
-            (h, 0.021),
-            (h + 0.004, 0.032),
-            (h + 0.018, 0.039),
-            (h + 0.026, 0.021),
-            (h + 0.039, -0.013),
-            (base - 0.082, 0.002),
-            (base - 0.069, 0.009),
-            (base - 0.059, 0.076),
-            (base - 0.053, 0.082),
-            (base - 0.048, 0.083),
-            (base - 0.046, 0.079),
-            (base - 0.041, -0.022),
-            (base - 0.008, -0.024),
-            (base, -0.007),
+            (h, 0.010),
+            (h + 0.005, 0.027),
+            (h + 0.012, 0.033),
+            (h + 0.019, 0.030),
+            (h + 0.029, 0.012),
+            (h + 0.042, -0.003),
+            (h + 0.060, -0.009),
+            (base - 0.088, -0.004),
+            (base - 0.072, 0.010),
+            (base - 0.066, 0.030),
+            (base - 0.063, 0.075),
+            (base - 0.058, 0.082),
+            (base - 0.052, 0.079),
+            (base - 0.040, 0.005),
+            (base - 0.036, -0.022),
+            (base - 0.003, -0.024),
+            (base, -0.006),
         ]
 
     def side_row(x, trim=False):
@@ -394,7 +417,7 @@ def build(m):
             if trim:
                 zs = [z for z, _ in valance_profile(nose, top, bottom)]
             else:
-                thickness = min(0.068, (top - bottom) * 0.35) if nose else 0.081
+                thickness = min(0.068, (top - bottom) * 0.35) if nose else 0.068
                 zs = [z for z, _ in bumper_profile(nose, bottom, top - thickness)]
                 zs += [top - thickness] + [top - thickness * t for _, t in reversed(bands(nose))]
         else:
@@ -407,9 +430,9 @@ def build(m):
             path = [x for x in xs if abs(x - axle) <= opening + 1e-7]
             edge = [side(x, cut(x)) for x in path]
             first, last = path.index(sills[i][1]), path.index(sills[i + 1][0])
-            line("trim", edge[: first + 1], 0.004)
+            line("cladding", edge[: first + 1], 0.004)
             line("paint", edge[first : last + 1], 0.004)
-            line("trim", edge[last:], 0.004)
+            line("cladding", edge[last:], 0.004)
             grid("rubber", [[p, (x, s * 0.556, p[2])] for x, p in zip(path, edge)], s < 0)
             grid(
                 "black",
@@ -425,7 +448,7 @@ def build(m):
         grid("paint", [side_row(x) for x in xs], s > 0, "flank")
         for a, b in sills:
             path = run(a, b)
-            grid("trim", [side_row(x, True) for x in path], s > 0)
+            grid("cladding", [side_row(x, True) for x in path], s > 0)
             line("black", [side(x, rocker(x), 0.001) for x in path], 0.004)
         for a, b in zip(undertray[::2], undertray[1::2]):
             grid(
@@ -451,7 +474,7 @@ def build(m):
                 x = pillar(x, t)
             return upper(x, 1, t)
 
-        for band, steps in [(0, 5), (2, 5)]:
+        for band, steps in [(0, 6), (2, 5)]:
             grid(
                 "paint",
                 [
@@ -490,26 +513,34 @@ def build(m):
         # border and cowl. The rear deck of this show car is solid metal.
         for a, b, mat in [
             (rear, header, "paint"),
-            (header, glass_start, "optic"),
-            (glass_start, glass_end, "windscreen"),
-            (glass_end, cowl, "optic"),
+            (header, pane_start, "optic"),
+            (pane_start, pane_end, "windscreen"),
+            (pane_end, cowl, "optic"),
             (cowl, front, "paint"),
         ]:
-            for mtl, l, r, n in (
-                [("optic", 0, 2 / 22, 2), (mat, 2 / 22, 1, 20)]
-                if mat == "windscreen"
-                else [(mat, 0, 1, 22)]
+            border = across[4]
+            for mtl, l, r in (
+                [("optic", 0, border), (mat, border, 1)] if mat == "windscreen" else [(mat, 0, 1)]
             ):
                 grid(
                     mtl,
-                    [[upper(x, 3, t) for t in _span(l, r, n)] for x in run(a, b)],
+                    [[upper(x, 3, t) for t in across if l <= t <= r] for x in run(a, b)],
                     s > 0,
                     "roof",
                 )
         for t in (0, 1):
             line("black", [side_light(x, t) for x in _span(sail, corner, 78)], 0.0065)
         for x in (-0.391, 0.756):
-            line("black", [side_light(x, t) for t in _span(0, 1, 18)], 0.005)
+            radius = 0.006 if x < 0 else 0.010
+            line(
+                "duct",
+                [
+                    (a, y - s * (radius - 0.002), z)
+                    for t in _span(0, 1, 18)
+                    for a, y, z in [side_light(x, t)]
+                ],
+                radius,
+            )
         # Triangular optical port in the black quarter glass.
         port = [side_light(x, t) for x, t in [(-0.467, 0.81), (-0.540, 0.79), (-0.481, 0.625)]]
         centre = [sum(axis) / 3 for axis in zip(*port)]
@@ -522,11 +553,11 @@ def build(m):
         m.mesh("optic", inset, [(0, 1, 2) if s < 0 else (2, 1, 0)])
 
         for x in (split, header, cowl):
-            line("gap", [upper(x, 3, t) for t in _span(0, 1, 24)], 0.003)
-        line("gap", [upper(split, 2, t) for t in _span(0, 1, 9)], 0.003)
-        line("gap", [upper(x, 2, 1) for x in _span(rear, cowl, 76)], 0.0026)
-        line("gap", [upper(x, 2, 1) for x in _span(cowl, front, 28)], 0.0028)
-        line("trim", [upper(cowl - 0.025, 3, t) for t in _span(0.093, 0.995, 20)], 0.008)
+            line("duct", [upper(x, 3, t) for t in _span(0, 1, 24)], 0.003)
+        line("duct", [upper(split, 2, t) for t in _span(0, 1, 9)], 0.003)
+        line("duct", [upper(x, 2, 1) for x in _span(rear, cowl, 76)], 0.0026)
+        line("duct", [upper(x, 2, 1) for x in _span(cowl, front, 28)], 0.0028)
+        line("trim", [upper(cowl - 0.025, 3, t) for t in _span(0.093, 0.995, 20)], 0.005)
         # Forward-facing sensor pack and interior pillar lining.
         grid(
             "black",
@@ -553,22 +584,22 @@ def build(m):
 
         _lettering(m, side, s)
         # Butterfly-door shut lines wrap over the ridge into the side glass.
-        for btm, mid, top, z0 in [
-            (-0.257, -0.462, -0.479, rocker(-0.257)),
-            (1.124, 1.004, corner, cut(1.124)),
+        for btm, mid, top, z0, radius in [
+            (-0.257, -0.462, -0.479, rocker(-0.257), 0.0032),
+            (1.124, 1.045, corner, cut(1.124), 0.0045),
         ]:
             line(
-                "gap",
+                "duct",
                 [
-                    side(_mix(btm, mid, t), _mix(z0, shoulder(mid), t), 0.001)
+                    side(_mix(btm, mid, t), _mix(z0, shoulder(mid), t), -0.001)
                     for t in _span(0, 1, 27)
                 ]
                 + [upper(_mix(mid, top, t), 0, t) for t in _span(0, 1, 11)[1:]],
-                0.0032,
+                radius,
             )
         # The bumper-to-wing joint runs from the lamp tip to the arch.
         line(
-            "gap",
+            "duct",
             [
                 side(
                     _mix(wing_joint, front, t),
@@ -580,49 +611,56 @@ def build(m):
             0.0021,
         )
 
-        # Folded, body-colour camera pod with a rear-facing optical face.
-        pod = [
+        # Body-colour camera pod. A raised corner carries two facets forward
+        # and frames the dark aperture behind it.
+        aft, tip, low, peak = [
             side(x, z, d)
             for x, z, d in [
-                (1.106, 0.757, -0.001),
-                (1.175, 0.696, -0.001),
-                (1.228, 0.733, -0.001),
-                (1.15, 0.725, 0.028),
-                (1.122, 0.742, 0.024),
+                (1.104, 0.765, -0.001),
+                (1.216, 0.742, -0.001),
+                (1.152, 0.700, -0.001),
+                (1.150, 0.751, 0.030),
             ]
         ]
-        faces = [(0, 4, 2), (4, 3, 2), (1, 2, 3), (0, 2, 1)]
-        # The folded facets and hidden mounting face have distinct normals.
-        for face in faces:
-            m.mesh("paint", [pod[i] for i in face], [(0, 1, 2)[::-s]])
-        m.mesh("optic", pod, [(0, 1, 3, 4) if s < 0 else (4, 3, 1, 0)])
-        m.ellipsoid("glass", side(1.141, 0.729, 0.019), (0.008, 0.004, 0.006), 12, 6)
+        for mat, facet in [
+            ("paint", (aft, peak, tip)),
+            ("paint", (peak, low, tip)),
+            ("optic", (aft, low, peak)),
+        ]:
+            m.mesh(mat, facet, [(0, 1, 2)[::s]])
 
         for x, sign in [(front, 1), (rear, -1)]:
             nose = sign == 1
             # Share the hood and tail perimeter with the blade lights. The
             # lower edges of the lenses sweep in toward the centre of the car.
             edge = [upper(x, 3, 1)]
-            for band, n in [(3, 22), (2, 5), (1, 8), (0, 5)]:
-                edge.extend(upper(x, band, t) for t in _span(1, 0, n)[1:])
-            us = [abs(p[1]) / beam(x) for p in edge]
+            for band, ts in [
+                (3, across),
+                *((b, _span(0, 1, n)) for b, n in [(2, 5), (1, 8), (0, 6)]),
+            ]:
+                edge.extend(upper(x, band, t) for t in ts[-2::-1])
+            us = marks = [abs(p[1]) / beam(x) for p in edge]
 
-            def rim(u, us=us, edge=edge):
-                i = max(0, min(len(us) - 2, bisect_right(us, u) - 1))
-                k = (u - us[i]) / (us[i + 1] - us[i])
+            def rim(u, marks=marks, edge=edge):
+                i = max(0, min(len(marks) - 2, bisect_right(marks, u) - 1))
+                k = (u - marks[i]) / (marks[i + 1] - marks[i])
                 return [_mix(a, b, k) for a, b in zip(edge[i], edge[i + 1])]
+
+            if not nose:
+                # The recess and shelf end abruptly at the quarter panels.
+                us = sorted({*us, 0.93, 0.96, 0.975})
 
             def base(u, x=x, nose=nose):
                 return rocker(x) + (0.037 * _clamp((0.767 - u) / 0.047) if nose else 0)
 
-            def fascia(u, z, depth=0, x=x, s=s, sign=sign):
+            def fascia(u, z, depth=0, x=x, s=s, sign=sign, nose=nose):
                 a, y, h = rim(u)
                 level = _mix(shoulder(x), rocker(x), _clamp((h - z) / (h - base(u)))) - max(
                     0, base(u) - z
                 )
                 b, c, _ = side(x, level)
                 weight = u**5
-                falloff = 1 - u ** (5 if sign > 0 else 10)
+                falloff = 1 - u ** (5 if nose else 60)
                 return (
                     a + (b - x) * weight + sign * depth * falloff,
                     _mix(y, c * u, weight),
@@ -631,25 +669,51 @@ def build(m):
 
             def lens(u, t, nose=nose):
                 z = rim(u)[2]
-                thickness = 0.034 + 0.034 * u**4 if nose else 0.081
-                return fascia(u, z - thickness * t, 0.004 * sin(pi * t) + 0.006 * t)
+                thickness = 0.034 + 0.034 * u**4 if nose else 0.068
+                if nose:
+                    depth = 0.012 * t
+                else:
+                    # Leaning gloss face, upright camera band and a thin lip.
+                    depth = 0.017 * min(1, t / 0.42) + 0.007 * _clamp((t - 0.82) / 0.1)
+                return fascia(u, z - thickness * t, depth)
 
-            def ribbon(mat, row, us=us, reverse=s != sign, nose=nose):
-                group = "flank" if mat == "paint" and nose else "fascia"
+            def ribbon(mat, row, group="fascia", us=us, reverse=s != sign):
                 grid(mat, [row(u) for u in us], reverse, group)
 
             for (mat, lo), (_, hi) in pairwise(bands(nose) + [(None, 1)]):
-                ribbon(mat, lambda u, lo=lo, hi=hi: [lens(u, hi), lens(u, lo)])
+                steps = [t for t in (0.42, 0.44, 0.82, 0.92) if lo < t < hi and not nose]
+                ribbon(mat, lambda u, ts=[hi, *steps[::-1], lo]: [lens(u, t) for t in ts])
 
             def bumper(u, nose=nose):
                 p = lens(u, 1)
-                return [fascia(u, z, d) for z, d in bumper_profile(nose, base(u), p[2])] + [p]
+                profile = [fascia(u, z, d) for z, d in bumper_profile(nose, base(u), p[2])]
+                return [*profile, p] if nose else profile
 
             def valance(u, nose=nose, x=x):
                 return [fascia(u, z, d) for z, d in valance_profile(nose, base(u), floor(x))]
 
-            ribbon("paint", bumper)
-            ribbon("trim", valance)
+            ribbon("paint", bumper, "flank" if nose else "fascia")
+            ribbon("cladding", valance)
+            if not nose:
+                # The lamp hides above the ledge, behind the lip of the bar.
+                def recess(u):
+                    low = lens(u, 1)[2]
+                    return [
+                        fascia(u, low + dz * (1 - u**60), d)
+                        for dz, d in [(-0.006, -0.050), (0.002, -0.054), (0.010, -0.046)]
+                    ]
+
+                def ledge(u):
+                    return [bumper(u)[-1], recess(u)[0]]
+
+                def underside(u):
+                    low = lens(u, 1)[2]
+                    return [fascia(u, low + 0.010 * (1 - u**60), -0.014), lens(u, 1)]
+
+                ribbon("paint", ledge, "ledge")
+                ribbon("optic", recess)
+                ribbon("marker", lambda u: [recess(u)[-1], underside(u)[0]])
+                ribbon("optic", underside)
             # Two triangles meet the floor on the axle side, a fan covers
             # the overhang out to the rolled lip.
             bottom = [(x, s * 0.556, floor(x)), (x, 0, floor(x))] + [valance(u)[0] for u in us]
@@ -659,62 +723,58 @@ def build(m):
                 [(0, j + 1, j) if s == sign else (0, j, j + 1) for j in range(1, len(bottom) - 1)],
             )
             if nose:
-                # Internal facets behind the turned-up ends of the light strip.
-                grid(
-                    "chrome",
-                    [
+                # Reflector fins behind the turned-up ends of the light strip.
+                for start, width in ((0.30, 0.13), (0.55, 0.07)):
+                    grid(
+                        "reflector",
                         [
-                            (a + 0.0025, y + s * 0.002, z)
-                            for t in (0.19 + 0.66 * q, 0.284 + 0.64 * q)
-                            for a, y, z in [lens(0.992 - 0.155 * q, t)]
-                        ]
-                        for q in _span(0, 1, 12)
-                    ],
-                    s != sign,
-                )
-                for z in (0.251, 0.273, 0.295):
-                    line(
-                        "black",
-                        [fascia(u, z, -0.025) for u in _span(0, 0.709, 29)],
-                        0.0036,
+                            [
+                                (a + 0.002, y + s * 0.002, z)
+                                for t in (start + 0.42 * q, start + 0.42 * q + width * (1 - q))
+                                for a, y, z in [lens(0.985 - 0.17 * q, min(0.92, t))]
+                            ]
+                            for q in _span(0, 0.96, 12)
+                        ],
+                        s != sign,
                     )
-                for u in (0.104, 0.258, 0.412, 0.566, 0.695):
-                    line("black", [fascia(u, z, -0.026) for z in (0.238, 0.311)], 0.004)
+                for t, d in ((0.56, -0.030), (0.68, -0.034), (0.80, -0.037)):
+                    line(
+                        "cladding",
+                        [fascia(u, _mix(floor(x), base(u), t), d) for u in _span(0, 0.7, 29)],
+                        0.003,
+                    )
             else:
                 line(
-                    "gap",
+                    "duct",
                     [side(x, z) for z in _span(rocker(x), shoulder(x), 31)],
                     0.0032,
                 )
                 # Reflector wraps around from the flank to the reverse light.
-                for mat, left, right in [
-                    ("reflector", 0.295, 0.816),
-                    ("red", 0.816, 1),
+                for mat, left, right, (hi, lo), depth in [
+                    ("black", 0.285, 1, (0.003, 0.037), -0.020),
+                    ("linen", 0.295, 0.80, (0.008, 0.032), -0.018),
+                    ("marker", 0.80, 1, (0.008, 0.032), -0.018),
                 ]:
                     grid(
                         mat,
                         [
-                            [
-                                (a - 0.003, y + s * 0.002 * u, z)
-                                for t in (0.033, 0.007)
-                                for a, y, z in [fascia(u, base(u) - t, -0.022)]
-                            ]
+                            [fascia(u, base(u) - t, depth) for t in (lo, hi)]
                             for u in _span(left, right, 17)
                         ],
                         s != sign,
                     )
-                grid(
-                    "red",
-                    [
+                for mat, end, (hi, lo), out in [
+                    ("black", -1.806, (0.003, 0.037), 0.001),
+                    ("marker", -1.816, (0.008, 0.032), 0.002),
+                ]:
+                    grid(
+                        mat,
                         [
-                            (x0 - 0.003, y, z)
-                            for t in (0.033, 0.007)
-                            for x0, y, z in [side(a, rocker(a) - t, 0.002)]
-                        ]
-                        for a in _span(rear, -1.824, 16)
-                    ],
-                    s > 0,
-                )
+                            [side(a, rocker(a) - t, out) for t in (lo, hi)]
+                            for a in _span(rear, end, 16)
+                        ],
+                        s > 0,
+                    )
 
         # Amber marker follows the leading edge of the front wheel opening.
         def marker(z):
@@ -738,12 +798,23 @@ def build(m):
     for (mat, _), (vertices, faces) in panels.items():
         m.mesh(mat, list(vertices), faces)
 
+    # Two parked wipers, the longer one across the middle of the screen.
+    def screen(x, y, lift):
+        a, _, z = upper(x, 3, 1 - abs(y) / rail_y(x))
+        return a, y, z + lift
+
+    for tip, end, pivot in ((-0.715, -0.50, -0.50), (-0.33, 0.33, 0.02)):
+        blade = [screen(cowl - 0.052, y, 0.012) for y in _span(tip, end, 16)]
+        line("duct", blade, 0.006)
+        line("duct", [screen(cowl - 0.018, pivot, 0.010), blade[8]], 0.008)
+        m.ellipsoid("duct", screen(cowl - 0.018, pivot, 0.008), (0.020, 0.028, 0.012), 12, 6)
+
     # Blank show plate, dark registration mount and flush reversing camera.
     m.box("black", (2.183, 0, 0.412), (0.062, 0.322, 0.158))
     m.box("plate", (2.216, 0, 0.412), (0.005, 0.309, 0.145))
     for y in (-0.118, 0.118):
         for z in (0.359, 0.465):
             m.ellipsoid("black", (2.219, y, z), (0.002, 0.005, 0.005), 10, 4)
-    m.ellipsoid("black", (-2.178, 0, 0.876), (0.012, 0.016, 0.012), 16, 8)
-    m.ellipsoid("glass", (-2.188, 0, 0.876), (0.004, 0.009, 0.009), 16, 8)
+    m.ellipsoid("black", (-2.183, 0, 0.880), (0.005, 0.009, 0.009), 16, 8)
+    m.ellipsoid("glass", (-2.187, 0, 0.880), (0.003, 0.005, 0.005), 16, 8)
     cabin.build(m, cab=True)

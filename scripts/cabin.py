@@ -77,7 +77,7 @@ def _seat(m, x, y, bottom, scale, finish):
 def _cybercab(m):
     # The two-seater has a full-width bulkhead and no driver controls.
     for s in (-1, 1):
-        _seat(m, -0.118, s * 0.351, 0.435, 0.964, "fabric")
+        _seat(m, -0.118, s * 0.351, 0.435, 0.964, "leather")
         m.box("interior", (0.065, s * 0.718, 0.599), (1.73, 0.072, 0.532))
         m.tube(
             "fabric",
