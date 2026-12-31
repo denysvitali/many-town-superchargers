@@ -303,23 +303,30 @@ def _door_side(x, z, s, lift=0):
     # at the ascending line across the doors. Preserve a flat arch lip.
     relief = _door_bow(t)
     d = hypot(_arch(x), max(0, z - 0.34))
+    # The shelf above that line narrows as it fades towards both ends.
+    fade = (1 - _ramp((x - 0.05) / 0.90)) * (1 - _ramp((-x - 0.55) / 0.42))
     wave = z - _fold(x)
-    relief += _curve(
-        [
-            (-0.40, 0),
-            (-0.157, 0),
-            (-0.080, -0.006),
-            (-0.025, -0.011),
-            (-0.006, -0.013),
-            (0, -0.013),
-            (0.007, -0.009),
-            (0.023, -0.002),
-            (0.060, 0.009),
-            (0.105, 0.014),
-            (0.24, 0),
-        ],
-        min(0.24, wave),
-    )[0] * (1 - _ramp((abs(x) - 0.61) / 0.36))
+    if wave > 0:
+        wave /= 0.35 + 0.65 * fade
+    relief += (
+        _curve(
+            [
+                (-0.40, 0),
+                (-0.157, 0),
+                (-0.080, -0.0065),
+                (-0.025, -0.0125),
+                (-0.006, -0.0148),
+                (0, -0.0145),
+                (0.007, -0.0105),
+                (0.023, -0.002),
+                (0.060, 0.009),
+                (0.105, 0.014),
+                (0.24, 0),
+            ],
+            min(0.24, wave),
+        )[0]
+        * fade
+    )
     # The rocker swage turns in sharply under the sill.
     relief += _curve(
         [
@@ -1272,12 +1279,12 @@ def _mirror(m, s):
 
     def case(t, q):
         x, y, z = point(t, 1)
-        r = 1 - q**2
+        r = 1 - q**2.8
         # Forward end of the shell is round in plan but nearly flat along
         # the lower edge at the turn into the stalk.
         k = sin(q * pi * 0.5)
         return (
-            _mix(x, 0.774, k),
+            _mix(x, 0.782, k),
             _mix(s * 0.914, y, r),
             _mix(0.960, z, r) + 0.015 * sin(min(t, 12) * pi / 12) * sin(q * pi) ** 2,
         )
@@ -2360,14 +2367,18 @@ def _rear(m, s):
     glow = ("tail", "ember", "flame", "blaze", "core")
     edges = (0, 0.05, 0.11, 0.18, 0.27, 0.50, 0.62, 0.74, 0.86, 1)
     for path in (upright, foot):
-        # Smoked diffuser inside the light, then the red-tinted cover around it.
-        for material, v0, v1, lift in [("smoke", 1.0, 1.62, 0.0042), ("tint", -0.30, 0, 0.0042)]:
-            if path is upright or material == "tint":
-                _grid(m, material, guide(path, v0, v1, lift, 2), s < 0)
+        # Red-tinted cover around the outside.
+        _grid(m, "tint", guide(path, -0.30, 0, 0.0042, 2), s < 0)
         for i, (v0, v1) in enumerate(itertools.pairwise(edges)):
             level = glow[min(i, 8 - i)]
-            _grid(m, level, guide(path, v0, v1, 0.0055), s < 0)
-    _line(m, "bezel", [r[0] for r in guide(upright, 1.66, 1.66, 0.005)], 0.0016)
+            _grid(m, level, guide(path, v0, v1, 0.0062), s < 0)
+    # Smoked diffuser inside the light, square where it meets the foot.
+    inner = [
+        (a, b, a - 0.62 * (u - a), b if i > 8 else b - 0.62 * (z - b))
+        for i, (u, z, a, b) in enumerate(upright)
+    ]
+    _grid(m, "smoke", guide(inner, 0, 1, 0.0055, 2), s < 0)
+    _line(m, "bezel", [r[0] for r in guide(inner, 1, 1, 0.0055)], 0.0014)
     # Clear outer cover, flush with the paint around it.
     housing("lens", 0.0085, 1.034)
     if s == 1:
@@ -2653,8 +2664,8 @@ def _plate(m, e):
         m.box("trim", (-2.262, 0.048, 0.871), (0.024, 0.027, 0.014))
         m.ellipsoid("black", (-2.270, 0.048, 0.865), (0.008, 0.011, 0.007), 12, 6)
         for s in (-1, 1):
-            m.box("trim", (-2.264, s * 0.114, 0.870), (0.021, 0.038, 0.013))
-            m.box("plate_led", (-2.265, s * 0.114, 0.863), (0.011, 0.030, 0.002))
+            m.box("trim", (-2.264, s * 0.114, 0.873), (0.021, 0.034, 0.008))
+            m.box("plate_led", (-2.266, s * 0.114, 0.8685), (0.011, 0.028, 0.002))
 
 
 def _emblem(m, crest, material, depth):
