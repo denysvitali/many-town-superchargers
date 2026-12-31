@@ -507,7 +507,9 @@ def _pillar(x, t, s, lift=0):
     z = _mix(belt, rail, t) + bow * t * (1 - t)
     if x < -1.72:
         belt_x, rail_x, _ = _deck(x)
-        return _mix(belt_x, rail_x, t), s * y, z
+        # Turn the end of the lid gently from the spoiler into the wing.
+        turn = _ramp((-x - 2.0) / _END * 6.5) * t * (1 - t)
+        return _mix(belt_x, rail_x, t) - 0.030 * turn, s * y, z + 0.018 * turn
     return x, s * y, z
 
 
@@ -849,10 +851,12 @@ def _body(m):
     _grid(
         m,
         "paint",
-        [[_end(2 * u - 1, z) for z in _levels(x, _floor(x))] for u in _steps(62)],
+        [[_end(2 * u - 1, z) for z in _levels(x, _floor(x))[:-1]] for u in _steps(62)],
         True,
     )
     # Close the curved brow above the bumper, matching the loft boundary.
+    # Start on the flat face below it so that one grid covers the bend.
+    foot = _levels(x, _floor(x))[-2]
     for s in (-1, 1):
         border = [_top(x, s * t) for t in _steps(14)]
         border += [_pillar(x, t, s) for t in reversed(_steps(8)[:-1])]
@@ -863,8 +867,8 @@ def _body(m):
         rows = []
         for px, y, h in border:
             q, _, z = _brow(y, shoulder)
-            blend = _ramp((abs(y) - 0.22) / 0.44)
-            row = []
+            blend = _ramp((abs(y) - 0.20) / 0.42)
+            row = [_brow(y, foot), _brow(y, _mix(foot, z, 0.6))]
             for t in ts:
                 bow = sin(pi * t)
                 back, top = _mix(q, px, t) + 0.025 * bow, _mix(z, h, t) + 0.0019 * bow
@@ -879,10 +883,12 @@ def _body(m):
                 )
             rows.append(row)
         _grid(m, "paint", rows, s > 0)
+        edge = [_end(s, foot), _end(s, _mix(foot, shoulder, 0.6)), _flank(x, 0, s)]
+        _grid(m, "paint", [rows[-1][:3], edge], s > 0)
         m.mesh(
             "paint",
             rows[-1] + [_flank(x, 0, s)],
-            [(i, len(ts), i + 1)[::-s] for i in range(len(ts) - 1)],
+            [(i, len(ts) + 2, i + 1)[::-s] for i in range(2, len(ts) + 1)],
         )
     # Continue around the leading edge as one continuous seam.
     main = hood[0][::-1] + hood[2][1:]
@@ -2358,13 +2364,13 @@ def _rear(m, s):
                 m,
                 material,
                 [
-                    [lamp(u, _mix(*_curve(path, u), v), lift) for v in (0, 0.4, 0.74, 0.9, 1)]
+                    [lamp(u, _mix(*_curve(path, u), v), lift) for v in (0, 0.2, 0.45, 0.74, 0.9, 1)]
                     for u in run
                 ],
                 s > 0,
             )
 
-    housing("optic", 0.003, end)
+    housing("optic", 0.0022, end)
     # The outer and inner edges of the light. It tapers to a point at either
     # end and turns the lower corner square.
     upright = [
@@ -2422,7 +2428,7 @@ def _rear(m, s):
         for i, (u, z, a, b) in enumerate(upright)
     ]
     _grid(m, "smoke", guide(inner, 0, 1, 0.0055, 2), s < 0)
-    _line(m, "bezel", [r[0] for r in guide(inner, 1, 1, 0.0055)], 0.0014)
+    _line(m, "bezel", [r[0] for r in guide(inner, 1, 1, 0.0055)][:-5], 0.0014)
     # Clear outer cover, flush with the paint around it.
     housing("lens", 0.0085, 1.034)
     if s == 1:
