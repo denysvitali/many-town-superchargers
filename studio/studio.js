@@ -81,12 +81,12 @@ function lights(){
                     // Two long softboxes run the length of the car, with a
                     // dim diffuser between them for the bonnet and roof.
                     light=vec3(.1)+vec3(.42)*card(p.xz,vec2(1.1,4.6),.5);
-                    light+=vec3(1.,.985,.96)*8.*card(vec2(abs(p.x)-1.75,p.z),vec2(.24,4.7),.06);
+                    light+=vec3(1.,.995,.98)*8.*card(vec2(abs(p.x)-1.75,p.z),vec2(.24,4.7),.06);
                 }else if(p.y<.01){
-                    light=vec3(.5,.495,.485);
+                    light=vec3(.56,.555,.545)*mix(1.,.62,smoothstep(1.2,4.5,length(p.xz*vec2(1.,.7))));
                 }else{
                     // Pale walls under a dark ceiling line.
-                    light=vec3(.68,.69,.7)*mix(1.,.16,smoothstep(1.2,2.5,p.y));
+                    light=vec3(.86,.87,.885)*mix(.5,1.,smoothstep(0.,1.2,p.y))*mix(1.,.13,smoothstep(1.2,2.5,p.y));
                     if(abs(p.x)>4.99)light+=vec3(.97,.985,1.)*.5*card(p.zy-vec2(-.4,1.9),vec2(4.6,.3),.12);
                     else light+=vec3(.98,.99,1.)*3.2*card(vec2(abs(p.x)-3.,p.y-1.9),vec2(.6,1.),.12);
                 }
@@ -99,7 +99,7 @@ function lights(){
     scene.environment=pmrem.fromScene(studio,0,.02,10).texture;
     room.geometry.dispose();room.material.dispose();pmrem.dispose();
 
-    keyLight=new T.DirectionalLight(0xfffaf2,.85);
+    keyLight=new T.DirectionalLight(0xfffcf8,.85);
     keyLight.castShadow=true;
     Object.assign(keyLight.shadow.camera,{left:-3,right:3,top:3,bottom:-3,near:.3,far:14});
     keyLight.shadow.mapSize.set(2048,2048);
@@ -229,15 +229,15 @@ function bake(model,key){
             float gap=0.,blockers=0.,sum=0.;
             for(int pass=0;pass<2;pass++){
                 float reach=pass==0?.09:clamp(.27*gap/max(blockers,1.),.0015,.12);
-                for(int i=0;i<12;i++){
+                for(int i=0;i<16;i++){
                     float a=float(i)*2.4+turn;
-                    float z=textureLod(shadow,c.xy+reach*sqrt((float(i)+.5)/12.)*vec2(cos(a),sin(a)),0.).r;
+                    float z=textureLod(shadow,c.xy+reach*sqrt((float(i)+.5)/16.)*vec2(cos(a),sin(a)),0.).r;
                     float hit=step(z,min(c.z,1.)-.0012);
                     if(pass==0){gap+=hit*(c.z-z);blockers+=hit;}else sum+=1.-hit;
                 }
                 if(blockers==0.)return 1.;
             }
-            return sum/12.;
+            return sum/16.;
         }
         // Mostly overhead light. Rays below the horizon return the bounce
         // from whatever light reached the floor there.
@@ -458,7 +458,7 @@ function backdrop(){
 function refinement(){
     const frames=16,budget=1200;
     const shot=new T.FramebufferTexture(1,1),size=new T.Vector2();
-    let sum,count=0,since=0;
+    let sum,count=0,since=0,reached=1,aimed=-1;
     const full=new T.PlaneGeometry(2,2),eye=new T.OrthographicCamera();
     const quad=(map,options)=>{
         const mesh=new T.Mesh(full,new T.ShaderMaterial({
@@ -477,6 +477,8 @@ function refinement(){
         return r;
     };
     function aim(i){
+        if(i===aimed)return;
+        aimed=i;
         const r=.55*Math.sqrt(i/frames),a=i*2.399963;
         keyLight.position.set(-2.3+r*Math.cos(a),5.6,-2.7+r*Math.sin(a));
         renderer.shadowMap.needsUpdate=true;
@@ -504,16 +506,18 @@ function refinement(){
         renderer.render(show,eye);
     }
     return {
-        reset(){if(count){count=0;aim(0);}},
+        reset(){count=0;aim(0);},
         // Slow renderers run out of time first and keep fewer frames.
         step(now){
             if(!count)since=now;
             sample();
+            reached=count;
             return count<frames&&now-since<budget;
         },
+        // Exports block the page, so match what this machine did in time.
         finish(){
             count=0;
-            while(count<frames)sample();
+            while(count<reached)sample();
         },
     };
 }
