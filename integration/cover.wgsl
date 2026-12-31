@@ -7,7 +7,7 @@ fn v4_bar(p: vec2f, half_size: vec2f) -> f32 {
 
 // Return stroke coverage and local spill. Shared by the visible surface,
 // water mirror and overhead light cache. No screen-space decal.
-fn v4_lens(panel: vec2f, pixel: f32) -> vec2f {
+fn v4_sample(panel: vec2f, pixel: f32) -> vec2f {
     // Millimetres, positive y down, origin at the centre of the word.
     let p = vec2f(panel.x, 1.61 - panel.y) * 1000.0;
     if (abs(p.y) > 62.0 || abs(p.x) > 246.0) { return vec2f(0.0); }
@@ -49,8 +49,25 @@ fn v4_lens(panel: vec2f, pixel: f32) -> vec2f {
     return vec2f(ink, spill) * resolved;
 }
 
+// Integrate the actual pixel footprint when strokes approach a pixel.
+// An oblique camera sees different horizontal and vertical footprints.
+// Keep close details analytic and skip the extra taps outside the badge.
+fn v4_lens(panel: vec2f, dx: vec2f, dy: vec2f) -> vec2f {
+    let pixel = max(length(dx), length(dy));
+    if (abs(panel.x) > 0.26 || abs(panel.y - 1.61) > 0.08 || pixel >= 0.043) {
+        return vec2f(0.);
+    }
+    if (pixel < 0.0025) { return v4_sample(panel, pixel); }
+    let a = 0.25 * (dx + dy);
+    let b = 0.25 * (dx - dy);
+    let width = pixel * 0.61;
+    let samples = v4_sample(panel - a, width) + v4_sample(panel + a, width)
+        + v4_sample(panel - b, width) + v4_sample(panel + b, width);
+    return 0.25 * samples * (1.0 - smoothstep(0.021, 0.043, pixel));
+}
+
 fn v4_diffuse(base: vec3f, lens: vec2f) -> vec3f {
-    return mix(base, vec3f(0.48, 0.004, 0.012), lens.x);
+    return mix(base, vec3f(0.405, 0.043, 0.066), lens.x);
 }
 
 fn v4_light(lens: vec2f) -> vec3f {

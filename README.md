@@ -49,6 +49,10 @@ Run on Linux with Vulkan and the Rust native build prerequisites. On a CPU-only 
 scripts/reference.sh
 ```
 
+Run `scripts/compare.sh` after the reference build for two fitted views at the photographs’ original resolutions. Open `out/comparison/index.html` for corresponding crops, an opacity slider and per-post offsets. The browser loads the originals from [Megatron](https://forum.supercharge.info/t/supercharger-arbedo-castione-switzerland/2934/4) and [Teslari](https://forum.supercharge.info/t/supercharger-arbedo-castione-switzerland/2934/1). The build never downloads or packages them.
+
+The camera fit estimates pinhole poses from mapped post spacing, top edges, lower returns and wordmark centres, with final adjustments against the renders. Both views retain the same seven OSM locations. The picture of the parked car uses a simulated vehicle with no connection signal. Its camera anchor is the fourth post from the north. The roadside camera height is relative to the renderer’s road surface. The low wall is a visual estimate based on how much of the bases remains visible. The checks compare framing with approximate hand-marked targets. They cannot verify the map coordinates or recover camera metadata.
+
 After a full build, run `scripts/features.sh` for three 1920 × 900 map close-ups and two 1920 × 1080 connected night views in `out/features`. The map shots use a narrow lens and an optional depth-aware camera finish. The capture pipeline carries defocus in the intermediate alpha channel of opaque surfaces. Transparent edges and fine wires can show halos. The normal viewer and both fsdviz captures retain their stock camera finish. Twilight is an art-directed many-town light preset.
 
 `scripts/reference.sh` validates staged PNGs before replacing the previous captures. Open `out/views/index.html` to compare the original fsdviz row, mapped geometry and connection states. For a matched aerial comparison, use the [2024 SWISSIMAGE tile](https://data.geo.admin.ch/ch.swisstopo.swissimage-dop10/swissimage-dop10_2024_2723-1121/swissimage-dop10_2024_2723-1121_0.1_2056.tif) and run the following after capture.

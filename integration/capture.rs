@@ -14,12 +14,19 @@ pub fn capture() {
     };
     let gpu = Gpu::dummy(window.width, window.height);
     let mut scene = Scene::on(Renderer::with_gpu(window, gpu, Some(Quality::Full)));
+    let photo = std::env::var("STATION_CAMERA").ok();
+    let paint = photo.as_ref().map(|_| {
+        let finish =
+            Finish::parse(r#"{"color":4147030,"metallic":0.42,"roughness":0.33,"trim":"chrome"}"#)
+                .unwrap();
+        (finish, Vec::new())
+    });
     pollster::block_on(ego::load(
         &scene.renderer,
         &scene.ego,
         Asset::Generic,
         None,
-        None,
+        paint,
     ))
     .unwrap();
     scene.set_view(View::Orbit);
@@ -97,6 +104,23 @@ pub fn capture() {
     );
     assert!(scene.renderer().mapped(), "no detailed map");
     eprintln!("cable {:?}", scene.charging.mapped.start);
+
+    if let Some(photo) = photo {
+        let [x, y, z, yaw, pitch, fov]: [f32; 6] = serde_json::from_str(&photo).unwrap();
+        let (s, c) = yaw.to_radians().sin_cos();
+        let eye = glam::Vec3::new(x, y, z);
+        let at = eye + glam::Vec3::new(c, pitch.to_radians().tan(), s);
+        let anchor = scene.charging.mapped.anchor(&scene.renderer());
+        eprintln!("anchor {anchor:?}");
+        {
+            let mut r = scene.renderer.borrow_mut();
+            r.camera.station_lens(fov);
+            r.camera
+                .station_shot((anchor + eye).to_array(), (anchor + at).to_array());
+        }
+        scene.draw(&frame, &drive, 10100.);
+        return;
+    }
 
     // Optional high-resolution editorial frames. Use the same map, pose,
     // connection and camera path as the regression views.

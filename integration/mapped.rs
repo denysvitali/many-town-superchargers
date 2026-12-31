@@ -26,6 +26,26 @@ pub struct Match {
 }
 
 impl Match {
+    // Reference camera anchor in the parked vehicle frame.
+    pub fn anchor(&self, r: &Renderer) -> Vec3 {
+        let node = self.host.expect("camera anchor");
+        let p = self
+            .site
+            .as_ref()
+            .unwrap()
+            .posts
+            .iter()
+            .find(|p| p.node == node)
+            .unwrap();
+        let (pos, _) = r
+            .world
+            .as_ref()
+            .unwrap()
+            .station(p.lat_lon, p.heading)
+            .unwrap();
+        Vec3::new(pos.x, 0., pos.z)
+    }
+
     // One reusable lead mesh for every unoccupied holster. The tile holds
     // only fixed equipment, so a live lead cannot double a baked cable.
     pub fn holsters(&mut self, r: &mut Renderer) {

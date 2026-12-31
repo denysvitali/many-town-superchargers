@@ -132,12 +132,13 @@ shader_section(
         }
     }""",
 )
-insert(
-    shader,
+shader_section(
     "let finish = in.kind.z;\n    let upright_boards = finish == VERTICAL_TIMBER;",
+    "\n    let uv = select(plane, plane.yx, upright_boards);",
     """
     let panel = vec2f(in.along, in.aside);
-    let panel_pixel = max(length(dpdx(panel)), length(dpdy(panel)));""",
+    let panel_dx = dpdx(panel);
+    let panel_dy = dpdy(panel);""",
 )
 shader_section(
     "gloss = 0.07 + 0.025 * streak;",
@@ -145,7 +146,7 @@ shader_section(
     """
     } else if (finish == FROSTED && in.kind.x == METAL) {
         let grain = finish_at(uv, 2.2).g;
-        let lens = v4_lens(panel, panel_pixel);
+        let lens = v4_lens(panel, panel_dx, panel_dy);
         let base = tint(in, vec3f(0.7));
         let dirt = exp(-max(panel.y, 0.0) * 4.2);
         relief = 0.012 * grain;
@@ -161,14 +162,15 @@ insert(
     " && finish != FROSTED",
 )
 
-insert(
-    shader,
+shader_section(
     "fn fs_reflected_tile(in: TileOut) -> @location(0) vec4f {",
+    "\n    if (in.kind.x == WATER && frame.facing.w < 0.5)",
     """
     let face = vec2f(in.along, in.aside);
-    let pixel = max(length(dpdx(face)), length(dpdy(face)));
+    let dx = dpdx(face);
+    let dy = dpdy(face);
     if (in.kind.x == METAL && in.kind.z == FROSTED) {
-        let lens = v4_lens(face, pixel);
+        let lens = v4_lens(face, dx, dy);
         return reflected_colour(in.rel, upright(in), v4_diffuse(in.rgb, lens), v4_light(lens));
     }""",
 )

@@ -196,6 +196,18 @@ edit(
 """,
 )
 
+edit(
+    "src/render/camera.rs",
+    "    pub fn new(view: View, aspect: f32) -> CameraRig {",
+    """    pub fn station_lens(&mut self, degrees:f32) {
+        assert!((8.0..100.).contains(&degrees));
+        let lens = &mut self.orbit.lens;
+        lens.zoom = (Lens::base_fov(lens.aspect).to_radians()*0.5).tan()
+            / (degrees.to_radians()*0.5).tan();
+    }
+
+    pub fn new(view: View, aspect: f32) -> CameraRig {""",
+)
 # When a fine tile replaces distant terrain under a stationary vehicle,
 # resample the centre too. Keep the selected deck in a multi-storey site.
 edit(
@@ -254,4 +266,12 @@ edit(
     world,
     "sight: scene.focus.map_or",
     "sight: scene.focus.filter(|_| !self.mapped_post).map_or",
+)
+
+# The native generic car uses Shell for the painted body. Honour the
+# requested finish in the photo harness just as a detailed asset would.
+edit(
+    "src/render/material.rs",
+    "let rgb = if m.role == Role::Paint {",
+    'let rgb = if m.role == Role::Paint || (m.role == Role::Shell && std::env::var_os("STATION_CAMERA").is_some()) {',
 )

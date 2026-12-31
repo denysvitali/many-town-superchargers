@@ -354,8 +354,8 @@ fn paving(meshes: &mut Meshes, local: &Local, surface: &Surface, frame: &map_cor
             );
             m.block(
                 concrete(0xbcbcb4),
-                [x + w / 2., -0.53, 0.086],
-                [w - 0.009, 0.19, 0.49],
+                [x + w / 2., -0.53, 0.005],
+                [w - 0.009, 0.19, 0.33],
             );
         }
         // Rotate the infill by 45 degrees. Stagger alternate columns and
