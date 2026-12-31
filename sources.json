@@ -1,0 +1,47 @@
+[
+  {
+    "provider":"Supercharge.info","url":"https://supercharge.info/service/supercharge/allSites",
+    "license":"No database grant confirmed","attribution":"Supercharge.info",
+    "redistribution":"blocked","derivatives":"local research only","coverage":"world","frequency":"community edits","use":"local inventory"
+  },
+  {
+    "provider":"OpenStreetMap","url":"https://www.openstreetmap.org/copyright",
+    "license":"ODbL-1.0","attribution":"© OpenStreetMap contributors, https://www.openstreetmap.org/copyright",
+    "redistribution":"with credit and license","derivatives":"offer derived database under ODbL","coverage":"world","frequency":"continuous","use":"geometry"
+  },
+  {
+    "provider":"Federal Office of Topography swisstopo","url":"https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices",
+    "license":"Swiss federal OGD","attribution":"Source: Federal Office of Topography swisstopo",
+    "redistribution":"with attribution","derivatives":"with attribution","coverage":"Switzerland","frequency":"by acquisition year","use":"SWISSIMAGE 2024 validation and swissALTI3D terrain via Mapterhorn"
+  },
+  {
+    "provider":"Mapterhorn","url":"https://mapterhorn.com/attribution/",
+    "license":"per source in terrain and imagery attribution manifests","attribution":"Mapterhorn and applicable original providers",
+    "redistribution":"check every regional source before export","derivatives":"per provider","coverage":"world","frequency":"by release","use":"local many-town rendering"
+  },
+  {
+    "provider":"Tesla","url":"https://www.tesla.com/it_IT/findus/location/supercharger/286042",
+    "license":"proprietary","attribution":"Tesla Find Us","redistribution":"blocked","derivatives":"no assets",
+    "coverage":"Arbedo-Castione","frequency":"unspecified","use":"capacity cross-check"
+  },
+  {
+    "provider":"Supercharge.info forum","url":"https://forum.supercharge.info/t/supercharger-arbedo-castione-switzerland/2934",
+    "license":"forum contributions CC BY-NC-SA 3.0, image rights unverified","attribution":"original authors and forum",
+    "redistribution":"blocked","derivatives":"no images or textures","coverage":"Arbedo-Castione","frequency":"per post","use":"visual reference only"
+  },
+  {
+    "provider":"Open Charge Map","url":"https://openchargemap.org/about/terms","license":"mixed contributor and third-party terms",
+    "attribution":"Open Charge Map and original provider","redistribution":"blocked pending per-record review","derivatives":"per provider",
+    "coverage":"world","frequency":"ongoing","use":"candidate"
+  },
+  {
+    "provider":"European Alternative Fuels Observatory","url":"https://alternative-fuels-observatory.ec.europa.eu/",
+    "license":"dataset-specific, unverified","attribution":"European Commission and named providers","redistribution":"blocked","derivatives":"blocked",
+    "coverage":"Europe","frequency":"by indicator","use":"candidate for aggregate checks"
+  },
+  {
+    "provider":"Swiss Federal Office of Energy","url":"https://opendata.swiss/de/dataset/kennzahlen-offentliche-ladeinfrastruktur-elektromobilitat",
+    "license":"check each resource separately","attribution":"SFOE","redistribution":"blocked","derivatives":"blocked",
+    "coverage":"Switzerland","frequency":"by resource","use":"candidate for aggregate checks"
+  }
+]

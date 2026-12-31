@@ -1,0 +1,13 @@
+{
+  "tesla": "286042",
+  "station": 1323418861,
+  "building": 1323418860,
+  "capacity": 7,
+  "generation": "v4",
+  "surface": "grass_paver",
+  "references": {
+    "count": "https://www.tesla.com/it_IT/findus/location/supercharger/286042",
+    "appearance": "https://forum.supercharge.info/t/supercharger-arbedo-castione-switzerland/2934",
+    "aerial": "swissimage-dop10_2024_2723-1121"
+  }
+}

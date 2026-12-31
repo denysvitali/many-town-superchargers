@@ -1,0 +1,7 @@
+/target/
+/out/
+__pycache__/
+*.pbf
+*.glb
+/.venv/
+/.ruff_cache/

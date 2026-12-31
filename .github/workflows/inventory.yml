@@ -1,0 +1,55 @@
+name: Inventory
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "23 4 * * 2"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install -r requirements.txt
+          python -m unittest discover -s scripts
+      - if: github.event_name != 'pull_request'
+        run: |
+          scripts/update.sh
+          cat out/coverage.md >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p out/v1
+          cp out/layout.json sources.json out/v1/
+          cd out/v1
+          sha256sum layout.json sources.json > SHA256SUMS
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: arbedo-v1-${{ github.sha }}
+          path: out/v1/
+          if-no-files-found: error
+      - if: github.event_name == 'schedule'
+        run: scripts/reference.sh --build-only
+      - if: github.event_name == 'workflow_dispatch'
+        run: |
+          export VK_ICD_FILENAMES=/opt/google/chrome/vk_swiftshader_icd.json
+          test -f "$VK_ICD_FILENAMES"
+          scripts/reference.sh
+          python scripts/check_views.py out/views
+      - if: github.event_name == 'workflow_dispatch' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-review-${{ github.sha }}
+          path: |
+            out/views/*.png
+            sources.json
+            README.md
