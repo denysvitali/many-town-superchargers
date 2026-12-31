@@ -23,24 +23,25 @@ FINISH = {
     "bezel": ("15181c", 0.44, 0.215),
     "marker": ("8e0812", 0.23, 0.18),
     "silver": ("b9bec5", 0.85, 0.235),
-    "alloy": ("c8c8c5", 0.69, 0.31),
+    "alloy": ("cccccc", 0.83, 0.233),
     "lens": ("1b2d34", 0.07, 0.06),
     "prism": ("c62620", 0.32, 0.19),
-    "lightpipe": ("ff4f0a", 0.12, 0.18),
-    "brushed": ("8e9194", 0.89, 0.32),
+    "lightpipe": ("ff760a", 0.12, 0.18),
+    "brushed": ("8e9194", 0.89, 0.30),
     "projector": ("16202a", 0.53, 0.085),
     "black": ("111115", 0.12, 0.32),
     "interior": ("222429", 0, 0.72),
     "plate": ("e6ebee", 0, 0.4),
     "plate_led": ("c8eaff", 0, 0.28),
+    "inlet_led": ("a5eaff", 0.03, 0.21),
     "headlight": ("e5faff", 0.12, 0.18),
     "red": ("a50914", 0.34, 0.21),
     "tail": ("fa0a0f", 0.14, 0.18),
     "amber": ("ff9516", 0.22, 0.22),
     "model3": ("565b61", 0.40, 0.25),
     "pearl": ("e5e5df", 0.055, 0.25),
-    "cybercab": ("d4aa70", 0.60, 0.245),
-    "gold_ring": ("cda36e", 0.32, 0.33),
+    "cybercab": ("d7ad6b", 0.72, 0.199),
+    "gold_ring": ("cfa86b", 0.41, 0.298),
     "windscreen": ("263a41", 0.13, 0.105),
     "side_screen": ("203138", 0.15, 0.105),
     "rear_screen": ("202831", 0.14, 0.135),
@@ -127,12 +128,16 @@ class Model:
             "Steering_Wheel_Spatial", center, (unit((0, -tilt, -1)), unit((0, 1, -tilt)), (1, 0, 0))
         )
 
-    def mesh(self, material, vertices, faces):
+    def mesh(self, material, vertices, faces, *, normal_at=None):
         center, parts = self.nodes[self.node]
         pos, norm, idx = parts.setdefault(material, ([], [], []))
         vertices = list(vertices)
         base = len(pos)
-        normals = [[0.0, 0.0, 0.0] for p in vertices]
+        normals = (
+            [normal_at(p) for p in vertices]
+            if normal_at is not None
+            else [[0.0, 0.0, 0.0] for _ in vertices]
+        )
         # Estimate both partial derivatives at every quad corner before
         # triangulation. Area-weighted triangles alone bias the normal
         # toward the diagonal where narrow crease loops meet broad panels.
@@ -140,12 +145,11 @@ class Model:
             "paint",
             "side_screen",
             "windscreen",
-            "rear_screen",
             "sunroof",
             "lens",
         }
         for f in faces:
-            if smooth:
+            if smooth and normal_at is None:
                 for i, at in enumerate(f):
                     u = sub(vertices[f[(i + 1) % len(f)]], vertices[at])
                     v = sub(vertices[f[i - 1]], vertices[at])
@@ -160,7 +164,7 @@ class Model:
                     continue
                 for j in (a, b, c):
                     idx.append(base + j)
-                    if not smooth:
+                    if not smooth and normal_at is None:
                         for axis in range(3):
                             normals[j][axis] += n[axis]
         pos.extend(scene(sub(p, center)) for p in vertices)
@@ -288,13 +292,13 @@ class Model:
                 (ring - 0.010, 1.033),
                 (ring - 0.04, 1.034),
                 (0.45, 1.037),
-                (0.165, 1.058),
-                (0.120, 1.059),
-                (0.104, 1.055),
-                (0.079, 1.031),
-                (0.043, 1.018),
-                (0.018, 1.016),
-                (0, 1.018),
+                (0.165, 1.055),
+                (0.120, 1.055),
+                (0.104, 1.049),
+                (0.079, 1.014),
+                (0.043, 0.983),
+                (0.018, 0.978),
+                (0, 0.977),
             ],
             96,
         )
@@ -388,7 +392,7 @@ class Model:
                         strength, spread = {
                             "paint": (0.97, 0.072),
                             "lens": (0.55, 0.054),
-                            "alloy": (0.29, 0.244),
+                            "alloy": (0.46, 0.145),
                             "marker": (0.68, 0.075),
                         }[mat]
                         material["extensions"] = {
@@ -403,13 +407,14 @@ class Model:
                         pbr["metallicRoughnessTexture"] = orm
                         material["occlusionTexture"] = {**orm, "strength": 0.53}
                         material["normalTexture"] = {**normal, "scale": 0.78}
-                    if mat in ("headlight", "tail", "lightpipe", "plate_led"):
+                    if mat in ("headlight", "tail", "lightpipe", "plate_led", "inlet_led"):
                         material["emissiveFactor"] = rgb
                         boost = {
                             "headlight": 2.5,
-                            "tail": 2.35,
-                            "lightpipe": 4.95,
+                            "tail": 1.75,
+                            "lightpipe": 5.25,
                             "plate_led": 12.0,
+                            "inlet_led": 3.6,
                         }[mat]
                         material["extensions"] = {
                             "KHR_materials_emissive_strength": {"emissiveStrength": boost}

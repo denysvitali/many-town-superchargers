@@ -43,3 +43,9 @@ def sections(table):
     xs, *cols = zip(*table)
     curves = [spline(zip(xs, col)) for col in cols]
     return lambda x: tuple(sample(x) for sample in curves)
+
+
+def camber(x, start, end, rise):
+    """Height of a convex pane above its chord, measured in physical X."""
+    t = (x - start[0]) / (end[0] - start[0])
+    return start[2] + (end[2] - start[2]) * t + 4 * rise * t * (1 - t)

@@ -41,7 +41,7 @@ capture_car model3 model3 3
 capture_car cybercab cybercab 3
 # Match the reference aspect ratios, camera poses, focal lengths and lens shifts.
 WIDTH=1200 HEIGHT=720 STATION_VIEWS="$(python3 scripts/vehicle_fit.py --native model3)" \
-    capture_car highland-white highland-white 3
+    capture_car highland-white highland-white 5
 WIDTH=1200 HEIGHT=675 STATION_VIEWS="$(python3 scripts/vehicle_fit.py --native cybercab)" \
     capture_car cybercab cybercab-study 2
 

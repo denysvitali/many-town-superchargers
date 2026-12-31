@@ -46,9 +46,10 @@ button{padding:8px 12px}#views{width:100%}#views button{flex:1}
 #position{order:3;flex-basis:100%;text-align:left}
 .tag{padding:5px 8px;top:8px;font-size:9px}.tag.left{left:8px}.tag.right{right:8px}
 #bar::after{width:32px;line-height:32px}#stat{font-size:13px}}
-@media(max-width:510px){
+@media(max-width:788px){
 #views{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));border-radius:18px}
-#views button{grid-column:span 2;font-size:13px;padding:9px 1px}#views button:nth-child(n+4){grid-column:span 3}
+#views button{grid-column:span 2;font-size:13px;padding:9px 1px}#views button:nth-child(n+4){grid-column:span 3}}
+@media(max-width:510px){
 .legend{font-size:13px}.legend button{font-size:13px;padding:7px 10px}
 #plate{width:calc(100% + 18px);margin-left:-9px}#details{font-size:14px}}
 </style>
@@ -86,6 +87,8 @@ const notes={
  'highland-front':'Compare the stepped light guide, the hood seam and the sweep of the lower intake. The bumper still catches a different highlight below the headlamp.',
  'highland-side':'Follow the roofline, hubs, window corners and door handles. The display car is right-hand drive. The reconstructed cabin has the steering wheel on the left.',
  'highland-rear':'Compare the width of the rear glass, the lip above the letters and the white paint inside the light guides. The rear apron and lamp internals are approximations.',
+ 'highland-nose':'Check the corners of the hood, the thin lenses and the width of the lower intake. The photograph captured one bright running light. Both are lit in the model.',
+ 'highland-tail':'Trace the ends of the C-shaped lamps and the way the lower bumper curves inward to reveal the tyres. The camera fit leaves a small difference in the amount of tread visible.',
  'cybercab-front':'This is the gold show car with staggered wheels and a solid roof. The wheel discs, cabin and door graphics come from separate observations.',
  'cybercab-rear':'The rear light bar meets the shoulder above the rear wheels. The deck height, wheelbase and rear bumper depth are estimates from photographs.'
 };
@@ -120,9 +123,10 @@ if(current.cycles){
  el('renderers').hidden=false;
  tabs('renderers',['Cycles','fsdviz'],idx=>{useCycles=idx===0;light()});
 }
+const angles={front:'Front ¾',side:'Profile',rear:'Rear ¾',nose:'Head-on',tail:'Straight rear'};
 const labels=studies.map(({view})=>{
  const [car,side]=view.split('-');
- return (car==='highland'?'3':'Cab')+' · '+side[0].toUpperCase()+side.slice(1);
+ return (car==='highland'?'3':'Cab')+' · '+angles[side];
 });
 tabs('views',labels,idx=>{
  const s=current=studies[idx];

@@ -5,7 +5,7 @@ from itertools import pairwise
 from math import ceil, cos, dist, hypot, pi, sin, sqrt
 
 import cabin
-from loft import spline
+from loft import camber, spline
 
 
 def _span(a, b, n):
@@ -218,7 +218,8 @@ def build(m):
     undertray.append(front)
     sill_start, sill_end = undertray[2:4]
     xs.extend(undertray)
-    xs.extend([-0.391, 0.756, header + 0.049, cowl - 0.065])
+    glass_start, glass_end = header + 0.049, cowl - 0.065
+    xs.extend([-0.391, 0.756, glass_start, glass_end])
     wing_joint = 1.645
     xs.extend([wing_joint, 1.817, 1.819, 1.821, 1.823])
     xs.extend([sail + d for d in [0.008, 0.021, 0.038, 0.059, 0.182]])
@@ -270,6 +271,19 @@ def build(m):
             - 0.081 * _clamp((-1.5 - x) / (-1.5 - rear)) ** 2 * (1 - u * u)
         )
 
+    def roof_section(x, t):
+        q = t * (2 - t)
+        return x + q * rake(x), rail_y(x) * (1 - t), _mix(rail_z(x), crown(x), q)
+
+    def roof_height(x, t):
+        # Interpolating the roof and bonnet stations through the glass
+        # introduces a reverse bend in the reflected horizon. Give the
+        # pane its own arc, accounting for the curved header and cowl.
+        if glass_start < x < glass_end:
+            at = x + t * (2 - t) * rake(x)
+            return camber(at, roof_section(glass_start, t), roof_section(glass_end, t), 0.014)
+        return _mix(rail_z(x), crown(x), t * (2 - t))
+
     def upper(x, band, t):
         # Interpolate across the shoulder, window and radiused roof rail.
         high_y, high_z = (glass_y, glass_z) if x <= corner else (post_y, post_z)
@@ -283,11 +297,11 @@ def build(m):
             y += 0.035 * sin(pi * t) * max(0, high_z(x) - low_z(x))
         elif band == 2:
             y = _mix(high_y(x), rail_y(x), t)
-            z = _mix(high_z(x), rail_z(x), t)
+            z = _mix(high_z(x), roof_height(x, 0), t)
             z += 0.012 * sin(pi * t) * _ease((x - rear) * 1.34) * _ease((1.074 - x) * 4)
         else:
             y = rail_y(x) * (1 - t)
-            z = _mix(rail_z(x), crown(x), t * (2 - t))
+            z = roof_height(x, t)
             # Paired longitudinal flutes beside the raised roof centre and
             # two wider swages beside the recessed central bonnet panel.
             roof = _ease((header - x) * 3.5) * _ease((x + 1.78) * 2)
@@ -476,9 +490,9 @@ def build(m):
         # border and cowl. The rear deck of this show car is solid metal.
         for a, b, mat in [
             (rear, header, "paint"),
-            (header, header + 0.049, "optic"),
-            (header + 0.049, cowl - 0.065, "windscreen"),
-            (cowl - 0.065, cowl, "optic"),
+            (header, glass_start, "optic"),
+            (glass_start, glass_end, "windscreen"),
+            (glass_end, cowl, "optic"),
             (cowl, front, "paint"),
         ]:
             for mtl, l, r, n in (

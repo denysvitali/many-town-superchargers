@@ -1,4 +1,4 @@
-"""Build a self-contained comparison of the five CC0 photographs and native renders."""
+"""Build a self-contained comparison of the CC0 photographs and matched renders."""
 
 import argparse
 import json
