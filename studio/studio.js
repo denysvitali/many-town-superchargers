@@ -458,7 +458,8 @@ function backdrop(){
 function refinement(){
     const frames=16,budget=1200;
     const shot=new T.FramebufferTexture(1,1),size=new T.Vector2();
-    let sum,count=0,since=0,reached=1,aimed=-1;
+    let sum,count=0,since=0,reached=1,aimed=-1,fence=null;
+    const gl=renderer.getContext();
     const full=new T.PlaneGeometry(2,2),eye=new T.OrthographicCamera();
     const quad=(map,options)=>{
         const mesh=new T.Mesh(full,new T.ShaderMaterial({
@@ -508,11 +509,20 @@ function refinement(){
     return {
         reset(){count=0;aim(0);},
         // Slow renderers run out of time first and keep fewer frames.
+        // Waiting for the GPU keeps a slow one from queueing stale frames.
         step(now){
+            if(fence){
+                if(gl.clientWaitSync(fence,0,0)===gl.TIMEOUT_EXPIRED)return true;
+                gl.deleteSync(fence);
+                fence=null;
+            }
+            if(count===frames||(count&&now-since>budget))return false;
             if(!count)since=now;
             sample();
             reached=count;
-            return count<frames&&now-since<budget;
+            fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+            gl.flush();
+            return true;
         },
         // Exports block the page, so match what this machine did in time.
         finish(){
