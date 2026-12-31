@@ -1,0 +1,50 @@
+name: Pages
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/pages.yml, scripts/**, studio/**, requirements.txt]
+  workflow_run:
+    workflows: [Regional OSM]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+  id-token: write
+  pages: write
+concurrency: pages
+jobs:
+  deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The latest OSM extracts. The Supercharge.info inventory never enters this job.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run=$(gh run list --workflow regional.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run download "$run" --name "osm-points-v1-$run" --dir out/points
+          rm out/points/sources.json
+          pip install -r requirements.txt
+          python scripts/explorer.py out/points/*.json
+          python scripts/vehicles.py
+          npm ci --prefix studio --ignore-scripts --no-audit --no-fund
+          npm run build --prefix studio
+          npm run site --prefix studio
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out/site
+      - id: deploy
+        uses: actions/deploy-pages@v4
