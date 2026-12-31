@@ -3,7 +3,7 @@
 import itertools
 from bisect import bisect_right
 from functools import lru_cache
-from math import cos, dist, exp, hypot, pi, sin
+from math import copysign, cos, dist, exp, hypot, pi, sin
 
 import cabin
 import panels
@@ -239,54 +239,43 @@ def _fold(x):
     return 0.407 - 0.034 * x + 0.016 * x * x
 
 
-# Front wing: half-width and the height where it starts to roll over the wheel.
-_haunch = spline(
-    [
-        (1.064, 0.914),
-        (1.26, 0.921),
-        (1.49, 0.925),
-        (1.685, 0.922),
-        (1.78, 0.916),
-        (1.85, 0.908),
-        (1.915, 0.894),
-    ]
-)
-_roll_over = spline(
-    [
-        (1.064, 0.71),
-        (1.26, 0.66),
-        (1.49, 0.609),
-        (1.685, 0.547),
-        (1.78, 0.522),
-        (1.85, 0.502),
-        (1.915, 0.48),
-    ]
-)
+# Front wing and leading edge of the door, triangulated along the door shut and
+# at the repeater. Half-width, start of the roll above and of the tuck below.
+# fmt: off
+_haunch = sections([
+ (.96, .890,.613,.580,.245),(1.15,.900,.612,.540,.300),(1.26,.910,.625,.480,.420),
+ (1.49, .925,.609,.420,.570),(1.685,.922,.547,.420,.570),(1.78,.916,.522,.420,.570),
+ (1.85, .908,.502,.420,.570),(1.915,.894,.480,.420,.570),
+])
+# fmt: on
 
 
 def _front_flank(x, z):
-    """One taut barrel around the front wheel, with a flatter band beside the tyre."""
+    """One taut barrel around the front wheel, with a flat band beside the tyre."""
 
     def barrel(x, z):
-        x = min(x, _AXLES[1] + 0.423)
-        return _haunch(x) - 0.66 * max(0, z - _roll_over(x)) ** 2 - 0.57 * max(0, 0.42 - z) ** 2
+        width, upper, lower, tuck = _haunch(min(max(x, 0.96), _FRONT))
+        return width - 0.66 * max(0, z - upper) ** 2 - tuck * max(0, lower - z) ** 2
 
-    y = barrel(x, z)
     a = x - _AXLES[1]
     b = max(0, z - 0.34)
     d = hypot(a, b)
-    if 0 < d < 0.423:
-        k = 0.423 / d
-        y = _mix(y, barrel(_AXLES[1] + a * k, max(min(z, 0.34), 0.34 + b * k) if b else z), 0.7)
-    return y
+    if 0 < d < _ARCH:
+        # The band is a separate plane with a crisp outer edge.
+        k = _ARCH / d
+        return barrel(_AXLES[1] + a * k, 0.34 + b * k if b else z)
+    return barrel(x, z)
 
 
 def _side(x, z, s, lift=0):
-    if x < 1:
+    if x < 0.62:
         return _door_side(x, z, s, lift)
     y = _front_flank(x, z)
     if x < 1.25:
-        y = _mix(_door_side(x, z, 1)[1], y, _ramp((x - 1) / 0.25))
+        # The door pressings die out before the shut. The sill carries on below.
+        blend = _ramp((x - 0.62) / 0.35)
+        blend *= _mix(_ramp((z - 0.25) / 0.08), 1, _ramp((x - 1.1) / 0.15))
+        y = _mix(_door_side(x, z, 1)[1], y, blend)
     # Thin rolled return around the wheel opening.
     d = hypot(x - _AXLES[1], max(0, z - 0.34))
     if d < 0.392:
@@ -430,38 +419,38 @@ def _door_side(x, z, s, lift=0):
 # mm. Along, inner offset and height, outer offset and height.
 # fmt: off
 _LENS=[
- (0, 0, 616, 0, 616),
- (41, -13, 641, 17, 618),
- (81, -21, 664, 31, 620),
- (122, -22, 680, 44, 621),
- (162, -18, 692, 53, 624),
- (203, -12, 701, 60, 627),
- (244, -6, 709, 65, 630),
- (284, -2, 716, 68, 633),
- (325, 0, 722, 69, 637),
- (365, 0, 728, 68, 640),
- (406, -3, 733, 65, 644),
- (447, -9, 738, 58, 651),
- (487, -17, 741, 43, 665),
- (528, -27, 745, 18, 690),
- (568, -38, 747, -15, 719),
- (609, -50, 749, -50, 749),
+ (0,0.0,616.0,-0.0,616.0),
+ (41,-13.4,641.6,17.1,617.9),
+ (81,-20.7,663.2,31.1,619.9),
+ (122,-21.8,680.2,43.5,621.6),
+ (162,-18.2,692.2,53.2,623.6),
+ (203,-12.2,701.3,60.4,626.6),
+ (244,-6.1,708.9,65.1,630.1),
+ (284,-1.7,715.6,67.6,633.7),
+ (325,0.4,722.1,68.7,636.8),
+ (365,-0.2,728.0,68.3,639.7),
+ (406,-3.4,733.3,65.4,643.7),
+ (447,-9.0,737.7,57.7,651.4),
+ (487,-16.8,741.3,42.9,665.6),
+ (528,-26.8,744.5,18.0,689.1),
+ (568,-38.3,747.4,-14.9,719.4),
+ (609,-50.0,749.0,-50.0,749.0),
 ]
 # fmt: on
 _DIAGONAL = 2**-0.5
 
 
 def _flank(x, t, s, lift=0):
-    _, _, _, belt, shoulder, width, yb = _section(x)
+    _, _, _, belt, shoulder, _, yb = _section(x)
     z = _mix(shoulder, belt, t)
+    a, w, _ = _side(x, shoulder, 1)
     if x < 0.15:
-        a, w, _ = _side(x, shoulder, 1)
         # Flatten steadily from the rounded door shoulder to the boot.
         k = 0.27 + 0.13 * _ramp((-x - 0.32) / 0.65) + 0.45 * _ramp((-x - 1.05) / 0.85)
         y = _mix(w, yb, k * t + (1 - k) * t * t)
         px = _mix(a, _deck(x)[0] if x < -1.72 else x, t * t)
         return px, s * (y + lift), z
-    y = _mix(width, yb, 0.27 * t + 0.73 * t * t) + lift
+    y = _mix(w, yb, 0.27 * t + 0.73 * t * t) + lift
     return x, s * y, z
 
 
@@ -690,7 +679,7 @@ def _wheelhouse(m, xs, s, a):
             pts.append((x, _mix(z, _floor(x), jamb)))
         return pts
 
-    radii = [_RIM, 0.382, 0.387, 0.410, 0.413, 0.418, _ARCH]
+    radii = [_RIM, 0.382, 0.387, 0.393, 0.420, _ARCH]
     rim = [[_side(x, z, s) for x, z in profile(r)] for r in radii]
     _grid(m, "paint", rim, s < 0)
     opening = profile(_RIM)
@@ -1296,36 +1285,67 @@ def _doors(m, s):
             0.00165,
         )
 
-    # Side repeater and camera: a rounded triangle in a gloss black frame.
+    # Side repeater, triangulated between the profile and three-quarter photos.
+    # A glossy face rises to a curved ridge that shelters the rearward camera.
     def repeater(x, z, lift):
         x, y, z = _side(x, z, s)
         return x, y + s * lift, z
 
-    _nested(
-        m,
-        [
-            (1.156, 0.744),
-            (1.150, 0.7475),
-            (1.085, 0.7487),
-            (1.024, 0.7497),
-            (1.021, 0.7465),
-            (1.072, 0.7245),
-            (1.121, 0.7015),
-            (1.130, 0.7025),
-            (1.143, 0.723),
-        ],
-        [
-            ("bezel", 0, -0.0005),
-            ("bezel", 0.04, 0.0022),
-            ("bezel", 0.12, 0.003),
-            ("bezel", 0.28, 0.0028),
-            ("optic", 0.36, 0.0012),
-            ("", 1, 0.0012),
-        ],
-        repeater,
-        s > 0,
-        3,
-    )
+    outline = [
+        (1.168, 0.7455),
+        (1.160, 0.7490),
+        (1.092, 0.7515),
+        (1.026, 0.7550),
+        (1.021, 0.7525),
+        (1.068, 0.7285),
+        (1.122, 0.7025),
+        (1.131, 0.7015),
+        (1.139, 0.7060),
+    ]
+    # The panel is pressed around the lamp, deepest along the lower rear edge.
+    rows = []
+    for (a, b), (c, d), (e, f) in zip(outline[-1:] + outline, outline, outline[1:] + outline[:1]):
+        u, v = f - b, a - e
+        size = hypot(u, v)
+        u, v = u / size, v / size
+        # Taper the pressing out before the needle tip at the rear.
+        fade = 1 if c > 1.10 else 0.12
+        reach = (0.013 if v < 0 else 0.005) * fade
+        rows.append(
+            [
+                repeater(c + u * reach * r, d + v * reach * r, h * fade)
+                for r, h in ((1, 0.0001), (0.62, 0.0012), (0.3, 0.0017), (0, 0.0002))
+            ]
+        )
+    _grid(m, "paint", rows[5:] + rows[:3], s > 0)
+    ridge = [(1.131, 0.7015), (1.123, 0.7180), (1.108, 0.7310), (1.080, 0.7415), (1.021, 0.7525)]
+    crest = [0.0012, 0.0062, 0.0072, 0.0052, 0.0012]
+    front = [(1.139, 0.7060), (1.168, 0.7455), (1.160, 0.7490), (1.092, 0.7515), (1.026, 0.7550)]
+    rear = [(1.122, 0.7025), (1.105, 0.7107), (1.085, 0.7203), (1.060, 0.7324), (1.021, 0.7525)]
+    curve = sections([(i, *p, h) for i, (p, h) in enumerate(zip(ridge, crest))])
+    sides = [
+        (sections([(i, *p) for i, p in enumerate(edge)]), material)
+        for edge, material in ((front, "bezel"), (rear, "optic"))
+    ]
+    for index, (edge, material) in enumerate(sides):
+        rows = []
+        for t in _steps(10):
+            x, z, h = curve(4 * t)
+            a, b = edge(4 * t)
+            # The front face is slightly full, the camera sits in a hollow.
+            bow = -0.0036 if index else 0.0012
+            rows.append(
+                [
+                    repeater(
+                        _mix(a, x, v),
+                        _mix(b, z, v),
+                        _mix(0.001, h, v) + 4 * bow * v * (1 - v) * h / 0.007,
+                    )
+                    for v in (0, 0.3, 0.7, 1)
+                ]
+            )
+        _grid(m, material, rows, (s > 0) != bool(index))
+    m.ellipsoid("projector", repeater(1.107, 0.7205, 0.0022), (0.006, 0.0022, 0.006), 10, 4)
     _mirror(m, s)
 
 
@@ -1503,10 +1523,12 @@ def _lerp(a, b, t):
 def _lens(d, t, s, lift=0):
     a, za, b, zb = _lens_section(d)
     q = _mix(a, b, t)
-    z = _mix(za, zb, t) + 19 * t * (1 - t) * min(1, (za - zb) / 42)
+    # Small shift of the inner tip, solved over both lamps in three photos.
+    f = 1 - d / _CORNER
+    z = _mix(za, zb, t) + 27 * t * (1 - t) * (1 - exp((zb - za) / 25)) + 2 + f
     return (
-        2.236 + 0.001 * _DIAGONAL * (q - d + lift * 0.70),
-        s * (0.446 + 0.001 * _DIAGONAL * (q + d + lift * 0.70)),
+        2.236 + 0.002 * f + 0.001 * _DIAGONAL * (q - d + lift * 0.70),
+        s * (0.448 + 0.006 * f + 0.001 * _DIAGONAL * (q + d + lift * 0.70)),
         (z + lift * 0.74) * 0.001,
     )
 
@@ -1556,16 +1578,21 @@ def _brow_point(d, s):
     return x * 0.001, s * y * 0.001, z * 0.001
 
 
-def _face_blend(d, start=290):
+def _face_blend(d, start=60):
     """Fade of the central relief into the panel beside the wheel."""
     return _ramp((d - start) / (_JAMB - start))
+
+
+def _shelf_fade(d):
+    """The shelf over the intake narrows steadily to a point at the arch."""
+    return 1 - min(1, max(0, (d - 70) / (_JAMB - 70))) ** 0.9
 
 
 @lru_cache(maxsize=1024)
 def _fascia_levels(d):
     """Heights in mm that follow the lip, crease and edge around the bumper."""
     top, crease = _face_section(d)[2:]
-    foot = _mix(54, 30, _face_blend(d)) / 54
+    foot = _mix(28, 54, _shelf_fade(d)) / 54
     base, ledge = _curve(
         [
             (-475, 210, 254),
@@ -1590,7 +1617,7 @@ def _fascia_relief(d):
     """Offset in mm normal to the bumper edge in plan, against height."""
     levels, foot = _fascia_levels(d)
     top, crease = _face_section(d)[2:]
-    fade = 1 - _face_blend(d)
+    fade = _shelf_fade(d)
     shelf = [(180, 0), (262, 0)]
     shelf += [(crease + h, v) for h, v in ((-74, 1.6), (-50, 6), (-26, 10), (-8, 12.7))]
     shelf += [
@@ -1626,7 +1653,7 @@ def _fascia_relief(d):
             (9, 0),
         )
     ]
-    return shelf, ledge, fade, 1 - _ramp((d - 340) / 130)
+    return shelf, ledge, fade, 1 - _ramp((d - 330) / 150)
 
 
 def _bumper(d, h, s, lift=0):
@@ -1636,7 +1663,7 @@ def _bumper(d, h, s, lift=0):
     shelf, ledge, fade, lip = _fascia_relief(d)
     # The lean is linear between the edge and the lip, and fades over a longer
     # span than the pressings on top of it to avoid a hollow at the corner.
-    side = _face_blend(d, 60)
+    side = _face_blend(d)
     out = fade * _curve(shelf, h)[0] - (1 - side) * 13 * (top - h) / 330
     out += lip * _curve(ledge, max(levels[0], h))[0]
     u, v = (_face_section(d + 1)[i] - _face_section(d - 1)[i] for i in (0, 1))
@@ -1655,72 +1682,166 @@ def _upper(d, s, bottom):
         return _lens(d, int(bottom), s)
     if d >= _FENDER:
         return _brow_point(d, s)
-    # A short rounded bridge over the arch connects the corner of the
-    # lamp to the transverse seam. The two adjacent panels use this edge.
-    t = (d - _CORNER) / (_FENDER - _CORNER)
-    a = _lens(_CORNER, 0, s)
-    b = _brow_point(_FENDER, s)
-    x, y, z = _lerp(a, b, t)
-    return x, y + s * 0.016 * t * (1 - t), z + 0.004 * t * (1 - t)
+    # Between the lamp and the arch, the shut runs across one shared surface.
+    x, y, z = _shoulder_point(d, _shoulder_split(d))
+    return x, s * y, z
 
 
-def _wing_edge(d):
-    """Direction in which the wing arrives at the lamp or the wheel arch."""
+def _hermite(section, t):
+    a, b, u, v = section
+    h = t * t * (3 - 2 * t)
+    i, j = t * (1 - t) ** 2, -t * t * (1 - t)
+    return tuple(_mix(p, q, h) + i * m + j * n for p, q, m, n in zip(a, b, u, v))
 
-    def lamp(d):
-        d = min(560, max(70, d))
-        return unit(sub(_lens(d, 0.2, 1), _lens(d, 0, 1)))
 
-    def arch(d):
-        x = _wing_x(d)
-        z = _section(x)[4]
-        return unit(sub(_side(x, z - 0.012, 1), _side(x, z, 1)))
+def _seam_direction(d):
+    ahead = unit(sub(_hood(d, 1, 1), _hood(d, 0.97, 1)))
+    return unit(_lerp(ahead, (0, 1, 0.10), 0.7))
 
-    if d >= _FENDER:
-        return arch(d)
-    return unit(_lerp(lamp(d), arch(d), _ramp((d - 430) / (_FENDER - 430))))
+
+@lru_cache(maxsize=256)
+def _shoulder_section(d):
+    """Cubic from the bonnet shut over the shoulder to the side of the wheel arch.
+
+    At the lamp its fuller middle passes through the outer corner of the lens.
+    """
+    a, b = _hood(d, 1, 1), _brow_point(d, 1)
+    x = _wing_x(d)
+    z = _section(x)[4]
+    side = unit(sub(_side(x, z - 0.012, 1), _side(x, z, 1)))
+    width = dist(a, b)
+    grow = _ramp((d - _CORNER) / 300)
+    start, end = _mix(0.6, 1, grow), _mix(0.4, 0.85, grow)
+    return a, b, [v * width * start for v in _seam_direction(d)], [v * width * end for v in side]
+
+
+def _shoulder_split(d):
+    return _mix(0.72, 1, (d - _CORNER) / (_FENDER - _CORNER))
+
+
+# Slope into the body behind the lamp that keeps the reflection unbroken where
+# the surface is divided. Position across the shoulder, millimetres per station.
+_HOLLOW = [
+    (0, 0),
+    (0.108, 0.015),
+    (0.216, 0.058),
+    (0.36, 0.140),
+    (0.504, 0.226),
+    (0.612, 0.272),
+    (0.72, 0.282),
+    (0.84, 0.16),
+    (0.95, 0.02),
+    (1, 0),
+]
+
+
+def _shoulder_point(d, t):
+    p = _hermite(_shoulder_section(d), t)
+    # The remaining distance to the lens is about a millimetre.
+    k = 1 - _ramp((d - _CORNER) / (_FENDER - _CORNER))
+    k *= _ramp(t / 0.72) * _ramp((1 - t) / 0.28)
+    if k:
+        miss = sub(_lens(_CORNER, 0, 1), _hermite(_shoulder_section(_CORNER), 0.72))
+        p = tuple(a + k * b for a, b in zip(p, miss))
+    run = (d - _CORNER) / 200
+    if 0 < run < 1:
+        depth = 0.2 * run * (1 - run) ** 2 * _curve(_HOLLOW, t)[0]
+        p = tuple(a - depth * n for a, n in zip(p, (0.48, 0.28, 0.83)))
+    return p
+
+
+@lru_cache(maxsize=1)
+def _corner_slope():
+    """Tangent of the shared surface at the corner of the lamp."""
+    a, b = (_hermite(_shoulder_section(_CORNER), 0.72 + e) for e in (-0.01, 0.01))
+    return [v / 0.02 for v in sub(b, a)]
 
 
 @lru_cache(maxsize=256)
 def _wing_section(d):
-    a, b = _hood(d, 1, 1), _upper(d, 1, False)
-    p, q = _hood(d, 0.97, 1), a
+    """Wing between the bonnet shut and the inner edge of the lamp."""
+    a, b = _hood(d, 1, 1), _lens(d, 0, 1)
     width = dist(a, b)
     chord = unit(sub(b, a))
     near = _ramp(d / 140)
-    start = _lerp(chord, unit(_lerp(unit(sub(q, p)), (0, 1, 0.10), 0.7)), near)
-    end = _lerp(chord, _wing_edge(d), near)
-    return a, b, [v * width for v in start], [v * width * 0.85 for v in end]
+    # Split the turn at the lamp between the wing and the panel beyond it.
+    below = unit(sub(_brow_point(d, 1), b))
+    edge = unit(tuple(0.4 * p + 0.6 * q for p, q in zip(chord, below)))
+    start = _lerp(chord, _seam_direction(d), near)
+    end = _lerp(chord, edge, near)
+    corner = _ramp((d - 380) / (_CORNER - 380))
+    u = [_mix(v * width, 0.72 * c, corner) for v, c in zip(start, _shoulder_section(_CORNER)[2])]
+    v = _lerp([v * width * 0.85 for v in end], [0.72 * v for v in _corner_slope()], corner)
+    return a, b, u, v
+
+
+def _cowl_side(x, t):
+    """Body behind the wing, across the windscreen pillar and the shoulder."""
+    return _pillar(x, 1 - t / 0.32, 1) if t <= 0.32 else _flank(x, (1 - t) / 0.68, 1)
+
+
+@lru_cache(maxsize=64)
+def _cowl_slope(t):
+    """Change in Y and Z per station that meets the body behind without a crease."""
+    a, b = (_hermite(_shoulder_section(d), t) for d in (_COWL - 1, _COWL))
+    p, q = _cowl_side(1.064, t), _cowl_side(1.056, t)
+    run = (b[0] - a[0]) / (q[0] - p[0])
+    # The foot of the pillar has a real corner of its own.
+    fade = _ramp((t - 0.1) / 0.25)
+    return [fade * (run * (q[k] - p[k]) - (b[k] - a[k])) for k in (1, 2)]
 
 
 def _wing(d, t, s):
-    """Cubic from the bonnet shut that leaves tangent to the lamp and arch."""
-    a, b, u, v = _wing_section(d)
-    h = t * t * (3 - 2 * t)
-    i, j = t * (1 - t) ** 2, -t * t * (1 - t)
-    x, y, z = (_mix(p, q, h) + i * m + j * n for p, q, m, n in zip(a, b, u, v))
-    tip = _ramp((d - 930) / 388)
-    if tip and d < _COWL:
-        # Carry the difference at the windscreen base forward.
-        w = _wing(_COWL, t, 1)
-        e, f, g, k = _wing_section(_COWL)
-        base = [_mix(p, q, h) + i * m + j * n for p, q, m, n in zip(e, f, g, k)]
-        y += tip * (w[1] - base[1])
-        z += tip * (w[2] - base[2])
-    elif d == _COWL:
-        _, y, z = _pillar(1.064, 1 - t / 0.32, 1) if t <= 0.32 else _flank(1.064, (1 - t) / 0.68, 1)
-    return x, s * y, z
+    """Wing outboard of the bonnet, over the lamp and the wheel."""
+    if d < _CORNER:
+        x, y, z = _hermite(_wing_section(d), t)
+    elif d >= _COWL:
+        x, y, z = _cowl_side(1.064, t)
+    else:
+        x, y, z = _shoulder_point(d, t * (_shoulder_split(d) if d < _FENDER else 1))
+        tip = _ramp((d - 930) / 388)
+        if tip:
+            # Carry the difference at the windscreen base forward.
+            ax, ay, az = _cowl_side(1.064, t)
+            bx, by, bz = _hermite(_shoulder_section(_COWL), t)
+            back = d - _COWL
+            meet = back * max(0, 1 + back / 200) ** 2
+            slope = _cowl_slope(t) if meet else (0, 0)
+            x += tip * (ax - bx)
+            y += tip * (ay - by) + meet * slope[0]
+            z += tip * (az - bz) + meet * slope[1]
+    # Fuller crown between the bonnet and the lamp, flat at both of its edges.
+    full = 0.003 * 16 * (t * (1 - t)) ** 2 * _ramp((d - 90) / 260) * _ramp((_COWL - d) / 420)
+    return x + 0.3 * full, s * (y + 0.3 * full), z + 0.9 * full
+
+
+@lru_cache(maxsize=256)
+def _apron_edges(d):
+    """Ends of the panel below the lamp and how far they lean out of its chord."""
+    a, b = _brow_point(d, 1), _upper(d, 1, True)
+    blend = _ramp((d - 430) / (_CORNER - 430))
+    if not blend:
+        return a, b, (0, 0, 0), (0, 0, 0)
+    # The crease beside the lamp dies away into the shared shoulder surface.
+    chord = sub(b, a)
+    side = _shoulder_section(_CORNER)[3]
+    ends = ([-0.28 * v for v in side], [-0.28 * v for v in _corner_slope()])
+    return a, b, *([blend * (v - c) for v, c in zip(end, chord)] for end in ends)
 
 
 def _apron(d, t, s):
-    x, y, z = _lerp(_brow_point(d, s), _upper(d, s, True), t)
-    # The transverse ridge above the number plate turns out toward the
-    # wheel. Roll the painted return into the lamp instead of over it.
+    if d >= _CORNER:
+        x, y, z = _shoulder_point(d, 1 - t * (1 - _shoulder_split(d)))
+        return x, s * y, z
+    a, b, u, v = _apron_edges(d)
+    i, j = t * (1 - t) ** 2, -t * t * (1 - t)
+    x, y, z = (_mix(p, q, t) + i * m + j * n for p, q, m, n in zip(a, b, u, v))
+    # Roll the painted return slightly into the lamp instead of over it.
     k = (d - _CENTER) / (_FENDER - _CENTER)
-    bulge = t * (1 - t) * (1 - _ramp((d - 495) / 242))
+    bulge = t * (1 - t) * (1 - _ramp((d - 380) / 150))
     return (
         x + 0.016 * bulge * cos(1.45 * k),
-        y + s * 0.009 * bulge * sin(1.45 * k),
+        s * (y + 0.009 * bulge * sin(1.45 * k)),
         z + 0.006 * bulge,
     )
 
@@ -1844,9 +1965,12 @@ def _forebody(m, xs, s):
     m.mesh("black", [(_FRONT, 0, 0.193), *rim], [(0, i, i + 1)[::-s] for i in range(1, len(rim))])
     # Sample either side of the transverse crease before the broader
     # convex face. This limits the roll of the highlight to the pressed edge.
-    over = [[_apron(d, t, s) for t in (0, 0.032, 0.135, 0.38, 0.68, 1)] for d in front]
-    _grid(m, "paint", over, s < 0)
-    run = ds + sorted([_wing_d(x) for x in xs if 1.064 < x < _wing_x(_FENDER)]) + [_COWL]
+    apron, apron_normal = _sampled(
+        lambda d, t: _apron(d, t, s), (2, 0.004), (_CENTER, _FENDER - 6), s
+    )
+    over = [[apron(d, t) for t in (0, 0.032, 0.135, 0.38, 0.68, 1)] for d in front]
+    _grid(m, "paint", over, s < 0, normal_at=apron_normal)
+    run = ds + sorted([_wing_d(x) for x in xs if 1.066 < x < _wing_x(_FENDER)]) + [_COWL]
     hood, hood_normal = _sampled(lambda d, u: _hood(d, u, s), (2, 0.004), (12, _COWL - 3), -s)
     _grid(m, "paint", [[hood(d, u) for u in hood_ts] for d in run], s > 0, normal_at=hood_normal)
     small = (0, 0.08, 0.16, 0.24, 0.32, 0.47, 0.64, 0.82, 0.949, 1)
@@ -1858,7 +1982,13 @@ def _forebody(m, xs, s):
     side = [[wing(d, t) for t in small] for d in run[1:-1]]
     _bridge(m, start, side[0], s > 0)
     _grid(m, "paint", side, s > 0, normal_at=wing_normal)
-    _bridge(m, [_wing(run[-2], t, s) for t in small], [_wing(_COWL, t, s) for t in last], s > 0)
+    _bridge(
+        m,
+        [wing(run[-2], t) for t in small],
+        [wing(_COWL, t) for t in last],
+        s > 0,
+        normal_at=wing_normal,
+    )
 
     # Return the two cut paths so the adjacent panels can share the
     # reflection across the rolled edge before opening the joint.
@@ -1868,12 +1998,20 @@ def _forebody(m, xs, s):
     ]
 
 
-# Light guide in lens coordinates: station, upper and lower edge.
+# Light guide in lens coordinates: station, transverse centre, half-width in mm.
+# The slim inner blade steps down and doubles in width towards the corner.
 # fmt: off
-_GUIDE=[(60,.03,.29),(84,.255,.44),(107,.365,.51),(138,.455,.58),(170,.505,.625),(201,.54,.655),(249,.575,.695),(276,.60,.72),
-        (294,.645,.78),(308,.71,.83),(330,.725,.85),(366,.73,.87),(438,.72,.87),(480,.69,.89),
-        (520,.61,.925),(545,.50,.935),(565,.38,.925),(582,.27,.88),(592,.24,.70)]
+_GUIDE=[(60,.14,3.0),(84,.33,3.1),(107,.43,3.3),(138,.505,3.3),(170,.555,3.3),(201,.59,3.3),
+        (249,.632,3.3),(276,.662,3.5),(294,.705,4.2),(308,.765,5.4),(325,.808,6.1),(366,.822,6.2),
+        (438,.825,6.2),(480,.805,6.1),(520,.75,6.2),(545,.705,6.2),(565,.64,6.1),(582,.56,5.1),
+        (592,.50,4.6)]
+# Chrome edge above the guide, which turns up between the two modules.
+_TRIM=[(80,.13),(120,.31),(174,.43),(252,.515),(308,.56),(334,.55),(352,.46),(380,.29),(408,.10)]
 # fmt: on
+
+
+def _between(a, b, n):
+    return [_mix(a, b, t) for t in _steps(n)]
 
 
 def _nested(m, corners, rings, point, flip, sides=8):
@@ -1922,91 +2060,113 @@ def _front(m, stations, s):
         _grid(m, "optic", [r[1:] for r in rows], (s > 0) != bool(edge))
         _line(m, "trim", [at(d, edge, 0.2) for d in stations], 0.0018)
 
-    # Two chambers with convex projectors, parted by a raked blade.
-    for corners, cells in (
-        ([(116, 0.20), (358, 0.25), (338, 0.52), (212, 0.42)], ((0.10, 0.46), (0.54, 0.94))),
-        ([(446, 0.12), (540, 0.21), (482, 0.62), (412, 0.63)], ((0.10, 0.90),)),
-    ):
+    def light(d, v, lift):
+        t, half = _curve(_GUIDE, d)
+        return at(d, t + (v - 0.5) * 2 * across(d, half), lift)
 
-        def within(u, v, corners=corners):
-            a, b, c, d = corners
-            return _lerp(_lerp(a, b, u), _lerp(d, c, u), v)
-
-        _nested(
-            m,
-            corners,
-            [
-                ("bezel", 0, -7),
-                ("chrome", 0.035, -6),
-                ("reflector", 0.055, -8),
-                ("reflector", 0.17, -22),
-                ("", 1, -25),
-            ],
-            at,
-            s > 0,
-        )
-        for a, b in cells:
-            _nested(
-                m,
-                [within(u, v) for u, v in ((a, 0.16), (b, 0.16), (b, 0.86), (a, 0.86))],
-                [
-                    ("bezel", 0, -24),
-                    ("bezel", 0.02, -13),
-                    ("projector", 0.12, -14),
-                    ("projector", 0.3, -10.5),
-                    ("projector", 0.6, -8.4),
-                    ("", 1, -7.8),
-                ],
-                at,
-                s > 0,
-            )
-    blade = ((417, 0.05), (440, 0.08), (403, 0.67), (352, 0.67))
+    # Hood over both modules, so that the cover reads as smoked glass.
     _grid(
         m,
         "bezel",
         [
-            [
-                at(*_lerp(_lerp(blade[0], blade[3], v), _lerp(blade[1], blade[2], v), u), h)
-                for v in _steps(5)
-            ]
-            for u, h in ((0, -24), (0.06, -5.5), (0.5, -4), (0.94, -5.5), (1, -24))
+            [at(d, across(d, w), h) for w, h in ((5.5, -4), (15, -9), (16, -20))]
+            for d in _between(120, 560, 14)
         ],
         s > 0,
     )
-    for a, b in ((blade[0], blade[3]), (blade[1], blade[2])):
-        _line(m, "brushed", [at(*_lerp(a, b, t), -5) for t in _steps(5)], 0.0007)
+    # Matrix module: a wedge of stacked reflectors in a deep dish.
+    dish = [(120, 0.20), (374, 0.15), (340, 0.52), (208, 0.44)]
+    wedge = [(158, 0.285), (358, 0.235), (334, 0.47), (212, 0.395)]
+    _nested(m, dish, [("bezel", 0, -8), ("bezel", 0.06, -7), ("", 0.24, -21)], at, s > 0, 6)
 
-    # Daytime light: a slim blade that steps down and widens round the corner.
-    guide = [_mix(_GUIDE[0][0], _GUIDE[-1][0], t) for t in _steps(54)]
+    def within(u, v):
+        a, b, c, d = wedge
+        return _lerp(_lerp(a, b, u), _lerp(d, c, u), v)
 
-    def light(d, v, lift):
-        a, b = _curve(_GUIDE, d)
-        return at(d, _mix(a, b, v), lift)
+    for i in range(3):
+        lip, foot = i / 3, (i + 0.86) / 3
+        _grid(
+            m,
+            ("reflector", "projector", "reflector")[i],
+            [
+                [at(*within(u, _mix(lip, foot, v)), h) for v, h in ((0, -12), (0.5, -15), (1, -19))]
+                for u in _steps(8)
+            ],
+            s > 0,
+        )
+        _line(m, "brushed", [at(*within(u, lip), -11.5) for u in _steps(6)], 0.0006)
+    _line(m, "chrome", [at(*within(1, v), -11) for v in _steps(4)], 0.0011)
+    # Rounded square projector in the outer chamber.
+    chamber = [(442, 0.13), (546, 0.27), (494, 0.62), (402, 0.655)]
+    _nested(m, chamber, [("bezel", 0, -7), ("optic", 0.07, -8), ("", 0.4, -24)], at, s > 0, 5)
+    ring = []
+    for t in _steps(20)[:-1]:
+        # Superellipse, set square to the raked divider.
+        u, v = (copysign(abs(f(2 * pi * t)) ** 0.5, f(2 * pi * t)) for f in (cos, sin))
+        d = 474 + 27 * u - 9 * v
+        ring.append((d, 0.40 + v * across(d, 19)))
+    _nested(
+        m,
+        ring,
+        [
+            ("bezel", 0, -23),
+            ("brushed", 0.02, -12),
+            ("projector", 0.08, -12.5),
+            ("projector", 0.4, -8.2),
+            ("projector", 0.72, -6.4),
+            ("", 1, -6),
+        ],
+        at,
+        s > 0,
+        1,
+    )
+    _line(m, "brushed", [at(_mix(408, 470, t), 0.60 - 0.03 * t, -7) for t in _steps(4)], 0.0008)
+    trim = _between(_TRIM[0][0], _TRIM[-1][0], 30)
+    _line(m, "brushed", [at(d, _curve(_TRIM, d)[0], -5.5) for d in trim], 0.0009)
+    # Facet from the chrome edge to the guide, and the raked divider beside it.
+    run = [d for d in _between(80, 334, 18)]
+    _grid(m, "bezel", [[at(d, _curve(_TRIM, d)[0], -6), light(d, -0.1, -7.5)] for d in run], s > 0)
+    _grid(
+        m,
+        "bezel",
+        [
+            [at(_mix(a, b, u), t, h) for u, h in ((0, -6), (0.5, -5), (1, -20))]
+            for a, b, t in ((408, 440, 0.10), (380, 424, 0.29), (352, 402, 0.46), (330, 380, 0.62))
+        ],
+        s > 0,
+    )
 
+    guide = _between(_GUIDE[0][0], _GUIDE[-1][0], 56)
     _grid(
         m,
         "headlight",
-        [[light(d, v, h) for v, h in ((0, -5), (0.5, -4.2), (1, -5))] for d in guide],
+        [[light(d, v, h) for v, h in ((0, -5.5), (0.5, -3.6), (1, -5.5))] for d in guide],
         s > 0,
     )
     for v in (0, 1):
         _grid(
-            m,
-            "bezel",
-            [[light(d, v, h) for h in (-5, min(-7, floor(d)))] for d in guide],
-            (s > 0) != bool(v),
+            m, "optic", [[light(d, v, h) for h in (-5.5, -16)] for d in guide], (s > 0) != bool(v)
         )
-    _line(m, "chrome", [light(d, -0.10, -5) for d in guide], 0.0009)
-    # Gloss black shelf between the light and the lower edge of the housing.
+    # Two dark facets step down from the guide to the lower edge.
+    shelf = [d for d in guide if 70 < d < 540]
     _grid(
         m,
         "bezel",
         [
-            [light(d, 1.04, -7), at(d, 1 - across(d, 7), -11)]
-            for d in guide
-            if _curve(_GUIDE, d)[1] < 1 - across(d, 13)
+            [
+                light(d, 1.15, -9),
+                at(d, _mix(_curve(_GUIDE, d)[0], 1, 0.55), -8),
+                at(d, 1 - across(d, 6), -15),
+            ]
+            for d in shelf
         ],
         s > 0,
+    )
+    _line(
+        m,
+        "reflector",
+        [at(d, _mix(_curve(_GUIDE, d)[0], 1, 0.55), -7.8) for d in shelf if d < 330],
+        0.0006,
     )
     # Shut between the bumper and the wing, from the tip of the lamp to the tyre.
     path = sections(
