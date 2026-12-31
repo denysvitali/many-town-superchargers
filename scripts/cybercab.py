@@ -371,8 +371,8 @@ def build(m):
                 ("duct", 0),
                 ("optic", 0.09),
                 ("reflector", _mix(0.26, 0.13, v)),
-                ("headlight", _mix(0.42, 0.20, v)),
-                ("reflector", _mix(0.58, 0.29, v)),
+                ("headlight", _mix(0.465, 0.225, v)),
+                ("reflector", _mix(0.545, 0.27, v)),
                 ("optic", _mix(0.76, 0.40, v)),
                 ("black", 0.94),
             ]
@@ -902,8 +902,23 @@ def build(m):
 
     # Blank show plate on its dark mount.
     nose = bow(0)
-    m.box("black", (nose + 0.006, 0, 0.426), (0.062, 0.306, 0.162))
-    m.box("plate", (nose + 0.039, 0, 0.426), (0.005, 0.298, 0.152))
+    for finish, half, depth in (
+        ("black", (0.153, 0.081), (0.037, -0.025)),
+        ("plate", (0.149, 0.076), (0.0415, 0.0365)),
+    ):
+        corners = [
+            (y * (half[0] - 0.012), z * (half[1] - 0.012), pi / 2 * (i + j / 4))
+            for i, (y, z) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1)))
+            for j in range(5)
+        ]
+        cabin._loft(
+            m,
+            finish,
+            [
+                [(nose + x, y + 0.012 * cos(a), 0.426 + z + 0.012 * sin(a)) for y, z, a in corners]
+                for x in reversed(depth)
+            ],
+        )
     for y in (-0.118, 0.118):
         for z in (0.374, 0.478):
             m.ellipsoid("black", (nose + 0.042, y, z), (0.002, 0.005, 0.005), 10, 4)
