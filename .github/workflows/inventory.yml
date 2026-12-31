@@ -45,12 +45,12 @@ jobs:
           export VK_ICD_FILENAMES=/opt/google/chrome/vk_swiftshader_icd.json
           test -f "$VK_ICD_FILENAMES"
           scripts/reference.sh
-          python scripts/check_views.py out/views
       - if: github.event_name == 'workflow_dispatch' && always()
         uses: actions/upload-artifact@v4
         with:
           name: native-review-${{ github.sha }}
           path: |
             out/views/*.png
+            out/views/index.html
             sources.json
             README.md

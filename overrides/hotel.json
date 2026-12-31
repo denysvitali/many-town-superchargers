@@ -5,6 +5,12 @@
   "building": "689936E2-6D4E-49EC-8B32-218C3F2D142A",
   "confidence": {"elevations": "observed", "rectangles": "estimated"},
   "street_roof_ln02": 254.19,
+  "parking_strip": {
+    "source":"SWISSIMAGE 2024 2723-1121",
+    "confidence":"estimated",
+    "description":"Along-row endpoint and lateral shift in metres at each end, relative to the northern post. Fit to visible pavement in the aerial crop, allowing for the newer curb.",
+    "ends_m":[-9.4,-0.2,49.3,-1.4]
+  },
   "tiers": [
     {"origin":[46.2327586,9.0406406],"edge":[46.2328537,9.0409344],"depth_m":36.0,"roof_ln02":260.81},
     {"origin":[46.2328072,9.0406956],"edge":[46.2328558,9.0408455],"depth_m":28.0,"roof_ln02":264.12}

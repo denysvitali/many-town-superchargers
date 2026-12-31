@@ -32,25 +32,29 @@ if len(posts) != 7 or any(
 hotel = json.loads(
     (Path(__file__).resolve().parents[1] / "overrides/hotel.json").read_text()
 )
+apron = hotel["parking_strip"]["ends_m"]
 tiers = [
     (*t["origin"], *t["edge"], t["depth_m"], t["roof_ln02"]) for t in hotel["tiers"]
 ]
 if (
     any(type(v) != float or not math.isfinite(v) for row in tiers for v in row)
+    or len(apron) != 4
+    or not all(type(v) == float and math.isfinite(v) and abs(v) <= 60 for v in apron)
     or type(hotel["street_roof_ln02"]) != float
 ):
     raise ValueError("invalid roof data")
 (folder / "posts.rs").write_text(f"""const POSTS: &[(u64,f64,f64,f64)] = &{posts};
+const APRON: [f64; 4] = {apron};
 pub const STREET_ROOF: f64 = {hotel["street_roof_ln02"]};
 const TIERS: &[(f64,f64,f64,f64,f64,f64)] = &{tiers};
 """)
 
 
-def insert(path, anchor, extra):
+def insert(path, anchor, extra, occurrences=1):
     text = path.read_text()
     if anchor + extra in text:
         return
-    if text.count(anchor) != 1:
+    if text.count(anchor) != occurrences:
         raise ValueError(f"upstream changed at {anchor}")
     path.write_text(text.replace(anchor, anchor + extra, 1))
 
@@ -60,6 +64,7 @@ insert(
     root / "tiles.rs",
     "self.pools.draw(&mut meshes, &local, self.environment);\n        self.canals.draw(&mut meshes, &local);",
     "\n        solid::landmarks::stations::draw(&mut meshes, &local, &surface, self.inputs);",
+    occurrences=2,  # fine pass first, then the distant pass
 )
 insert(
     root / "tiles.rs",

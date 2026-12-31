@@ -12,6 +12,7 @@ groups = {
     (960, 540): ["night"],
     (390, 844): ["phone"],
     (1280, 480): ["replay.6"],
+    (1000, 800): ["grid"],
 }
 frames = {}
 for size, names in groups.items():

@@ -18,7 +18,7 @@
   {
     "provider":"Federal Office of Topography swisstopo","url":"https://www.swisstopo.admin.ch/en/terms-of-use-free-geodata-and-geoservices",
     "license":"Swiss federal OGD","attribution":"Source: Federal Office of Topography swisstopo",
-    "redistribution":"with attribution","derivatives":"with attribution","coverage":"Switzerland","frequency":"by acquisition year","use":"SWISSIMAGE 2024 validation and swissALTI3D terrain via Mapterhorn"
+    "redistribution":"with attribution","derivatives":"with attribution","coverage":"Switzerland","frequency":"by acquisition year","use":"SWISSIMAGE 2024 validation, estimated limits of pavement and swissALTI3D terrain via Mapterhorn"
   },
   {
     "provider":"swisstopo swissBUILDINGS3D 3.0 beta","url":"https://www.swisstopo.admin.ch/en/landscape-model-swissbuildings3d-3-0-beta",

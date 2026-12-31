@@ -45,8 +45,16 @@ Run on Linux with Vulkan and the Rust native build prerequisites. On a CPU-only 
 
 ```sh
 scripts/reference.sh
-python scripts/check_views.py out/views
 ```
+
+The script validates staged PNGs before replacing the previous captures. Open `out/views/index.html` to compare the original fsdviz row, mapped geometry and connection states. For a matched aerial comparison, use the [2024 SWISSIMAGE tile](https://data.geo.admin.ch/ch.swisstopo.swissimage-dop10/swissimage-dop10_2024_2723-1121/swissimage-dop10_2024_2723-1121_0.1_2056.tif) and run the following after capture.
+
+```sh
+gdal_translate -of PNG -srcwin 4842 5632 1000 800 swissimage-dop10_2024_2723-1121_0.1_2056.tif out/views/swissimage.png
+python scripts/gallery.py out/views
+```
+
+The rendered overhead view matches the nominal ground footprint and LV95 grid direction of this crop. It is perspective-projected. Compare ground features first, since elevated objects shift relative to the orthophoto. The inferred pavement extensions carry no stall assignments.
 
 Use `--build-only` for the many-town store without pictures. The script pins both public source archives and applies local adapters beneath ignored `out/`. To refresh after changing an adapter, start with fresh archives. Real coordinates, OSM fixtures and screenshots stay outside fsdviz. The binary gets a synthetic route, an explicit connection and the host's chosen OSM node via runtime inputs. It uses fsdviz's own generic car. No recordings or manufacturer models.
 

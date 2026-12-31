@@ -299,6 +299,37 @@ fn paving(meshes: &mut Meshes, local: &Local, surface: &Surface, frame: &map_cor
     };
     let at = |x: f64, y: f64| centre + along * x + along.perp() * y;
     let len = delta.length() / along.length() + 5.2;
+    // SWISSIMAGE shows the parking strip continuing at both ends. Only
+    // surface extent is supported here. Do not invent extra posts or bays.
+    let end = len - 0.72;
+    for (from, to, shift0, shift1) in [
+        (APRON[0], -0.72, APRON[1], 0.),
+        (end, APRON[2], 0., APRON[3]),
+    ] {
+        let steps = ((to - from) / 0.8).ceil() as i32;
+        let foot = m.foot;
+        let vertex = |i: i32, y: f64| {
+            let t = f64::from(i) / f64::from(steps);
+            let x = from + (to - from) * t;
+            let y = y + shift0 + (shift1 - shift0) * t;
+            V::new(x, y, surface.at(at(x, y)) - foot + 0.057)
+        };
+        for i in 0..steps {
+            for j in 0..6 {
+                let y = |j: i32| -0.445 + 0.84 * f64::from(j);
+                let tint = ((i * 41 + j * 13) % 6) as u32;
+                m.face(
+                    concrete(0xa6a29a + tint * 0x010101),
+                    [
+                        vertex(i, y(j)),
+                        vertex(i + 1, y(j)),
+                        vertex(i + 1, y(j + 1)),
+                        vertex(i, y(j + 1)),
+                    ],
+                );
+            }
+        }
+    }
     let cols = (len / 0.273).round() as i32;
     let step = len / f64::from(cols);
     for i in 0..cols {
