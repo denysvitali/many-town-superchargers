@@ -17,6 +17,7 @@ jobs:
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
+          cargo bench --locked --bench selection
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -28,9 +29,9 @@ jobs:
           scripts/update.sh
           cat out/coverage.md >> "$GITHUB_STEP_SUMMARY"
           mkdir -p out/v1
-          cp out/layout.json sources.json out/v1/
+          cp out/layout.json overrides/hotel.json sources.json out/v1/
           cd out/v1
-          sha256sum layout.json sources.json > SHA256SUMS
+          sha256sum layout.json hotel.json sources.json > SHA256SUMS
       - if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:

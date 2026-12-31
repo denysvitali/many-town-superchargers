@@ -35,6 +35,37 @@ def assignment(candidates):
     return {node: bay for bay, node in owner.items()}
 
 
+def reviewed_row(posts, bearing):
+    """Validate the assumptions of the single-strip paving asset only."""
+    require(len(posts) >= 2, "missing row")
+    lat, lon = posts[0]["lat_lon"]
+    theta = math.radians(bearing)
+
+    def local(post):
+        a, b = post["lat_lon"]
+        east = (b - lon) * 111320 * math.cos(math.radians(lat))
+        north = (a - lat) * 111132
+        return (
+            east * math.cos(theta) - north * math.sin(theta),
+            east * math.sin(theta) + north * math.cos(theta),
+        )
+
+    ordered = sorted(posts, key=lambda p: local(p)[0])
+    for post in ordered:
+        require(
+            0 <= post["heading"] < 360
+            and abs((post["heading"] - bearing + 180) % 360 - 180) < 5,
+            "review bay heading",
+        )
+    dist, off = zip(*(local(p) for p in ordered))
+    require(max(off) - min(off) < 0.6, "review row alignment")
+    require(
+        all(2.5 < b - a < 3.8 for a, b in itertools.pairwise(dist)),
+        "review row spacing",
+    )
+    return ordered
+
+
 def compile_site(source, config):
     posts, bays, roads, buildings = {}, {}, {}, {}
     boundary = None
@@ -147,6 +178,8 @@ def compile_site(source, config):
                 "heading": yaw,
             }
         )
+    if "reviewed_bearing" in config:
+        layout = reviewed_row(layout, config["reviewed_bearing"])
     return dict(
         config,
         version=1,

@@ -1,14 +1,14 @@
 """Smoke checks on actual screenshots, tolerant of GPU and map changes."""
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image, ImageChops, ImageFilter, ImageStat
 
 root = Path(sys.argv[1])
 groups = {
-    (1152, 648): [f"view-{i}" for i in range(6)],
-    (896, 512): [f"replay.{i}" for i in range(6)],
+    (1152, 648): [f"view-{i}" for i in range(7)],
+    (896, 512): [f"replay.{i}" for i in range(6)] + ["replay.7"],
     (960, 540): ["night"],
     (390, 844): ["phone"],
     (1280, 480): ["replay.6"],
@@ -35,3 +35,17 @@ if ImageStat.Stat(delta.crop((575, 270, 660, 343))).mean[0] < 3:
     raise ValueError("missing cable")
 if ImageStat.Stat(delta.crop((0, 0, 400, 126))).mean[0] > 6:
     raise ValueError("map moved during connection")
+
+# Compare isolated bright/dark pixels in the live car region. The original
+# cutaway produced over 500 outliers in this crop on SwiftShader.
+live = frames["replay.6"].crop((130, 105, 1050, 360))
+noise = ImageChops.difference(live, live.filter(ImageFilter.MedianFilter(3)))
+if sum(noise.histogram()[95:]) > 300:
+    raise ValueError("check for live camera cutaway artifacts")
+if (
+    ImageStat.Stat(ImageChops.difference(frames["replay.7"], frames["replay.0"])).mean[
+        0
+    ]
+    < 10
+):
+    raise ValueError("illustrative fallback was not exercised")

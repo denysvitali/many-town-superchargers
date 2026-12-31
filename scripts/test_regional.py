@@ -44,6 +44,16 @@ class RegionalTest(unittest.TestCase):
         ]:
             self.assertFalse(reconcile([site], {5: post})[0])
 
+    def test_conflicting_ids(self):
+        post = point(
+            1,
+            1,
+            0,
+            website="https://www.tesla.com/findus/location/supercharger/foo",
+            **{"ref:tesla": "bar"},
+        )
+        self.assertFalse(reconcile([SITE], {1: post})[0])
+
     def test_no_proximity_guess_between_sites(self):
         other = SITE | {"id": "sci:2", "locationId": "bar", "lat_lon_e7": [1000, 0]}
         posts = {1: point(1, 0, 2)}

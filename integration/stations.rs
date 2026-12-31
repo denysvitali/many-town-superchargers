@@ -17,8 +17,8 @@ fn concrete(rgb: u32) -> Paint {
 }
 
 fn v4(m: &mut Model<'_>) {
-    let dark = metal(0x24262a);
-    let shell = (Material::Wall, 0xe7e8e6, Finish::Frosted);
+    let dark = metal(0x202125);
+    let shell = (Material::Metal, 0xe6e7e6, Finish::Frosted);
     m.block(concrete(0xa7a59d), [0., 0., -0.026], [0.58, 0.91, 0.12]);
     m.block(dark, [0., 0., 1.026], [0.195, 0.645, 1.99]);
     // Each porcelain-coloured panel wraps back around the spine.
@@ -27,8 +27,8 @@ fn v4(m: &mut Model<'_>) {
         for i in 0..=16 {
             let a = std::f64::consts::PI * (i as f64 / 16. - 0.5);
             let y = 0.328 * a.sin();
-            let x = sign * (0.103 + 0.044 * a.cos());
-            let lo = 0.553 - 0.32 * a.cos();
+            let x = sign * (0.147 - 0.045 * (1. - a.cos()).powi(4));
+            let lo = 0.525 - 0.33 * a.cos();
             let hi = 2.025 + 0.019 * a.cos();
             let ring = [
                 V::new(x, y, lo),
@@ -48,13 +48,70 @@ fn v4(m: &mut Model<'_>) {
             }
             prev = Some(ring)
         }
-        // Subtle red inlay. No external logos or decals.
-        for j in -2..=2 {
-            let y = 0.081 * f64::from(j);
+        // Small surface markings, drawn as flat strokes to avoid dark extrusion
+        // shadows at grazing angles. Coordinates on a 5 by 6 lettering grid.
+        let red = metal(0xb22b31);
+        for (i, strokes) in [
+            &[(0, 0, 5, 0), (2, 0, 2, 6)][..],
+            &[(0, 0, 5, 0), (0, 3, 5, 3), (0, 6, 5, 6)],
+            &[
+                (0, 0, 5, 0),
+                (0, 0, 0, 3),
+                (0, 3, 5, 3),
+                (5, 3, 5, 6),
+                (0, 6, 5, 6),
+            ],
+            &[(0, 0, 0, 6), (0, 6, 5, 6)],
+            &[(0, 0, 5, 0), (0, 3, 5, 3), (0, 3, 0, 6), (5, 3, 5, 6)],
+        ]
+        .iter()
+        .enumerate()
+        {
+            for &(a, b, c, d) in *strokes {
+                let pos = |u: f64, v: f64| {
+                    V::new(
+                        sign * 0.159,
+                        sign * ((i as f64 - 2.) * 0.081 + 0.011 * (u - 2.5)),
+                        1.731 - 0.010 * v,
+                    )
+                };
+                let l = f64::from(a) - 0.55;
+                let r = f64::from(c) + 0.55;
+                let t = f64::from(b) - 0.55;
+                let bottom = f64::from(d) + 0.55;
+                m.face(red, [pos(l, bottom), pos(r, bottom), pos(r, t), pos(l, t)]);
+            }
+        }
+    }
+    // The small restriction plate sits below the handle on the aisle side.
+    m.block(
+        concrete(0xd3d0c6),
+        [0., 0.332, 0.312],
+        [0.174, 0.018, 0.314],
+    );
+    for z in [0.202, 0.239] {
+        m.block(dark, [0., 0.348, z], [0.105, 0.012, 0.014]);
+    }
+    for i in 0..12 {
+        let point = |j: i32| {
+            let a = f64::from(j) * std::f64::consts::PI / 6.;
+            V::new(0.058 * a.cos(), 0.348, 0.374 + 0.058 * a.sin())
+        };
+        m.beam(metal(0x9e3234), point(i), point(i + 1), 0.014, 0.014);
+    }
+    m.beam(
+        metal(0x9e3234),
+        V::new(-0.04, 0.35, 0.334),
+        V::new(0.04, 0.35, 0.414),
+        0.014,
+        0.014,
+    );
+    for side in [-1., 1.] {
+        for y in [-0.368, 0.368] {
             m.block(
-                metal(0xa23839),
-                [sign * (0.147 - 0.22 * y * y), y, 1.727],
-                [0.01, 0.053, 0.012],
+                metal(0x767872),
+                [side * 0.198, y, 0.041],
+                [0.036, 0.036, 0.02],
             );
         }
     }
@@ -72,6 +129,7 @@ fn v4(m: &mut Model<'_>) {
 pub fn draw(meshes: &mut Meshes, local: &Local, surface: &Surface, inputs: &Inputs) {
     let frame = &inputs.frame;
     paving(meshes, local, surface, frame);
+    upper_floors(meshes, local, frame);
     for &(_, lat, lon, heading) in POSTS {
         let centre = frame.project(lat, lon);
         if !local.owns(centre) {
@@ -88,6 +146,63 @@ pub fn draw(meshes: &mut Meshes, local: &Local, surface: &Surface, inputs: &Inpu
             height: None,
         };
         v4(&mut model);
+    }
+}
+
+// Source: Federal Office of Topography swisstopo, swissBUILDINGS3D.
+// Rectangles inscribed in the mapped rear wing. Heights use the Swiss
+// height datum. The observed roof steps do not locate individual windows.
+fn upper_floors(meshes: &mut Meshes, local: &Local, frame: &map_core::Frame) {
+    let mut bottom = STREET_ROOF;
+    for &(a, b, c, d, depth, top) in TIERS {
+        let centre = frame.project(a, b);
+        let edge = frame.project(c, d) - centre;
+        let scale = frame.metre(centre);
+        let width = edge.length() / scale;
+        let height = top - bottom;
+        if local.owns(centre) {
+            let mut m = Model {
+                meshes,
+                local,
+                centre,
+                along: edge.normalize() * scale,
+                foot: bottom,
+                part: 0,
+                height: None,
+            };
+            m.block(
+                concrete(0xcac6bc),
+                [width / 2., depth / 2., height / 2. - 0.04],
+                [width, depth, height + 0.08],
+            );
+            m.block(
+                concrete(0x8e9084),
+                [width / 2., depth / 2., height - 0.035],
+                [width + 0.18, depth + 0.18, 0.07],
+            );
+            let levels = (height / 3.3).round() as usize;
+            let count = (depth / 3.4).round() as usize;
+            let span = depth / count as f64;
+            for level in 0..levels {
+                for i in 0..count {
+                    let y = (i as f64 + 0.5) * span;
+                    let z = (level as f64 + 0.5) * height / levels as f64;
+                    for (x, side) in [(0., -1.), (width, 1.)] {
+                        m.block(
+                            metal(0x383934),
+                            [x + side * 0.035, y, z],
+                            [0.08, span * 0.72, 1.96],
+                        );
+                        m.block(
+                            (Material::Metal, 0x56626c, Finish::Glass),
+                            [x + side * 0.09, y, z],
+                            [0.04, span * 0.68, 1.82],
+                        );
+                    }
+                }
+            }
+        }
+        bottom = top;
     }
 }
 
@@ -184,13 +299,13 @@ fn paving(meshes: &mut Meshes, local: &Local, surface: &Surface, frame: &map_cor
     };
     let at = |x: f64, y: f64| centre + along * x + along.perp() * y;
     let len = delta.length() / along.length() + 5.2;
-    let cols = (len / 0.197).round() as i32;
+    let cols = (len / 0.273).round() as i32;
     let step = len / f64::from(cols);
     for i in 0..cols {
         let x = f64::from(i) * step - 0.72;
         m.foot = surface.at(at(x, -0.53));
-        if i % 5 == 0 {
-            let w = step * f64::from((cols - i).min(5));
+        if i % 4 == 0 {
+            let w = step * f64::from((cols - i).min(4));
             m.block(
                 concrete(0x9e9c94),
                 [x + w / 2., -1.00, -0.055],
@@ -202,31 +317,50 @@ fn paving(meshes: &mut Meshes, local: &Local, surface: &Surface, frame: &map_cor
                 [w - 0.009, 0.19, 0.49],
             );
         }
-        for j in 0..26 {
-            let y = f64::from(j) * 0.194 - 0.445;
-            let foot = m.foot;
-            let point = |u: f64, v: f64, h: f64| {
-                V::new(x + u, y + v, surface.at(at(x + u, y + v)) - foot + h)
-            };
-            let quad = |d, h| {
+        // Rotate the infill by 45 degrees. Stagger alternate columns and
+        // vary the grass/soil mix without changing geometry on refresh.
+        let foot = m.foot;
+        let point = |u: f64, v: f64, h: f64| V::new(x + u, v, surface.at(at(x + u, v)) - foot + h);
+        let stripe = POSTS.iter().any(|&(_, lat, lon, _)| {
+            ((frame.project(lat, lon) - centre).dot(along.normalize()) - x - 0.5 * step).abs()
+                < 0.5 * step
+        });
+        for j in 0..18 {
+            let y = f64::from(j) * 0.28 - 0.445;
+            let seed = (i * 137 + j * 71 + i * j * 13) as u32;
+            let tone = seed % 12;
+            m.face(
+                concrete(0xa7a399 + tone * 0x010101),
                 [
-                    point(d, d, h),
-                    point(step - d, d, h),
-                    point(step - d, 0.194 - d, h),
-                    point(d, 0.194 - d, h),
-                ]
-            };
-            let noise = ((i * 137 + j * 71 + i * j * 13) % 17) as u32;
-            m.face(concrete(0xb1ada2 + noise * 0x010101), quad(0., 0.057));
-            let stripe = POSTS.iter().any(|&(_, lat, lon, _)| {
-                ((frame.project(lat, lon) - centre).dot(along.normalize()) - x - 0.1).abs() < 0.098
-            });
-            let rgb = if stripe {
-                0xb76c52
-            } else {
-                0x666450 + noise * 0x020202
-            };
-            m.face(concrete(rgb), quad(0.033, 0.063));
+                    point(0., y, 0.057),
+                    point(step, y, 0.057),
+                    point(step, y + 0.28, 0.057),
+                    point(0., y + 0.28, 0.057),
+                ],
+            );
+            for k in 0..2 {
+                if (k == 1 && i == 0) || (k == 1 && j == 0) {
+                    continue;
+                }
+                let u = if k == 0 { step * 0.5 } else { 0. };
+                let v = if k == 0 { y + 0.14 } else { y };
+                let noise = seed.wrapping_mul(2654435761u32).rotate_left(k * 11) % 28;
+                let rgb = if stripe && k == 0 {
+                    0xb66753 + tone * 0x010101
+                } else {
+                    0x565338 + noise * 0x010101
+                };
+                let h = 0.069;
+                m.face(
+                    concrete(rgb),
+                    [
+                        point(u - 0.094, v, h),
+                        point(u, v - 0.095, h),
+                        point(u + 0.094, v, h),
+                        point(u, v + 0.095, h),
+                    ],
+                );
+            }
         }
     }
 }

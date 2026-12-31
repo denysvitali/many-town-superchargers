@@ -21,6 +21,26 @@
     "redistribution":"with attribution","derivatives":"with attribution","coverage":"Switzerland","frequency":"by acquisition year","use":"SWISSIMAGE 2024 validation and swissALTI3D terrain via Mapterhorn"
   },
   {
+    "provider":"swisstopo swissBUILDINGS3D 3.0 beta","url":"https://www.swisstopo.admin.ch/en/landscape-model-swissbuildings3d-3-0-beta",
+    "license":"Swiss federal OGD","attribution":"Source: Federal Office of Topography swisstopo",
+    "redistribution":"with attribution","derivatives":"with attribution","coverage":"Switzerland","frequency":"by acquisition year","use":"roof elevations and approximate rear wing geometry, tile 1313-22"
+  },
+  {
+    "provider":"swisstopo swissSURFACE3D","url":"https://www.swisstopo.admin.ch/en/height-model-swisssurface3d",
+    "license":"Swiss federal OGD","attribution":"Source: Federal Office of Topography swisstopo",
+    "redistribution":"with attribution","derivatives":"with attribution","coverage":"Switzerland","frequency":"by acquisition year","use":"candidate only, local LiDAR tile from 2020 predates installation"
+  },
+  {
+    "provider":"Panoramax","url":"https://panoramax.fr/foire-aux-questions/juridique",
+    "license":"instance and picture specific","attribution":"check license and author for each picture",
+    "redistribution":"blocked pending review","derivatives":"blocked pending review","coverage":"world","frequency":"contributor uploads","use":"candidate only"
+  },
+  {
+    "provider":"Swiss Federal Office of Energy, ich-tanke-strom","url":"https://opendata.swiss/de/dataset/ladestationen-fuer-elektroautos",
+    "license":"verify individual resources and operator terms","attribution":"Swiss Federal Office of Energy and data providers",
+    "redistribution":"blocked pending review","derivatives":"blocked pending review","coverage":"Switzerland","frequency":"live","use":"candidate status cross-check"
+  },
+  {
     "provider":"Mapterhorn","url":"https://mapterhorn.com/attribution/",
     "license":"per source in terrain and imagery attribution manifests","attribution":"Mapterhorn and applicable original providers",
     "redistribution":"check every regional source before export","derivatives":"per provider","coverage":"world","frequency":"by release","use":"local many-town rendering"

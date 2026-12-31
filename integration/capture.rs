@@ -3,7 +3,7 @@
 pub fn capture() {
     use crate::{
         analysis::route::Fix,
-        render::{x11::Window, Gpu},
+        render::{Gpu, x11::Window},
         ui::layers::{DisplayMode, Layer},
     };
     let number = |s: &str| std::env::var(s).unwrap().parse::<f64>().unwrap();
@@ -58,8 +58,10 @@ pub fn capture() {
     log.gears.push(3., crate::log::ape::REVERSE);
     log.gears.push(4., crate::log::ape::PARK);
     if std::env::var_os("CONNECTED").is_some() {
-        log.charger
-            .push(4., crate::log::model::Charger::Supercharger);
+        log.charger.push(
+            4.,
+            crate::log::model::Charger::SuperchargerRow { left: 3, right: 3 },
+        );
     }
     let drive = Drive::from_log(log);
     let layers = Layers::default()
@@ -120,6 +122,19 @@ pub fn capture() {
         14000.,
     );
     assert!(scene.charging.mapped.start.is_none());
+    // After disconnect the selected post must be released. An unknown
+    // host ID suppresses the cable, and removing the hint should resolve
+    // the unique geometric match without creating an illustrative row.
+    if std::env::var_os("CONNECTED").is_some() {
+        let host = scene.charging.mapped.host.replace(0);
+        scene.update(&frame, &drive, 14200., false);
+        assert!(scene.charging.mapped.start.is_none());
+        assert!(scene.renderer().charging_bays.is_none());
+        scene.charging.mapped.host = None;
+        scene.update(&frame, &drive, 14400., false);
+        assert!(scene.charging.mapped.start.is_some());
+        scene.charging.mapped.host = host;
+    }
     scene.resize(1280, 480);
     scene.live_camera(true, (0., 0.), 1., true);
     let live = Frame {
@@ -129,11 +144,6 @@ pub fn capture() {
     for i in 0..15 {
         scene.update(&live, &drive, 15000. + 20. * i as f64, false);
     }
-    // Exercise the same orbit control available to a parked driver.
-    scene.renderer.borrow_mut().orbit(|orbit, _, _| {
-        orbit.theta = -1.85;
-        orbit.phi = 1.25;
-    });
     scene.draw(&live, &drive, 15500.);
     assert!(scene.renderer().mapped());
     assert_eq!(
@@ -141,4 +151,20 @@ pub fn capture() {
         std::env::var_os("CONNECTED").is_some()
     );
     eprintln!("live cable {:?}", scene.charging.mapped.start);
+
+    // Compare against fsdviz's original seven-stall fallback in Signals mode.
+    scene.resize(number("WIDTH") as u32, number("HEIGHT") as u32);
+    scene.set_view(View::Orbit);
+    let (eye, target) = views[0];
+    scene.renderer.borrow_mut().camera.station_shot(eye, target);
+    let fallback = Frame {
+        layers: layers.show(DisplayMode::Signals),
+        ..frame
+    };
+    scene.draw(&fallback, &drive, 16000.);
+    assert!(scene.charging.mapped.start.is_none());
+    assert_eq!(
+        scene.renderer().charging_bays.is_some(),
+        std::env::var_os("CONNECTED").is_some()
+    );
 }

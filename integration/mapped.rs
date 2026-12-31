@@ -1,6 +1,7 @@
 //! Mapped V4 selection, in the vehicle's current map frame. The host can
 //! supply an OSM post id. A row ordinal alone cannot name a physical node.
 use super::*;
+mod selection;
 
 #[derive(serde::Deserialize)]
 pub struct Layout {
@@ -88,7 +89,7 @@ impl Match {
             return false;
         }
         let mut near = false;
-        let mut options = vec![];
+        let mut options = selection::Selection::default();
         for p in &site.posts {
             let Some((foot, forward)) = world.station(p.lat_lon, p.heading) else {
                 continue;
@@ -103,25 +104,27 @@ impl Match {
             if delta.length() > 2.65 || delta.z < -0.4 {
                 continue;
             }
-            if self.host.is_some_and(|id| id != p.node) {
+            if self.host.is_some_and(|id| id != p.node)
+                || self.locked.is_some_and(|id| id != p.node)
+                || port.y <= 0.1
+            {
                 continue;
             }
-            options.push((delta.length(), p.node, exit));
+            let scale = Vec3::new(1., port.y / 0.82, 1.);
+            let start = Vec3::new(delta.x, exit.y / scale.y, delta.z);
+            // Check the actual tessellated lead, including sag, in metres.
+            let mut prev = start * scale;
+            let mut length = 0.;
+            for i in 1..=80 {
+                let next = cable(start, i as f32 / 80.) * scale;
+                length += next.distance(prev);
+                prev = next;
+            }
+            options.offer(p.node, delta.length(), start.to_array(), length);
         }
-        options.sort_by(|a, b| a.0.total_cmp(&b.0));
-        let best = match self.locked {
-            Some(id) => options.iter().find(|v| v.1 == id),
-            None if options.len() > 1 && options[1].0 - options[0].0 < 0.75 => None,
-            None => options.first(),
-        };
-        if let Some(&(_, id, exit)) = best {
+        if let Some((id, start)) = options.finish() {
             self.locked = Some(id);
-            // Use the existing grip and pulse in their own socket space.
-            self.start = Some(Vec3::new(
-                exit.x - port.x,
-                exit.y * 0.82 / port.y,
-                exit.z - port.z,
-            ));
+            self.start = Some(Vec3::from_array(start));
         }
         near
     }

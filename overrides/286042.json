@@ -4,6 +4,7 @@
   "building": 1323418860,
   "capacity": 7,
   "generation": "v4",
+  "reviewed_bearing": 63.6,
   "surface": "grass_paver",
   "references": {
     "count": "https://www.tesla.com/it_IT/findus/location/supercharger/286042",

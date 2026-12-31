@@ -24,6 +24,21 @@ The first run downloads the [Supercharge.info feed](https://supercharge.info/ser
 
 Keep the feed, derived inventory, point map and per-site deltas local. No redistribution grant was established for allSites. GitHub Actions runs checks on main and PRs, refreshes on Tuesdays, prints aggregate counts, and packages the separate OSM layout and sources with SHA-256 checksums. Scheduled builds also compile and validate the reference store. Manual runs exercise the renderers. No automatic world publication.
 
+## Regional evidence
+
+The [regional workflow](.github/workflows/regional.yml) processes all 32 countries monthly, two downloads at a time. It keeps only the small OSM point extracts, a country audit, source registry and checksums. Overlapping extracts use the latest OSM node version. A conflicting observation at the same version stops the join. The resulting OSM data is available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+
+After building the index, run either of these from the repository root.
+
+```sh
+python scripts/regional.py /path/to/*.osm.pbf
+# Or download individual countries, checking the provider's file digest
+scripts/extract.sh switzerland liechtenstein
+python scripts/regional.py out/osm-public/points/*.json
+```
+
+Read `out/regional.md` alongside the inventory. The regional audit counts observed points, including incomplete installations. The inventory's Posts column counts only reviewed layouts. Keep `out/matches.json` local. It includes the source hashes, matched nodes, confidence, issues and rejected points. A proximity match requires one site within 50 m and at least 35 m separation in candidate distances. Identifiers must resolve uniquely within 180 m. The audit excludes inactive records, contradictory references, multi-stall points and coincident nodes. It derives straight segments separately by level. A row axis does not identify the side that faces vehicles. Unmatched and curved layouts retain their source positions without extrapolation.
+
 ## Reproduce the pictures
 
 Run on Linux with Vulkan and the Rust native build prerequisites. On a CPU-only runner set `VK_ICD_FILENAMES` to Chrome's `vk_swiftshader_icd.json`. Allow several GB for two disposable source archives and Cargo builds.
@@ -40,16 +55,20 @@ Use `--build-only` for the many-town store without pictures. The script pins bot
 1. The Rust importer reconciles the index with a separately built layout by Tesla location ID. Evidence is field-specific. Verified means independently checked physical geometry, observed means directly mapped or seen, derived means calculated, estimated means plausible and unknown means absent.
 2. Python uses libosmium and GEOS offline to match individual charging nodes to the ends of mapped bay polygons. It checks overlaps, building footprints and minimum road centreline clearance. An assignment can remain ambiguous despite a one-to-one fit.
 3. [many-town](https://github.com/denysvitali/many-town) owns projection, elevation, roads, tiles and the runtime. Its builder consumes the layout through a generated constant table in a disposable build. The detailed mesh replaces generic platforms by exact node ID. The existing tile owner, local scale, terrain grid, material batches, zstd objects and snapshot loader remain in use. The hotel follows the mapped footprint. The paving is specific to this reviewed row.
-4. [fsdviz](https://github.com/denysvitali/fsdviz) uses that store via FSDVIZ_MAPS. The native preview loads the same layout separately. Its adapter projects the physical cable exit through the current map pose, keeps a selected post until disconnect and instances unused leads. The existing parked and connected checks, port rig, pulse and camera control remain. Unknown sites retain the illustration. Ambiguous nearby matches suppress the cable. A row ordinal cannot identify a physical post. A local terrain refresh fix resamples the centre when finer tiles replace coarse terrain.
+4. [fsdviz](https://github.com/denysvitali/fsdviz) uses that store via FSDVIZ_MAPS. The native preview loads the same layout separately. Its adapter projects the physical cable exit through the current map pose, keeps a selected post until disconnect and instances unused leads. The existing parked and connected checks, port rig, pulse and camera control remain. A mapped connection frames the car from the aisle and disables the map cutaway along the camera ray at this outdoor site. Frame 6 checks the live preset without simulated input. Frame 7 switches to Signals mode to check the original seven-stall fallback. Unknown sites retain the illustration. Ambiguous nearby matches suppress the cable. A row ordinal cannot identify a physical post. A local terrain refresh fix resamples the centre when finer tiles replace coarse terrain.
 
 ### Reference evidence and limits
 
 [Tesla](https://www.tesla.com/it_IT/findus/location/supercharger/286042) reports seven stalls at up to 250 kW at the Arbed Smart Living Hotel. [OSM](https://www.openstreetmap.org/way/1323418861) has seven individual nodes and seven bays, although the station lists 12 CCS sockets. [Site photographs](https://forum.supercharge.info/t/supercharger-arbedo-castione-switzerland/2934) show the white V4 posts, open-grid paving, red inserts, low roadside wall and glazed lower façade. An early text report said eight. SWISSIMAGE 2024 sheet 2723-1121 corroborates the parking strip between the hotel and road. Cars obscure several bays.
 
-Mapped spacing varies from 2.95 to 3.35 m. Bay headings are around 63.6°. Neither absolute placement nor stall labels have been surveyed. The V4 envelope, mounting angle, cable shape, façade rhythm and building height are estimates. The paving pattern and red accents are procedural. No cabinet, solar installation or extra charger was inferred. The reference renderer assumes one ground-level row. It omits some street furniture, markings, night fixtures and distant industrial detail. Five multipolygons were incomplete at the extract boundary. The explorer draws the fixed hardware. Movable leads are in the native scene.
+Mapped spacing varies from 2.95 to 3.35 m. Bay headings are around 63.6°. Neither absolute placement nor stall labels have been surveyed. [swissBUILDINGS3D](https://www.swisstopo.admin.ch/en/landscape-model-swissbuildings3d-3-0-beta) sheet 1313-22 (June 2024) gives roof elevations of 254.19, 260.81 and 264.12 m LN02. [The roof override](overrides/hotel.json) records the archive digest, building UUID and simplified tier rectangles. These approximate the principal roof planes within the OSM footprint. A lower annex, green roof and façade details are missing. The nearest swissSURFACE3D point cloud predates the installation.
+
+The V4 envelope, mounting angle, cable shape and façade rhythm are estimates. The paving pattern and red accents are procedural. The compiler checks the reviewed alignment, heading and spacing before using the single-strip paving model. No cabinet, solar installation or extra charger was inferred. The reference renderer assumes one ground-level row. It omits some street furniture, markings, night fixtures and distant industrial detail. Five multipolygons were incomplete at the extract boundary. The explorer draws the fixed hardware. Movable leads are in the native scene.
+
+The selection pass rejects ties within 0.75 m, distances above 2.65 m and lead curves over 3 m. These are preview limits, pending measurement. `cargo bench --locked --bench selection` times ranking and length checks on 4, 12, 32, 64 and 128 candidates. It excludes projection, curve sampling, rendering and uploads.
 
 Static geometry is batched into tiles. Full equipment instancing, other generations, precise collision-aware cable simulation, expanded regional matching, aerial inference and vehicle performance certification remain open. The preview requires a matched layout and store, with no production discovery protocol yet. Its synthetic live frame is a software-renderer check only.
 
 ### Credits
 
-© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Source: Federal Office of Topography swisstopo. Terrain and distant imagery via [Mapterhorn and its providers](https://mapterhorn.com/attribution/). Inventory aggregates from Supercharge.info. No source photographs are distributed.
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Regional extracts via [Geofabrik](https://download.geofabrik.de/). Source: Federal Office of Topography swisstopo. Terrain and distant imagery via [Mapterhorn and its providers](https://mapterhorn.com/attribution/). Inventory aggregates from Supercharge.info. No source photographs are distributed.

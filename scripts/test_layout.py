@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from layout import assignment, compile_site
+from layout import assignment, compile_site, reviewed_row
 
 
 class LayoutTest(unittest.TestCase):
@@ -61,3 +61,14 @@ class LayoutTest(unittest.TestCase):
         for kwargs in [{"capacity": 2}, {"offset": 0.001}, {"road": True}]:
             with self.assertRaises(ValueError):
                 self.compile(**kwargs)
+
+    def test_reviewed_strip(self):
+        posts = [{"lat_lon": [0, i * 0.000027], "heading": 0} for i in (2, 0, 1)]
+        self.assertEqual(reviewed_row(posts, 0), [posts[1], posts[2], posts[0]])
+        for change in (
+            {"heading": 180},
+            {"lat_lon": [0.00008, 0.000054]},
+            {"lat_lon": [0, 0.000092]},
+        ):
+            with self.assertRaises(ValueError):
+                reviewed_row([posts[0] | change, *posts[1:]], 0)

@@ -1,0 +1,12 @@
+{
+  "source": "Federal Office of Topography swisstopo",
+  "url": "https://data.geo.admin.ch/ch.swisstopo.swissbuildings3d_3_0/swissbuildings3d_3_0_2024_1313-22/swissbuildings3d_3_0_2024_1313-22_2056_5728.gdb.zip",
+  "sha256": "6622d24225e842e0cb9e096bd87591c5ab305e44ec2460a05ff4d7a583aed84d",
+  "building": "689936E2-6D4E-49EC-8B32-218C3F2D142A",
+  "confidence": {"elevations": "observed", "rectangles": "estimated"},
+  "street_roof_ln02": 254.19,
+  "tiers": [
+    {"origin":[46.2327586,9.0406406],"edge":[46.2328537,9.0409344],"depth_m":36.0,"roof_ln02":260.81},
+    {"origin":[46.2328072,9.0406956],"edge":[46.2328558,9.0408455],"depth_m":28.0,"roof_ln02":264.12}
+  ]
+}

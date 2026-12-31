@@ -24,7 +24,7 @@ def edit(file, before, after):
 
 manifest = root / "Cargo.toml"
 data = re.sub(
-    r'^(map-[a-z]+) = \{ git = "[^"]+", rev = "[^"]+"',
+    r'^(map-[a-z]+) = \{ (?:git = "[^"]+", rev = "[^"]+"|path = "[^"]+")',
     lambda m: f'{m[1]} = {{ path = "{town}/crates/{m[1]}"',
     manifest.read_text(),
     flags=re.MULTILINE,
@@ -98,6 +98,9 @@ edit(
 )
 charging = "src/ui/scene/charging.rs"
 shutil.copyfile(adapter / "mapped.rs", root / "src/ui/scene/charging/mapped.rs")
+selection = root / "src/ui/scene/charging/mapped/selection.rs"
+selection.parent.mkdir(exist_ok=True)
+shutil.copyfile(adapter.parent / "src/selection.rs", selection)
 edit(charging, "mod bay;", "mod bay;\nmod mapped;")
 edit(
     charging,
@@ -175,7 +178,12 @@ edit(scene, call, "// Connect after the current map transform is available.")
 edit(
     scene,
     "if self.fps_meter.is_none() {",
-    call + "\n        if self.fps_meter.is_none() {",
+    call
+    + """
+        let mapped = self.charging.mapped.start.is_some();
+        if let Some(world) = &mut r.world { world.mapped_post = mapped; }
+        r.camera.frame_post(connection.is_some(), mapped);
+        if self.fps_meter.is_none() {""",
 )
 edit(
     "src/render/camera.rs",
@@ -212,4 +220,38 @@ edit(
     "src/render/world.rs",
     "map, renderer, ground: Ground::default()",
     "revision:0, map, renderer, ground: Ground::default()",
+)
+
+# At this exposed, mapped installation the stock cutaway eats both the paving
+# and the next post. Look from the aisle on connection, preserve user orbits.
+camera = "src/render/camera.rs"
+world = "src/render/world.rs"
+edit(camera, "    charging: bool,", "    charging: bool,\n    mapped_post: bool,")
+edit(
+    camera,
+    "    charging: false,",
+    "    charging: false,\n            mapped_post: false,",
+)
+edit(
+    camera,
+    "if self.charging != connected {",
+    """self.frame_post(connected, connected && self.mapped_post);
+    }
+    pub fn frame_post(&mut self, connected: bool, mapped: bool) {
+        if self.charging != connected || self.mapped_post != mapped {
+            self.mapped_post = mapped;""",
+)
+edit(
+    camera,
+    "let eye = target + Vec3::new(-1., 0.77, 0.78).normalize() * distance;",
+    """let direction = if self.mapped_post { Vec3::new(-1., 0.38, -0.32) }
+                else { Vec3::new(-1., 0.77, 0.78) };
+            let eye = target + direction.normalize() * distance;""",
+)
+edit(world, "    revision:u64,", "    revision:u64,\n    pub mapped_post:bool,")
+edit(world, "revision:0, map,", "mapped_post:false, revision:0, map,")
+edit(
+    world,
+    "sight: scene.focus.map_or",
+    "sight: scene.focus.filter(|_| !self.mapped_post).map_or",
 )

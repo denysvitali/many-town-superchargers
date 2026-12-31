@@ -180,7 +180,9 @@ def reconcile(stations, points):
         explicit = tesla_id(tags)
         sci = tags.get("ref:supercharge_info")
         reason = None
-        if tags.get("capacity", "1") != "1":
+        if tags.get("ref:tesla", explicit) != explicit:
+            reason = "conflicting Tesla references"
+        elif tags.get("capacity", "1") != "1":
             reason = "capacity is not one"
         elif explicit or sci:
             keys = refs.get(explicit, set()) if explicit else {"sci:" + sci}
@@ -260,7 +262,9 @@ def join(folder, inputs):
     report = [
         "# Regional point audit",
         "",
-        "Country|Sites with points|Reference only¹|Individual points|Derived rows|Review",
+        "Zero means no match in the listed extracts. An unprocessed region can also have zero.",
+        "",
+        "Country|Sites with points|ID match¹|Individual points|Derived rows|Review",
         ":--|--:|--:|--:|--:|--:",
     ]
     totals = [0] * 5
@@ -278,8 +282,7 @@ def join(folder, inputs):
             sum(bool(s["review"]) for s in sites),
         ]
         totals = [x + y for x, y in zip(totals, counts)]
-        if sites:
-            report.append(code + "|" + "|".join(map(str, counts)))
+        report.append(code + "|" + "|".join(map(str, counts)))
     report += [
         "Total|" + "|".join(map(str, totals)),
         "",
