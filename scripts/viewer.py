@@ -275,3 +275,14 @@ edit(
     "let rgb = if m.role == Role::Paint {",
     'let rgb = if m.role == Role::Paint || (m.role == Role::Shell && std::env::var_os("STATION_CAMERA").is_some()) {',
 )
+
+# Load generated, rigged cars only in the disposable native capture build.
+edit(
+    assets,
+    "    // No controller: ours stand in for the car's.",
+    """    if asset == Asset::Custom {
+        let path = std::env::var_os("STATION_GLB").ok_or("missing STATION_GLB")?;
+        return std::fs::read(path).map_err(|e| e.to_string());
+    }
+    // No controller: ours stand in for the car's.""",
+)

@@ -15,6 +15,7 @@ pub fn capture() {
     let gpu = Gpu::dummy(window.width, window.height);
     let mut scene = Scene::on(Renderer::with_gpu(window, gpu, Some(Quality::Full)));
     let photo = std::env::var("STATION_CAMERA").ok();
+    let vehicle = std::env::var_os("STATION_GLB").is_some();
     let paint = photo.as_ref().map(|_| {
         let finish =
             Finish::parse(r#"{"color":4147030,"metallic":0.42,"roughness":0.33,"trim":"chrome"}"#)
@@ -24,7 +25,11 @@ pub fn capture() {
     pollster::block_on(ego::load(
         &scene.renderer,
         &scene.ego,
-        Asset::Generic,
+        if vehicle {
+            Asset::Custom
+        } else {
+            Asset::Generic
+        },
         None,
         paint,
     ))
@@ -83,6 +88,11 @@ pub fn capture() {
     let layers = Layers::default()
         .with(Layer::Hills, true)
         .show(DisplayMode::Map);
+    let layers = if vehicle {
+        layers.with(Layer::ParkAssist, false)
+    } else {
+        layers
+    };
     let frame = Frame {
         layers,
         playing: false,
@@ -119,6 +129,22 @@ pub fn capture() {
                 .station_shot((anchor + eye).to_array(), (anchor + at).to_array());
         }
         scene.draw(&frame, &drive, 10100.);
+        return;
+    }
+
+    if vehicle {
+        for (eye, target, lens) in [
+            ([4.8, 1.14, -5.9], [0., 0.71, -1.54], 28.),
+            ([-6.6, 1.10, -1.35], [0., 0.72, -1.35], 27.),
+            ([4.45, 1.24, 3.35], [0., 0.71, -1.15], 29.),
+        ] {
+            {
+                let mut renderer = scene.renderer.borrow_mut();
+                renderer.camera.station_lens(lens);
+                renderer.camera.station_shot(eye, target);
+            }
+            scene.draw(&frame, &drive, 10100.);
+        }
         return;
     }
 

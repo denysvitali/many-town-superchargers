@@ -1,5 +1,6 @@
 """Original Highland exterior loft. Metres, nose along +X, left along +Y."""
 
+import itertools
 from bisect import bisect_right
 from functools import lru_cache
 from math import cos, exp, hypot, pi, sin
@@ -56,7 +57,8 @@ def _curve(table, x):
     h = t * (1 - t) * (b[0] - a[0])
     return tuple(
         _mix(a[j], b[j], _ramp(t))
-        + h * ((1 - t) * (b[j] - p[j]) / (b[0] - p[0]) - t * (q[j] - a[j]) / (q[0] - a[0]))
+        + h
+        * ((1 - t) * (b[j] - p[j]) / (b[0] - p[0]) - t * (q[j] - a[j]) / (q[0] - a[0]))
         for j in range(1, len(a))
     )
 
@@ -133,7 +135,12 @@ def _side(x, z, s, lift=0):
     d = hypot(_arch(x), max(0, z - 0.34))
     inset *= 0.21 + 0.79 * _ramp((d - 0.38) / 0.21)
     # Flat lip and a shallow bevel just outside the stamped arch.
-    inset += 0.005 * _ramp((d - 0.399) / 0.035) * (1 - _ramp((d - 0.434) / 0.09)) * (1 - t**6)
+    inset += (
+        0.005
+        * _ramp((d - 0.399) / 0.035)
+        * (1 - _ramp((d - 0.434) / 0.09))
+        * (1 - t**6)
+    )
     y = width - inset + lift
     return _nose(x, y, z), s * y, z
 
@@ -179,7 +186,9 @@ def _grid(m, mat, rows, flip=False):
 
 def _body(m):
     # Add angular samples at the vertical tangents of both wheel openings.
-    xs = {_mix(-_END, _END, t) for t in _steps(122) if _arch(_mix(-_END, _END, t)) > 0.374}
+    xs = {
+        _mix(-_END, _END, t) for t in _steps(122) if _arch(_mix(-_END, _END, t)) > 0.374
+    }
     for a in _AXLES:
         xs.update(a + 0.374 * cos(pi * t) for t in _steps(32))
     xs = sorted(xs)
@@ -189,7 +198,8 @@ def _body(m):
             m,
             "paint",
             [
-                [_flank(x, t, s) for t in _steps(5)] + [_pillar(x, t, s) for t in _steps(8)[1:]]
+                [_flank(x, t, s) for t in _steps(5)]
+                + [_pillar(x, t, s) for t in _steps(8)[1:]]
                 for x in xs
             ],
             s > 0,
@@ -197,24 +207,41 @@ def _body(m):
         for a in _AXLES:
             m.wheel((a, s * 0.792, 0.335), 0.335, 0.235, "model3")
             opening = [(a - 0.374, _floor(a - 0.374))]
-            opening += [(a - 0.374 * cos(pi * t), 0.34 + 0.374 * sin(pi * t)) for t in _steps(32)]
+            opening += [
+                (a - 0.374 * cos(pi * t), 0.34 + 0.374 * sin(pi * t))
+                for t in _steps(32)
+            ]
             opening += [(a + 0.374, _floor(a + 0.374))]
             rim = [_side(x, z, s) for x, z in opening]
-            _grid(m, "paint", [[p, (x, s * 0.875, z)] for p, (x, z) in zip(rim, opening)], s < 0)
+            _grid(
+                m,
+                "paint",
+                [[p, (x, s * 0.875, z)] for p, (x, z) in zip(rim, opening)],
+                s < 0,
+            )
             liner = [(x, s * 0.614, z) for x, z in opening]
-            _grid(m, "rubber", [[(x, s * 0.875, z), p] for p, (x, z) in zip(liner, opening)], s < 0)
-            m.mesh("rubber", liner, [(0, i, i + 1)[::s] for i in range(1, len(liner) - 1)])
+            _grid(
+                m,
+                "rubber",
+                [[(x, s * 0.875, z), p] for p, (x, z) in zip(liner, opening)],
+                s < 0,
+            )
+            m.mesh(
+                "rubber", liner, [(0, i, i + 1)[::s] for i in range(1, len(liner) - 1)]
+            )
 
         # Duplicate boundary stations so each arch has straight lower jambs.
         edges = [-_END] + [a + d for a in _AXLES for d in (-0.374, 0.374)] + [_END]
-        for i, (lo, hi) in enumerate(zip(edges, edges[1:])):
+        for i, (lo, hi) in enumerate(itertools.pairwise(edges)):
             stations = [x for x in xs if lo <= x <= hi]
             rows = []
             for x in stations:
                 base = _floor(x)
                 if i % 2:
                     base = 0.34 + max(0, 0.374**2 - _arch(x) ** 2) ** 0.5
-                rows.append([_side(x, _mix(base, _section(x)[4], t), s) for t in _steps(15)])
+                rows.append(
+                    [_side(x, _mix(base, _section(x)[4], t), s) for t in _steps(15)]
+                )
             _grid(m, "paint", rows, s > 0)
             if not i % 2:
                 _grid(
@@ -272,12 +299,18 @@ def _body(m):
             border += [_pillar(x, t, s) for t in reversed(_steps(8)[:-1])]
             border += [_flank(x, t, s) for t in reversed(_steps(5)[1:-1])]
             rows = [
-                [(_nose(x, y, z), y, z) for t in _steps(5) for z in [_mix(shoulder, h, t)]]
+                [
+                    (_nose(x, y, z), y, z)
+                    for t in _steps(5)
+                    for z in [_mix(shoulder, h, t)]
+                ]
                 for _, y, h in border
             ]
             _grid(m, "paint", rows, e * s < 0)
             m.mesh(
-                "paint", rows[-1] + [_flank(x, 0, s)], [(i, 6, i + 1)[:: e * s] for i in range(5)]
+                "paint",
+                rows[-1] + [_flank(x, 0, s)],
+                [(i, 6, i + 1)[:: e * s] for i in range(5)],
             )
 
 
@@ -293,10 +326,14 @@ def _windows(m):
         (0.296, 1.282, -0.032, -0.182),
     ]:
 
-        def screen(t, u):
-            return _top(_mix(begin + bow1 * u * u, end + bow2 * u * u, t), 0.968 * u, 0.004)
+        def screen(t, u, begin=begin, end=end, bow1=bow1, bow2=bow2):
+            return _top(
+                _mix(begin + bow1 * u * u, end + bow2 * u * u, t), 0.968 * u, 0.004
+            )
 
-        _grid(m, "glass", [[screen(t, 2 * u - 1) for u in _steps(26)] for t in _steps(23)])
+        _grid(
+            m, "glass", [[screen(t, 2 * u - 1) for u in _steps(26)] for t in _steps(23)]
+        )
         for t in (0, 1):
             _line(m, "trim", [screen(t, 2 * u - 1) for u in _steps(32)], 0.008)
         for s in (-1, 1):
@@ -318,7 +355,7 @@ def _windows(m):
     ]
     for s in (-1, 1):
 
-        def pane(x, t, lift=0.006):
+        def pane(x, t, lift=0.006, s=s):
             low, high = _curve(shape, x)
             return _pillar(x, _mix(low, high, t), s, lift)
 
@@ -326,17 +363,29 @@ def _windows(m):
         _grid(m, "glass", [[pane(x, t) for t in _steps(9)] for x in samples], s > 0)
         for t in (0, 1):
             _line(m, "trim", [pane(x, t) for x in samples], 0.012)
-        for x1, x2, w in [(-1.268, -1.314, 0.022), (-0.269, -0.352, 0.069), (0.871, 0.793, 0.017)]:
+        for x1, x2, w in [
+            (-1.268, -1.314, 0.022),
+            (-0.269, -0.352, 0.069),
+            (0.871, 0.793, 0.017),
+        ]:
             _grid(
                 m,
                 "black",
                 [
-                    [pane(_mix(x1, x2, t) + w * (2 * u - 1), t, 0.011) for t in _steps(12)]
+                    [
+                        pane(_mix(x1, x2, t) + w * (2 * u - 1), t, 0.011)
+                        for t in _steps(12)
+                    ]
                     for u in _steps(4)
                 ],
                 s > 0,
             )
-            _line(m, "rubber", [pane(_mix(x1, x2, t) + w, t, 0.014) for t in _steps(12)], 0.003)
+            _line(
+                m,
+                "rubber",
+                [pane(_mix(x1, x2, t) + w, t, 0.014) for t in _steps(12)],
+                0.003,
+            )
 
 
 def _doors(m, s):
@@ -354,7 +403,11 @@ def _doors(m, s):
                 (0.90, -1.357),
             ],
         ),
-        (-0.269, 0.045, [(0.21, -0.172), (0.42, -0.178), (0.67, -0.194), (0.84, -0.224)]),
+        (
+            -0.269,
+            0.045,
+            [(0.21, -0.172), (0.42, -0.178), (0.67, -0.194), (0.84, -0.224)],
+        ),
         (0.975, 0.047, [(0.21, 0.989), (0.38, 1.013), (0.62, 1.024), (0.80, 1.022)]),
     ]:
         seam = [_flank(x + lean * (1 - t), t, s, 0.002) for t in reversed(_steps(8))]
@@ -365,15 +418,22 @@ def _doors(m, s):
             for z in [_mix(path[-1][0], path[0][0], t)]
         ]
         _line(m, "rubber", seam, 0.003)
-    _line(m, "rubber", [_side(_mix(-0.847, 0.989, t), 0.21, s, 0.002) for t in _steps(42)], 0.003)
+    _line(
+        m,
+        "rubber",
+        [_side(_mix(-0.847, 0.989, t), 0.21, s, 0.002) for t in _steps(42)],
+        0.003,
+    )
     for x in (-1.085, -0.032):
 
-        def handle(t, u):
+        def handle(t, u, x=x):
             a = x + 0.211 * t
             v = 0.51 + 0.15 * t + (0.06 + 0.049 * exp(-(((t - 0.17) / 0.23) ** 2))) * u
             return _flank(a, v, s, 0.005)
 
-        _grid(m, "trim", [[handle(t, u) for u in (-1, 0, 1)] for t in _steps(14)], s > 0)
+        _grid(
+            m, "trim", [[handle(t, u) for u in (-1, 0, 1)] for t in _steps(14)], s > 0
+        )
         _line(
             m,
             "black",
@@ -390,7 +450,12 @@ def _doors(m, s):
         "trim",
         [
             [
-                _side(1.067 + 0.166 * t, 0.776 - 0.044 * t + u * (0.004 + 0.047 * t), s, 0.006)
+                _side(
+                    1.067 + 0.166 * t,
+                    0.776 - 0.044 * t + u * (0.004 + 0.047 * t),
+                    s,
+                    0.006,
+                )
                 for u in (0, 1)
             ]
             for t in _steps(10)
@@ -402,7 +467,11 @@ def _doors(m, s):
     # Mirror on its swept pedestal, with a painted cap and recessed rear face.
     m.tube(
         "trim",
-        [(0.887, s * 0.812, 0.944), (0.850, s * 0.911, 0.967), (0.791, s * 0.957, 0.987)],
+        [
+            (0.887, s * 0.812, 0.944),
+            (0.850, s * 0.911, 0.967),
+            (0.791, s * 0.957, 0.987),
+        ],
         0.024,
     )
     m.ellipsoid("trim", (0.795, s * 0.948, 0.993), (0.077, 0.0965, 0.055), 18, 10)
@@ -463,7 +532,12 @@ def _front(m, s):
         [wing(_mix(1.10, 2.246, t), 0.952 - 0.312 * t**3, 0.002) for t in _steps(32)],
         0.003,
     )
-    _line(m, "trim", [_top(2.278 - 0.032 * t * t, s * 0.64 * t, 0.002) for t in _steps(14)], 0.003)
+    _line(
+        m,
+        "trim",
+        [_top(2.278 - 0.032 * t * t, s * 0.64 * t, 0.002) for t in _steps(14)],
+        0.003,
+    )
 
     # Thin under-bumper air slot, flared lip and horizontal internal vanes.
     def slot(t, v):
@@ -473,7 +547,12 @@ def _front(m, s):
     _grid(m, "black", [[slot(t, v) for v in _steps(6)] for t in _steps(28)], s < 0)
     for v in (0.08, 0.36, 0.68):
         _line(m, "trim", [slot(t, v) for t in _steps(24)], 0.005)
-    _line(m, "paint", [_end(1, s * t, 0.236 + 0.027 * t * t, 0.002) for t in _steps(32)], 0.011)
+    _line(
+        m,
+        "paint",
+        [_end(1, s * t, 0.236 + 0.027 * t * t, 0.002) for t in _steps(32)],
+        0.011,
+    )
 
 
 def _rear(m, s):
@@ -498,7 +577,12 @@ def _rear(m, s):
         return lamp(u, _mix(*_curve(shape, u), v))
 
     _grid(m, "black", [[housing(t, v) for v in _steps(10)] for t in _steps(48)], s > 0)
-    lower = [(0.55, 0.780, 0.783), (0.64, 0.769, 0.790), (0.78, 0.768, 0.799), (0.85, 0.77, 0.80)]
+    lower = [
+        (0.55, 0.780, 0.783),
+        (0.64, 0.769, 0.790),
+        (0.78, 0.768, 0.799),
+        (0.85, 0.77, 0.80),
+    ]
     _grid(
         m,
         "black",
@@ -526,16 +610,27 @@ def _rear(m, s):
                 (0.598, 0.783),
             ],
         ),
-        ("red", 0.012, 0.016, [(0.86, 0.895), (0.887, 0.873), (0.924, 0.793), (0.893, 0.79)]),
+        (
+            "red",
+            0.012,
+            0.016,
+            [(0.86, 0.895), (0.887, 0.873), (0.924, 0.793), (0.893, 0.79)],
+        ),
         (
             "silver",
             0.008,
             0.016,
-            [(0.483, 0.885), (0.72, 0.885), (0.786, 0.882), (0.823, 0.867), (0.845, 0.804)],
+            [
+                (0.483, 0.885),
+                (0.72, 0.885),
+                (0.786, 0.882),
+                (0.823, 0.867),
+                (0.845, 0.804),
+            ],
         ),
     ]:
         points = []
-        for (u, z), (a, b) in zip(path, path[1:]):
+        for (u, z), (a, b) in itertools.pairwise(path):
             points.extend(lamp(_mix(u, a, t), _mix(z, b, t), h) for t in _steps(6)[:-1])
         _line(m, mat, points + [lamp(*path[-1], h)], r)
     for mat, lo, hi, start, length in [
@@ -564,7 +659,13 @@ def _rear(m, s):
         "trim",
         [
             lamp(u, z, 0.003)
-            for u, z in [(0.60, 0.77), (0.56, 0.679), (0.54, 0.652), (0.51, 0.642), (0, 0.642)]
+            for u, z in [
+                (0.60, 0.77),
+                (0.56, 0.679),
+                (0.54, 0.652),
+                (0.51, 0.642),
+                (0, 0.642),
+            ]
         ],
         0.003,
     )
@@ -581,8 +682,18 @@ def _rear(m, s):
 
     _grid(m, "trim", [[skirt(t, v) for v in _steps(9)] for t in _steps(36)], s > 0)
     _line(m, "black", [skirt(t, 0.94) for t in _steps(34)], 0.009)
-    _line(m, "red", [lamp(0.431 + 0.264 * t, 0.361 - 0.012 * t, 0.014) for t in _steps(12)], 0.012)
-    _line(m, "black", [lamp(0.73 * t, 0.252 - 0.02 * t * t, 0.009) for t in _steps(24)], 0.013)
+    _line(
+        m,
+        "red",
+        [lamp(0.431 + 0.264 * t, 0.361 - 0.012 * t, 0.014) for t in _steps(12)],
+        0.012,
+    )
+    _line(
+        m,
+        "black",
+        [lamp(0.73 * t, 0.252 - 0.02 * t * t, 0.009) for t in _steps(24)],
+        0.013,
+    )
 
 
 def _badges(m):
@@ -624,7 +735,12 @@ def _badges(m):
                 m,
                 "chrome",
                 [
-                    _end(-1, (2 - i) * 0.115 + (0.5 - x) * 0.050, 0.852 + 0.024 * y, 0.005)
+                    _end(
+                        -1,
+                        (2 - i) * 0.115 + (0.5 - x) * 0.050,
+                        0.852 + 0.024 * y,
+                        0.005,
+                    )
                     for x, y in stroke
                 ],
                 0.0024,
@@ -633,7 +749,9 @@ def _badges(m):
         m.box("trim", (x, 0, z), (0.041, 0.542, 0.133))
         m.box("plate", (x + e * 0.022, 0, z), (0.007, 0.52, 0.11))
         for s in (-1, 1):
-            m.ellipsoid("silver", (x + e * 0.026, s * 0.198, z), (0.002, 0.004, 0.004), 8, 4)
+            m.ellipsoid(
+                "silver", (x + e * 0.026, s * 0.198, z), (0.002, 0.004, 0.004), 8, 4
+            )
 
 
 def build(m):

@@ -47,12 +47,14 @@ jobs:
           scripts/reference.sh
           scripts/features.sh
           scripts/compare.sh
+          scripts/vehicles.sh
       - if: github.event_name == 'workflow_dispatch' && always()
         uses: actions/upload-artifact@v4
         with:
           name: native-review-${{ github.sha }}
           path: |
             out/comparison/
+            out/vehicles/
             out/features/*.png
             out/views/*.png
             out/views/index.html
