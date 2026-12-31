@@ -28,6 +28,12 @@ FINISH = {
     "lens": ("1b2d34", 0.07, 0.06),
     "prism": ("c62620", 0.32, 0.19),
     "lightpipe": ("ff760a", 0.12, 0.18),
+    "ember": ("ff1f08", 0.12, 0.18),
+    "flame": ("ff4408", 0.12, 0.18),
+    "blaze": ("ff6c10", 0.12, 0.18),
+    "core": ("ff9420", 0.12, 0.18),
+    "tint": ("2b070b", 0.1, 0.14),
+    "smoke": ("7d6163", 0.3, 0.3),
     "brushed": ("8e9194", 0.89, 0.30),
     "projector": ("16202a", 0.53, 0.085),
     "black": ("111115", 0.12, 0.32),
@@ -50,7 +56,8 @@ FINISH = {
     "friction": ("92918f", 0.81, 0.70),
     "rotor": ("67676a", 0.72, 0.47),
     "gap": ("282a2e", 0.13, 0.48),
-    "handle": ("141518", 0.0, 0.54),
+    "handle": ("2a2b2e", 0.25, 0.38),
+    "satin": ("17181a", 0.0, 0.50),
     "carrier": ("48494c", 0.0, 0.48),
     "mirror": ("a9b5bf", 0.98, 0.038),
     "optic": ("10121a", 0.24, 0.135),
@@ -68,6 +75,19 @@ TRANSPARENCY = {
     "side_screen": 0.35,
     "rear_screen": 0.48,
     "sunroof": 0.83,
+}
+
+# Emissive strength.
+GLOW = {
+    "headlight": 2.5,
+    "tail": 1.75,
+    "ember": 1.9,
+    "flame": 2.2,
+    "blaze": 2.6,
+    "core": 3.0,
+    "lightpipe": 5.25,
+    "plate_led": 12.0,
+    "inlet_led": 3.6,
 }
 
 
@@ -410,17 +430,10 @@ class Model:
                         pbr["metallicRoughnessTexture"] = orm
                         material["occlusionTexture"] = {**orm, "strength": 0.53}
                         material["normalTexture"] = {**normal, "scale": 0.78}
-                    if mat in ("headlight", "tail", "lightpipe", "plate_led", "inlet_led"):
+                    if mat in GLOW:
                         material["emissiveFactor"] = rgb
-                        boost = {
-                            "headlight": 2.5,
-                            "tail": 1.75,
-                            "lightpipe": 5.25,
-                            "plate_led": 12.0,
-                            "inlet_led": 3.6,
-                        }[mat]
                         material["extensions"] = {
-                            "KHR_materials_emissive_strength": {"emissiveStrength": boost}
+                            "KHR_materials_emissive_strength": {"emissiveStrength": GLOW[mat]}
                         }
                     materials.append(material)
                 if axes:

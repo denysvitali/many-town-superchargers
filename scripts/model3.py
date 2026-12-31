@@ -88,18 +88,17 @@ def _arch(x):
 # Parameter, x/y in millimetres at z=.20 / .56 / .96.
 # fmt: off
 _TAIL=[
- (-.42,2206,-300,2340,-344,2299,-333),
- (0,2237,0,2360,0,2314,0),
- (.42,2206,305,2340,344,2299,333),
- (.66,2178,515,2301,542,2251,524),
- (.81,2149,638,2260,665,2196,641),
- (.917,2117,704,2211,755,2142,720),
- (1,2078,759,2151,811,2086,754),
- (1.062,2040,794,2099,846,2035,782),
- (1.14,1989,823,2038,873,1989,796),
- (1.24,1927,848,1962,894,1931,815),
- (1.337,1842,869,1865,904,1841,832),
- (1.42,1730,898,1730,909,1730,856),
+ (0,2276,0,2360,0,2286,0),
+ (.42,2244,305,2340,344,2269,333),
+ (.66,2213,518,2299,542,2222,524),
+ (.81,2180,647,2252,664,2172,644),
+ (.917,2143,720,2199,756,2126,726),
+ (1,2101,782,2138,815,2079,762),
+ (1.062,2060,820,2086,851,2035,788),
+ (1.14,2004,846,2027,875,1992,797),
+ (1.24,1936,867,1954,894,1936,812),
+ (1.337,1845,884,1861,903,1846,830),
+ (1.42,1730,900,1730,910,1732,852),
  (1.50,1610,918,1610,920,1610,891),
  (1.60,1460,925,1460,925,1460,912),
  (1.72,1280,925,1280,925,1280,923),
@@ -108,7 +107,62 @@ _TAIL=[
 # fmt: on
 
 
-_tail_section = sections(_TAIL)
+# Mirror the plan so that its spline crosses the centreline level.
+_tail_section = sections(
+    [(-q, a, -b, c, -d, e, -f) for q, a, b, c, d, e, f in _TAIL[6:0:-1]] + _TAIL
+)
+
+
+# Height, then the share of the way from the bumper crease to the apron.
+_APRON_X = spline(
+    [
+        (0.17, 1.19),
+        (0.20, 1),
+        (0.255, 0.768),
+        (0.34, 0.478),
+        (0.389, 0.373),
+        (0.442, 0.214),
+        (0.492, 0.091),
+        (0.536, 0.021),
+        (0.56, 0),
+    ]
+)
+_APRON_Y = spline(
+    [
+        (0.17, 1.37),
+        (0.20, 1),
+        (0.256, 0.551),
+        (0.31, 0.359),
+        (0.38, 0.235),
+        (0.472, 0.070),
+        (0.534, 0.01),
+        (0.56, 0),
+    ]
+)
+# Depth of the registration recess in millimetres, up to the crisp lip
+# above it, then the cove below the spoiler.
+_RECESS = [
+    (0.56, 0),
+    (0.563, 1.6),
+    (0.577, 17),
+    (0.614, 40),
+    (0.644, 51),
+    (0.697, 60),
+    (0.78, 56),
+    (0.835, 52),
+    (0.858, 49),
+    (0.866, 45),
+    (0.870, 26),
+    (0.8735, 1),
+    (0.876, -5),
+    (0.881, -6),
+    (0.903, -4),
+    (0.96, 0),
+    (1.024, 10),
+    (1.06, -6),
+    (1.08, -4),
+    (1.12, 24),
+]
 
 
 def _tail_q(x):
@@ -121,66 +175,19 @@ def _tail(q, z):
     # The lights rise out of the rear shoulders. The ledge above the
     # registration recess dies away before it reaches the wing.
     if z < 0.56:
-        t = _curve(
-            [
-                (0.17, 1.19),
-                (0.20, 1),
-                (0.255, 0.768),
-                (0.34, 0.478),
-                (0.389, 0.373),
-                (0.442, 0.214),
-                (0.492, 0.091),
-                (0.536, 0.021),
-                (0.56, 0),
-            ],
-            z,
-        )[0]
-        height = _curve(
-            [
-                (0.17, 1.37),
-                (0.20, 1),
-                (0.256, 0.551),
-                (0.31, 0.359),
-                (0.38, 0.235),
-                (0.472, 0.070),
-                (0.534, 0.01),
-                (0.56, 0),
-            ],
-            z,
-        )[0]
         # Pull the lower corners inward around the ends of the valance.
         roll = 0.073 * _ramp((0.348 - z) / 0.139) * _ramp((q - 0.874) / 0.31)
-        return -0.001 * _mix(middle, bottom, t), 0.001 * _mix(mw, bw, height) - roll
-    blend = _ramp((z - 0.56) / 0.344)
-    x = _mix(middle, top, blend)
+        return (
+            -0.001 * _mix(middle, bottom, _APRON_X(z)),
+            0.001 * _mix(mw, bw, _APRON_Y(z)) - roll,
+        )
+    x = _mix(middle, top, _ramp((z - 0.56) / 0.344))
     y = _mix(mw, tw, _ramp((z - 0.56) / 0.485))
-    inset = _curve(
-        [
-            (0.56, 0),
-            (0.563, 1.6),
-            (0.577, 17),
-            (0.614, 40),
-            (0.644, 51),
-            (0.697, 60),
-            (0.78, 56),
-            (0.821, 53),
-            (0.852, 50),
-            (0.862, 43),
-            (0.870, 13),
-            (0.874, -2),
-            (0.879, -6),
-            (0.886, -6),
-            (0.903, -4),
-            (0.96, 0),
-            (1.024, 10),
-            (1.06, -6),
-            (1.08, -4),
-            (1.12, 24),
-        ],
-        z,
-    )[0]
-    x -= inset * (1 - _ramp((q - 0.53) / 0.49))
+    x -= _curve(_RECESS, z)[0] * (1 - _ramp((q - 0.53) / 0.49))
     x += 6 * _ramp((z - 0.67) / 0.18) * _ramp((q - 0.71) / 0.23)
+    # Round the crest of the wing over the outer end of the lamp.
+    crest = min(1.4, max(0, (z - 0.937) / 0.049)) ** 2
+    y -= 26 * crest * _ramp((q - 0.6) / 0.35) * (1 - _ramp((q - 1.12) / 0.26))
     return -0.001 * x, 0.001 * y
 
 
@@ -196,8 +203,8 @@ def _floor(x):
 # sweeps roughly 235 mm further back along the centreline than at the rail.
 _deck = sections(
     [
-        (-2.36, -2.145, -2.233, -2.329),
-        (-2.30, -2.117, -2.192, -2.268),
+        (-2.36, -2.112, -2.196, -2.311),
+        (-2.30, -2.089, -2.163, -2.259),
         (-2.18, -2.066, -2.115, -2.192),
         (-2.03, -1.985, -2.009, -2.106),
         (-1.87, -1.865, -1.873, -2.037),
@@ -486,6 +493,9 @@ def _pillar(x, t, s, lift=0):
     _, _, yr, belt, _, _, yb = _section(x)
     rail = _glazing(x, s)[2]
     bow = 0.013 * min(1, abs(rail - belt) / 0.16) * (1 - 0.42 * _ramp((x - 0.72) / 0.198))
+    # Fill the C pillar out to the tip of the quarter glass.
+    if x < _PANE[0][0] + 0.001:
+        bow = _mix(bow, 0.071, _ramp((x + 2.10) / 0.512))
     y = _mix(yb, yr, t) + bow * t * (1 - t) + lift
     z = _mix(belt, rail, t) + bow * t * (1 - t)
     if x < -1.72:
@@ -574,12 +584,15 @@ def _levels(x, base):
             0.792,
             0.823,
             0.843,
-            0.852,
+            0.858,
             0.862,
+            0.866,
+            0.868,
             0.870,
-            0.874,
-            0.879,
-            0.886,
+            0.872,
+            0.8735,
+            0.876,
+            0.881,
             0.898,
             0.93,
             0.947,
@@ -715,7 +728,7 @@ def _brow(y, z):
 
 def _body(m):
     # Add angular samples at the vertical tangents of both wheel openings.
-    xs = {_mix(-_END, _END, t) for t in _steps(122) if _arch(_mix(-_END, _END, t)) > _ARCH}
+    xs = {-_END}
     for a in _AXLES:
         xs.update(a + _ARCH * cos(pi * t) for t in _steps(32))
     xs.update(r[0] for r in _SECTIONS + _PANE)
@@ -735,12 +748,16 @@ def _body(m):
             1.257,
             1.284,
             1.31,
-            1.337,
+            1.33,
+            _TIP,
         )
     )
-    xs.update([-1.696, -1.67, -1.638, -0.772, -0.754, 0.214, 0.233])
+    xs.update([-1.696, -1.584, -1.67, -1.638, -0.772, -0.754, 0.214, 0.233])
     xs.update(_wing_x(609 * t) for t in _steps(42) if 609 * t > _JAMB)
     xs.add(_wing_x(_FENDER))
+    # Fill the remaining spans evenly, without slivers beside a fixed station.
+    even = [_mix(-_END, _END, t) for t in _steps(122)]
+    xs.update([x for x in even if _arch(x) > _ARCH and min(abs(x - a) for a in xs) > 0.009])
     xs = sorted(x for x in xs if x <= _FRONT)
     hood = []
     _canopy(m, xs)
@@ -833,23 +850,32 @@ def _body(m):
         border = [_top(x, s * t) for t in _steps(14)]
         border += [_pillar(x, t, s) for t in reversed(_steps(8)[:-1])]
         border += [_flank(x, t, s) for t in (0.92, 0.78, 0.61, 0.42, 0.25, 0.12, 0.035)]
-        rows = [
-            [
-                (
-                    _mix(q, px, t) + 0.025 * sin(pi * t) * (1 - _ramp((abs(y) - 0.425) / 0.296)),
-                    y,
-                    _mix(z, h, t) + 0.0019 * sin(pi * t) * (1 - _ramp((abs(y) - 0.41) / 0.235)),
+        # Hollow the cove below the spoiler and round its lip. Outboard the
+        # section turns convex, so that the lip dissolves into the wing.
+        ts = [*_steps(7)[:-1], 0.91, 0.94, 0.97, 1]
+        rows = []
+        for px, y, h in border:
+            q, _, z = _brow(y, shoulder)
+            blend = _ramp((abs(y) - 0.22) / 0.44)
+            row = []
+            for t in ts:
+                bow = sin(pi * t)
+                back, top = _mix(q, px, t) + 0.025 * bow, _mix(z, h, t) + 0.0019 * bow
+                back += 0.004 * _ramp((t - 0.88) / 0.12) * _ramp((1 - t) / 0.06)
+                k = 0.5 * pi * t
+                row.append(
+                    (
+                        _mix(back, _mix(q, px, 1 - cos(k)), blend),
+                        y,
+                        _mix(top, _mix(z, h, sin(k)), blend),
+                    )
                 )
-                for t in _steps(5)
-            ]
-            for px, y, h in border
-            for q, _, z in [_brow(y, shoulder)]
-        ]
+            rows.append(row)
         _grid(m, "paint", rows, s > 0)
         m.mesh(
             "paint",
             rows[-1] + [_flank(x, 0, s)],
-            [(i, 6, i + 1)[::-s] for i in range(5)],
+            [(i, len(ts), i + 1)[::-s] for i in range(len(ts) - 1)],
         )
     # Continue around the leading edge as one continuous seam.
     main = hood[0][::-1] + hood[2][1:]
@@ -1003,23 +1029,34 @@ def _canopy(m, xs):
 
             _grid(m, "paint", [[rail(x, t) for t in _steps(2)] for x in run], (s > 0) != bool(edge))
 
-            # Flush satin exterior strips, narrow rubber reveal on the glass.
-            def seal(x, q, s=s, edge=edge):
+            # Satin black moulding with a bevel that falls towards the glass.
+            def seal(x, q, lift, s=s, edge=edge):
                 h = _window(x)[1] - _window(x)[0]
                 t = min(0.5, abs(q) / max(h, 0.001))
                 if q >= 0:
-                    return _pane(x, 1 - t if edge else t, s, 0.003)
+                    return _pane(x, 1 - t if edge else t, s, lift)
                 a, b = _pane(x, edge, s), rail(x, 0)
-                d = min(0.75, -q / max(0.001, hypot(b[1] - a[1], b[2] - a[2])))
-                return _mix(a[0], b[0], d), _mix(a[1], b[1], d) + s * 0.003, _mix(a[2], b[2], d)
+                d = min(0.9, -q / max(0.001, hypot(b[1] - a[1], b[2] - a[2])))
+                return _mix(a[0], b[0], d), _mix(a[1], b[1], d) + s * lift, _mix(a[2], b[2], d)
 
             _grid(
                 m,
-                "black",
-                [[seal(x, q) for q in (-0.009, 0, 0.014)] for x in run],
+                "satin",
+                [
+                    [
+                        seal(x, q, lift)
+                        for q, lift in [
+                            (-0.0112, 0.0010),
+                            (-0.0085, 0.0045),
+                            (0.0005, 0.0045),
+                            (0.0025, 0.0040),
+                            (0.0125, 0.0008),
+                        ]
+                    ]
+                    for x in run[1:-1]
+                ],
                 (s > 0) == bool(edge == 0),
             )
-            _line(m, "trim", [seal(x, -0.008) for x in run], 0.0023)
         for end in (lo, hi):
             m.mesh(
                 "paint",
@@ -1033,12 +1070,12 @@ def _canopy(m, xs):
 
             def frit(x, t, edge=edge, s=s):
                 h = _window(x)[1] - _window(x)[0]
-                a = min(0.501, (0.041 + 0.026 * _ramp((-x - 1.30) / 0.1)) / max(0.001, h))
+                a = min(0.501, (0.021 + 0.030 * _ramp((-x - 1.36) / 0.13)) / max(0.001, h))
                 return _pane(x, 1 - a * t if edge else a * t, s, 0.0015)
 
             _grid(
                 m,
-                "black",
+                "optic",
                 [[frit(x, t) for t in [0, 0.5, 1]] for x in quarter],
                 (s > 0) != bool(edge),
             )
@@ -1054,7 +1091,7 @@ def _canopy(m, xs):
 
             _grid(
                 m,
-                "black",
+                "optic",
                 [[bar(t, u) for t in _steps(10)] for u in [-1.0, -0.53, 0, 0.53, 1.0]],
                 s > 0,
             )
@@ -1063,7 +1100,7 @@ def _canopy(m, xs):
         def border(v, u, s=s):
             return _pane(-1.154 - 0.042 * v - u * 0.031, v, s, 0.0025)
 
-        _grid(m, "black", [[border(v, u) for v in _steps(7)] for u in (0, 1)], s < 0)
+        _grid(m, "optic", [[border(v, u) for v in _steps(7)] for u in (0, 1)], s < 0)
         eye = _pane(-0.323, 0.741, s, 0.008)
         m.ellipsoid("trim", eye, (0.016, 0.003, 0.016), 12, 6)
         m.ellipsoid("optic", _pane(-0.323, 0.741, s, 0.011), (0.010, 0.002, 0.010), 12, 6)
@@ -1084,8 +1121,8 @@ def _doors(m, s):
                 (0.403, -0.853),
                 (0.533, -0.965),
                 (0.696, -1.094),
-                (0.814, -1.187),
-                (0.857, -1.225),
+                (0.800, -1.174),
+                (0.857, -1.228),
             ],
         ),
         (
@@ -1100,7 +1137,7 @@ def _doors(m, s):
             # haunch. The fixed quarter light extends beyond the shut.
             def along(t):
                 return _curve(
-                    [(0, -1.225), (0.37, -1.278), (0.52, -1.294), (0.81, -1.265), (1, -1.262)], t
+                    [(0, -1.228), (0.25, -1.277), (0.5, -1.299), (0.75, -1.291), (1, -1.264)], t
                 )[0]
         else:
 
@@ -1142,12 +1179,12 @@ def _doors(m, s):
                 [
                     (0, 0.001),
                     (0.025, 0.01),
-                    (0.10, 0.014),
-                    (0.18, 0.014),
-                    (0.30, 0.010),
-                    (0.49, 0.009),
-                    (0.86, 0.0087),
-                    (0.977, 0.007),
+                    (0.09, 0.0125),
+                    (0.17, 0.0125),
+                    (0.30, 0.0092),
+                    (0.49, 0.0082),
+                    (0.86, 0.0080),
+                    (0.977, 0.0065),
                     (1, 0.001),
                 ],
                 t,
@@ -1871,10 +1908,12 @@ def _front(m, stations, s):
 _SOCKET = (-2.005, 0.795, 0.909)
 _CUT = 1.04
 _HINGE = (1.241, 1.294)
+_TIP = 1.345
 # fmt: off
-_WING=[(1.016,.824,.980),(1.056,.822,.981),(1.097,.827,.981),
-       (1.14,.839,.981),(1.18,.853,.981),(1.228,.882,.981),
-       (1.279,.910,.980),(1.316,.951,.978),(1.337,.974,.975)]
+_WING=[(1.016,.8245,.978),(1.034,.8232,.978),(1.0735,.8293,.978),
+       (1.11,.837,.978),(1.147,.8457,.978),(1.185,.8595,.978),
+       (1.22,.8745,.978),(1.255,.892,.978),(1.29,.914,.978),
+       (1.33,.950,.977),(1.345,.9745,.975)]
 # fmt: on
 
 
@@ -1883,7 +1922,7 @@ def _carrier(q, x, y, z):
     low, top = _curve(_WING, q)
     reveal = (
         _ramp((q - _CUT) / 0.027)
-        * _ramp((1.319 - q) / 0.032)
+        * _ramp((_TIP - 0.018 - q) / 0.032)
         * _ramp((z - low) / 0.012)
         * _ramp((top - z) / 0.009)
     )
@@ -2111,14 +2150,14 @@ def _inlet(m, lamp):
         _grid(
             m,
             mat,
-            [[panel(_mix(_CUT, 1.337, t), v, h) for v in _steps(6)] for t in _steps(24)],
+            [[panel(_mix(_CUT, _TIP, t), v, h) for v in _steps(6)] for t in _steps(24)],
             h > 0,
         )
     # The raised edge continues around the moulded inner face.
     for edge in (0, 1):
         for along in (True, False):
             path = [
-                (_mix(_CUT, 1.337, t if along else edge), edge if along else t)
+                (_mix(_CUT, _TIP, t if along else edge), edge if along else t)
                 for t in _steps(24 if along else 6)
             ]
             _grid(
@@ -2129,246 +2168,313 @@ def _inlet(m, lamp):
         m.ellipsoid("black", panel(q, v, -0.0019), (0.0032, 0.0013, 0.0032), 10, 5)
 
 
-def _rear(m, s):
-    # Develop one continuous lens around the corner. The seam through it
-    # separates the boot lid from the fixed wing / charge port door.
-    def lamp(u, z, lift=0.003):
-        if u <= 1:
-            x, y, z = _end(u, z)
+def _lamp(u, z, s, lift=0.003):
+    """Follow the tail outboard from the centreline and on around the corner."""
+    if u <= 1:
+        x, y, z = _end(u, z)
+    else:
+        x = -_END + 1.5 * (u - 1)
+        low, high = _section(x)[4], _section(x)[3]
+        if z > low:
+            x, y, z = _flank(x, (z - low) / (high - low), 1)
         else:
-            x = -_END + 1.5 * (u - 1)
-            low, high = _section(x)[4], _section(x)[3]
-            if z > low:
-                x, y, z = _flank(x, (z - low) / (high - low), 1)
-            else:
-                x, y, z = _side(x, z, 1)
-        angle = 1.44 * _ramp((u - 0.47) / 0.91)
-        return x - lift * cos(angle), s * (y + lift * sin(angle)), z
+            x, y, z = _side(x, z, 1)
+    angle = 1.44 * _ramp((u - 0.47) / 0.91)
+    return x - lift * cos(angle), s * (y + lift * sin(angle)), z
+
+
+def _tail_seams(m):
+    """Open the joints around the boot lid, the bumper and the towing eye."""
+
+    def trace(points, at, n=36):
+        path = sections([(i, *p) for i, p in enumerate(points)])
+        return [at(*path(t * (len(points) - 1))) for t in _steps(n)]
+
+    # Lower edge of the lid, traced from below the left lamp to the right one.
+    lid = [
+        (0.757, 0.836),
+        (0.7475, 0.770),
+        (0.7335, 0.722),
+        (0.711, 0.690),
+        (0.677, 0.6695),
+        (0.622, 0.6555),
+        (0.530, 0.6490),
+        (0.400, 0.6455),
+        (0.200, 0.6430),
+        (0, 0.6420),
+    ]
+    half = trace(lid, lambda u, z: _lamp(u, z, 1, 0), 46)
+    cover = [
+        _end(-0.590 + 0.037 * cos(2 * pi * t), 0.465 + 0.031 * sin(2 * pi * t)) for t in _steps(32)
+    ]
+    panels.recess(
+        m,
+        [half + [(x, -y, z) for x, y, z in reversed(half[:-1])], cover],
+        ((0, 1, 0), (0, 0, 1)),
+        lambda x, y, z: (x < -2.05) & (z < 0.85) & (z > 0.40),
+        width=0.0034,
+        roll=0.0022,
+    )
+
+    # The upper shut leaves the lamp, crosses the shoulder and runs to the
+    # tip of the side glass. A short joint from there divides the roof rail.
+    shut = [
+        (-2.288, 0),
+        (-2.256, 0.10),
+        (-2.222, 0.24),
+        (-2.158, 0.42),
+        (-2.078, 0.64),
+        (-1.990, 0.86),
+        (-1.905, 1.08),
+        (-1.800, 1.28),
+        (-1.690, 1.36),
+        (-1.590, 1.37),
+    ]
+    rail = [(-1.590, 1.37), (-1.595, 1.62), (-1.600, 1.83), (-1.606, 2)]
+    # Bumper joint, from the foot of the lamp to the wheel arch.
+    wing = [
+        (1.036, 0.832),
+        (1.050, 0.750),
+        (1.069, 0.690),
+        (1.086, 0.6570),
+        (1.110, 0.6365),
+        (1.152, 0.6252),
+        (1.240, 0.6150),
+        (1.349, 0.6046),
+        (1.467, 0.5845),
+    ]
+    for s in (-1, 1):
+
+        def upper(x, t, s=s):
+            return _flank(x, t, s) if t < 1 else _pillar(x, t - 1, s)
+
+        panels.recess(
+            m,
+            [trace(shut, upper), trace(rail, upper, 12)],
+            ((1, 0, 0), (0, -0.7071 * s, 0.7071)),
+            lambda x, y, z, s=s: (x < _PANE[0][0] - 0.0005) & (z > 0.975) & (s * y > 0.45),
+            width=0.0034,
+            roll=0.0022,
+        )
+        panels.recess(
+            m,
+            [trace(wing, lambda u, z, s=s: _lamp(u, z, s, 0))],
+            ((1, 0, 0), (0, 0, 1)),
+            lambda x, y, z, s=s: (x < -1.6) & (s * y > 0.6) & (z > 0.55) & (z < 0.85),
+            width=0.003,
+            roll=0.0018,
+        )
+
+
+def _rear(m, s):
+    def lamp(u, z, lift=0.003):
+        return _lamp(u, z, s, lift)
 
     upper = [
-        (0.501, 0.926, 0.928),
-        (0.545, 0.928, 0.960),
-        (0.611, 0.928, 0.969),
-        (0.828, 0.923, 0.975),
-        (0.870, 0.918, 0.977),
-        (0.913, 0.894, 0.978),
-        (0.924, 0.858, 0.979),
-        (0.938, 0.828, 0.980),
+        (0.515, 0.928, 0.9285),
+        (0.543, 0.9277, 0.947),
+        (0.582, 0.927, 0.960),
+        (0.640, 0.926, 0.9660),
+        (0.735, 0.923, 0.9700),
+        (0.805, 0.9187, 0.9727),
+        (0.845, 0.9142, 0.9742),
+        (0.877, 0.9080, 0.9754),
+        (0.896, 0.9005, 0.9761),
+        (0.906, 0.891, 0.9764),
+        (0.911, 0.880, 0.9766),
+        (0.914, 0.855, 0.9767),
+        (0.9178, 0.8285, 0.9768),
+        (0.9182, 0.827, 0.9768),
+        (0.920, 0.8269, 0.9768),
+        (0.98, 0.8262, 0.978),
         *_WING,
     ]
     lower = [
-        (0.705, 0.860, 0.861),
-        (0.772, 0.831, 0.859),
-        (0.855, 0.829, 0.856),
-        (0.929, 0.827, 0.855),
-        (0.966, 0.826, 0.854),
+        (0.683, 0.8605, 0.8625),
+        (0.700, 0.8465, 0.8637),
+        (0.718, 0.8370, 0.8643),
+        (0.745, 0.8302, 0.8649),
+        (0.800, 0.8280, 0.8660),
+        (0.918, 0.8270, 0.8675),
     ]
-    for path, n, end in [(upper, 72, _CUT - 0.006 if s == 1 else 1.337), (lower, 19, 0.966)]:
-        _grid(
-            m,
-            "optic",
-            [
-                [lamp(u, _mix(*_curve(path, u), v)) for v in _steps(4)]
-                for t in _steps(n)
-                for u in [_mix(path[0][0], end, t)]
-            ],
-            s > 0,
-        )
-    # Change the width of the annular guide as it turns the corner. Each
-    # section is specified by the two edges to preserve the tight radius.
-    guide = [
-        (0.558, 0.955, 0.561, 0.952),
-        (0.654, 0.957, 0.654, 0.944),
-        (0.761, 0.960, 0.761, 0.942),
-        (0.855, 0.964, 0.855, 0.942),
-        (0.915, 0.966, 0.890, 0.941),
-        (0.949, 0.961, 0.914, 0.936),
-        (0.973, 0.952, 0.931, 0.930),
-        (0.986, 0.937, 0.941, 0.918),
-        (0.995, 0.906, 0.949, 0.896),
-        (1.002, 0.873, 0.953, 0.877),
-        (1.003, 0.855, 0.954, 0.868),
-        (1.001, 0.843, 0.952, 0.862),
-        (0.991, 0.835, 0.946, 0.857),
-        (0.974, 0.832, 0.936, 0.855),
-        (0.947, 0.832, 0.923, 0.854),
-        (0.872, 0.834, 0.872, 0.854),
-        (0.792, 0.838, 0.792, 0.855),
-        (0.761, 0.844, 0.758, 0.856),
-        (0.742, 0.854, 0.743, 0.857),
+    end = _CUT - 0.006 if s == 1 else _TIP
+
+    def housing(material, lift, end):
+        us = sorted({r[0] for r in upper if r[0] < end} | {_mix(0.515, end, t) for t in _steps(32)})
+        low = sorted({r[0] for r in lower} | {_mix(0.683, 0.918, t) for t in _steps(10)})
+        for path, run in ((upper, us), (lower, low)):
+            _grid(
+                m,
+                material,
+                [
+                    [lamp(u, _mix(*_curve(path, u), v), lift) for v in (0, 0.4, 0.74, 0.9, 1)]
+                    for u in run
+                ],
+                s > 0,
+            )
+
+    housing("optic", 0.003, end)
+    # The outer and inner edges of the light. It tapers to a point at either
+    # end and turns the lower corner square.
+    upright = [
+        (0.573, 0.9470, 0.573, 0.9470),
+        (0.630, 0.9557, 0.622, 0.9487),
+        (0.730, 0.9623, 0.720, 0.9502),
+        (0.825, 0.9662, 0.812, 0.9500),
+        (0.900, 0.9668, 0.873, 0.9485),
+        (0.953, 0.9645, 0.906, 0.9455),
+        (0.986, 0.9572, 0.929, 0.9385),
+        (1.006, 0.9430, 0.946, 0.9270),
+        (1.018, 0.9220, 0.957, 0.9130),
+        (1.026, 0.9000, 0.9635, 0.8980),
+        (1.032, 0.8760, 0.968, 0.8800),
+        (1.0355, 0.8550, 0.9705, 0.8660),
+        (1.037, 0.8362, 0.9715, 0.8562),
     ]
-    sections = [(i, *r) for i, r in enumerate(guide)]
+    foot = [
+        (1.037, 0.8362, 0.9715, 0.8562),
+        (0.985, 0.8364, 0.945, 0.8562),
+        (0.900, 0.8375, 0.880, 0.8562),
+        (0.800, 0.8388, 0.790, 0.8561),
+        (0.752, 0.8397, 0.734, 0.8559),
+        (0.728, 0.8455, 0.716, 0.8557),
+        (0.713, 0.8553, 0.713, 0.8555),
+    ]
 
-    def arc(t, v, lift):
-        u, z, a, b = _curve(sections, t * (len(sections) - 1))
-        return lamp(_mix(u, a, v), _mix(z, b, v), lift)
+    def guide(path, v0, v1, lift, n=1):
+        rows = [(i, *r) for i, r in enumerate(path)]
+        span = len(path) - 1
+        out = []
+        for t in _steps(3 * span):
+            u, z, a, b = _curve(rows, t * span)
+            out.append(
+                [
+                    lamp(_mix(u, a, v), _mix(z, b, v), lift)
+                    for v in (_mix(v0, v1, w) for w in _steps(n))
+                ]
+            )
+        return out
 
-    for mat, lo, hi, h in [
-        ("red", -0.16, 1.24, 0.006),
-        ("tail", 0.032, 0.884, 0.008),
-        ("lightpipe", 0.267, 0.65, 0.0089),
-    ]:
-        _grid(
-            m,
-            mat,
-            [
-                [arc(t, _mix(lo, hi, v), h - 0.0011 * (v - 0.5) ** 2) for v in (0, 0.5, 1)]
-                for t in _steps(62)
-            ],
-            s < 0,
-        )
-    _line(m, "reflector", [arc(0.575 * t, 1.28, 0.0078) for t in _steps(37)], 0.0026)
-    _line(m, "marker", [arc(0.61 * t, 1.14, 0.007) for t in _steps(37)], 0.00225)
-    # Thin clear outer shield over the running light. The fixed wing is a
-    # separate panel and the moving charge cap stays on its own hinge.
-    for path, a, b, n in ((upper, 0.501, 1.012, 33), (lower, 0.705, 0.966, 16)):
-        _grid(
-            m,
-            "lens",
-            [
-                [lamp(u, _mix(*_curve(path, u), v), 0.011) for v in _steps(5)]
-                for t in _steps(n)
-                for u in [_mix(a, b, t)]
-            ],
-            s > 0,
-        )
-    _line(
-        m,
-        "black",
-        [lamp(_CUT - 0.008 + 0.003 * (1 - t), 0.824 + 0.156 * t, 0.004) for t in _steps(10)],
-        0.002,
-    )
+    # The core of the light is offset towards the outer edge. Step the
+    # emission finely across the guide so it reads as one soft gradient.
+    glow = ("tail", "ember", "flame", "blaze", "core")
+    edges = (0, 0.05, 0.11, 0.18, 0.27, 0.50, 0.62, 0.74, 0.86, 1)
+    for path in (upright, foot):
+        # Smoked diffuser inside the light, then the red-tinted cover around it.
+        for material, v0, v1, lift in [("smoke", 1.0, 1.62, 0.0042), ("tint", -0.30, 0, 0.0042)]:
+            if path is upright or material == "tint":
+                _grid(m, material, guide(path, v0, v1, lift, 2), s < 0)
+        for i, (v0, v1) in enumerate(itertools.pairwise(edges)):
+            level = glow[min(i, 8 - i)]
+            _grid(m, level, guide(path, v0, v1, 0.0055), s < 0)
+    _line(m, "bezel", [r[0] for r in guide(upright, 1.66, 1.66, 0.005)], 0.0016)
+    # Clear outer cover, flush with the paint around it.
+    housing("lens", 0.0085, 1.034)
     if s == 1:
         _inlet(m, lamp)
     marker = [
-        (1.058, 0.929, 0.931),
-        (1.086, 0.898, 0.930),
-        (1.165, 0.898, 0.930),
-        (1.231, 0.932, 0.934),
+        (1.066, 0.8925, 0.9238),
+        (1.221, 0.8925, 0.9246),
+        (1.280, 0.9246, 0.9250),
     ]
+    raised = 0.0085 if s == 1 else 0.0045
     _grid(
         m,
         "marker",
         [
-            [lamp(u, _mix(*_curve(marker, u), v), 0.011 if s == 1 else 0.006) for v in [0, 0.5, 1]]
-            for t in _steps(16)
-            for u in [_mix(1.058, 1.225, t)]
+            [
+                lamp(u, _lerp(marker[k][1:], marker[k + 1][1:], t)[v], raised)
+                for v in (0, 1)
+                for u in [_mix(marker[k][0], marker[k + 1][0], t)]
+            ]
+            for k, n in ((0, 12), (1, 5))
+            for t in _steps(n)[k:]
         ],
         s > 0,
     )
-    # Rows of facets in the red reflex reflector, on the moving panel at left.
-    for i in range(14):
-        a = 1.070 + i * 0.0101
-
-        def rib(j, v, a=a):
-            u = a + 0.006 * j
-            return lamp(
-                u,
-                _mix(*_curve(marker, u), v),
-                (0.0113 if s == 1 else 0.0064) + 0.00075 * sin(pi * j),
-            )
-
-        _grid(m, "prism", [[rib(t, v) for v in (0.14, 0.76)] for t in (0, 0.5, 1)], s > 0)
     m.node = "Body"
-    cut = [
-        (0.769, 0.831),
-        (0.741, 0.732),
-        (0.718, 0.69),
-        (0.688, 0.664),
-        (0.645, 0.651),
-        (0.530, 0.644),
-        (0, 0.64),
-    ]
-    _line(
-        m,
-        "gap",
-        [
-            lamp(_mix(a, b, t), _mix(c, d, t), 0.002)
-            for (a, c), (b, d) in itertools.pairwise(cut)
-            for t in _steps(9)[:-1]
-        ]
-        + [lamp(0, 0.64, 0.002)],
-        0.0013,
-    )
-    # Boot and quarter panel parting lines and the bumper end return.
-    boot = [
-        (0, -2.3, 0),
-        (0.045, -2.269, 0.20),
-        (0.105, -2.216, 0.40),
-        (0.176, -2.133, 0.60),
-        (0.255, -2.048, 0.80),
-        (0.37, -1.96, 1),
-        (0.57, -1.855, 1.20),
-        (0.73, -1.763, 1.30),
-        (1, -1.588, 1.416),
-    ]
-    shut = [lamp(_CUT, 0.983, 0.002)]
-    for u in _steps(38):
-        x, t = _curve(boot, u)
-        shut.append(_flank(x, t, s, 0.0018) if t < 1 else _pillar(x, t - 1, s, 0.0018))
-    shut.append(_pane(-1.588, 1, s, 0.002))
-    _line(m, "gap", shut, 0.00175)
 
-    panel = [
-        (-2.30, 0.827),
-        (-2.247, 0.699),
-        (-2.213, 0.647),
-        (-2.167, 0.623),
-        (-2.045, 0.616),
-        (-1.831, 0.598),
-        (-1.661, 0.584),
-    ]
-    _line(
-        m,
-        "gap",
+    # A satin frame rolls out of the bumper around the diffuser and runs
+    # down to a blade at either end. Follow the outline in metres so that
+    # the frame keeps its width where it turns from the top into the side.
+    outline = sections(
         [
-            _side(x, _curve(panel, x)[0], s, 0.0015)
-            for t in _steps(47)
-            for x in [_mix(-2.3, -1.661, t)]
-        ],
-        0.00096,
+            (0, 0, 0.4240),
+            (1, 0.30, 0.4232),
+            (2, 0.54, 0.4185),
+            (3, 0.66, 0.4120),
+            (4, 0.735, 0.3980),
+            (5, 0.790, 0.3650),
+            (6, 0.830, 0.3180),
+            (7, 0.866, 0.2600),
+            (8, 0.895, 0.2080),
+        ]
     )
-    if s < 0:
-        _line(
-            m,
-            "gap",
+    scale = 0.85
+    frame = []
+    for i in _steps(44):
+        u, z = outline(8 * i)
+        a, b = outline(8 * i - 0.01), outline(8 * i + 0.01)
+        du, dz = scale * (b[0] - a[0]), b[1] - a[1]
+        k = hypot(du, dz)
+        width = 1 - 0.45 * _ramp((i - 0.72) / 0.28)
+        frame.append(
             [
-                _end(s * (0.590 + 0.037 * cos(2 * pi * t)), 0.465 + 0.031 * sin(2 * pi * t), 0.0014)
-                for t in _steps(32)
+                lamp(max(0, u + d * width * dz / k / scale), z - d * width * du / k, lift)
+                for d, lift in [
+                    (0, -0.001),
+                    (0.0012, 0.008),
+                    (0.004, 0.014),
+                    (0.009, 0.0165),
+                    (0.015, 0.0155),
+                    (0.019, 0.012),
+                    (0.0205, 0.003),
+                ]
+            ]
+        )
+    _grid(m, "trim", frame, s < 0)
+
+    # Matt centre panel and the shelf along its foot, raised in the middle.
+    def shelf(u):
+        return _curve(
+            [
+                (0, 0.4100, 0.2720, 0.2490),
+                (0.27, 0.4095, 0.2712, 0.2478),
+                (0.35, 0.4090, 0.2575, 0.2270),
+                (0.42, 0.4080, 0.2480, 0.2150),
+                (0.60, 0.4035, 0.2465, 0.2165),
+                (0.70, 0.3930, 0.2440, 0.2220),
+                (0.765, 0.3700, 0.2410, 0.2265),
+                (0.810, 0.3300, 0.2380, 0.2270),
+                (0.846, 0.2750, 0.2345, 0.2240),
+                (0.872, 0.2400, 0.2320, 0.2200),
             ],
-            0.00079,
+            u,
         )
 
-    # Black valance rolls underneath the bumper. Reflectors are recessed in
-    # their own perimeter reveal below the upper chrome-free edge.
-    def skirt(t, v, lift=0.006):
-        h = _curve(
+    stations = [0.872 * t for t in _steps(40)]
+    panel, step = [], []
+    for u in stations:
+        top, high, low = shelf(u)
+        reach = 1 - 0.75 * _ramp((u - 0.70) / 0.172)
+        panel.append([lamp(u, _mix(top, high + 0.004, v), 0.004) for v in _steps(4)])
+        step.append(
             [
-                (0, 0.41),
-                (0.37, 0.408),
-                (0.59, 0.404),
-                (0.68, 0.401),
-                (0.72, 0.395),
-                (0.75, 0.385),
-                (0.78, 0.365),
-                (0.810, 0.332),
-                (0.841, 0.292),
-                (0.873, 0.25),
-                (0.913, 0.213),
-                (0.93, 0.207),
-            ],
-            t,
-        )[0]
-        base = 0.23 - 0.017 * _ramp((t - 0.275) / 0.154) - 0.011 * _ramp((t - 0.75) / 0.16)
-        p = lamp(t, _mix(base, h, v), lift)
-        f = (1 - v) ** 2
-        return p[0] - 0.004 * f, p[1] + s * 0.001 * f * _ramp((t - 0.38) / 0.58), p[2]
-
-    arc = [0.93 * t for t in _steps(55)]
-    _grid(m, "trim", [[skirt(t, v) for v in _steps(5)] for t in arc], s > 0)
-
-    # A narrow rolled edge turns down from the black valance at both corners.
-    _line(m, "trim", [skirt(q, 1, 0.008) for q in arc], 0.0045)
+                lamp(u, z, lift)
+                for z, lift in [
+                    (high + 0.004, 0.004),
+                    (high + 0.0008, 0.008),
+                    (high, 0.012 + 0.012 * reach),
+                    (high - 0.003, 0.014 + 0.018 * reach),
+                    (_mix(high, low, 0.6), 0.014 + 0.020 * reach),
+                    (low + 0.003, 0.012 + 0.019 * reach),
+                    (low, 0.010 + 0.013 * reach),
+                    (low + 0.004, -0.045),
+                ]
+            ]
+        )
+    _grid(m, "satin", panel, s < 0)
+    _grid(m, "trim", step, s < 0)
 
     # The lower return is visible between the tyre and the vertical end
     # of the diffuser, with a rounded corner where the two panels join.
@@ -2390,26 +2496,44 @@ def _rear(m, s):
         ]
 
     _grid(m, "trim", [return_lip(0.90 + 0.45 * t) for t in _steps(33)], s < 0)
-    for mat, h, a, b in [("black", 0.010, 0.394, 0.770), ("marker", 0.012, 0.427, 0.738)]:
-
-        def reflector(t, v, a=a, b=b, h=h, mat=mat):
-            q = _mix(a, b, t) + 0.042 * (1 - t) ** 4 * (1 - v)
-            return lamp(
-                q,
-                0.362
-                - 0.009 * int(mat == "black")
-                + (0.017 + 0.014 * int(mat == "black")) * v
-                + 0.004 * t,
-                h,
-            )
-
-        _grid(m, mat, [[reflector(t, v) for v in (0, 0.5, 1)] for t in _steps(22)], s > 0)
-
-    def fin(t, v):
-        height = 0.233 - 0.019 * _ramp((t - 0.29) / 0.151) - 0.010 * t**4
-        return lamp(t * 0.919, height + v * 0.021, 0.008 + 0.024 * sin(v * pi))
-
-    _grid(m, "black", [[fin(t, v) for v in _steps(5)] for t in _steps(45)], s > 0)
+    # Reflex reflector in a glossy housing that tapers towards the plate.
+    for mat, lift, rows in [
+        (
+            "bezel",
+            0.0065,
+            [
+                (0.386, 0.391, 0.392),
+                (0.462, 0.3525, 0.3925),
+                (0.66, 0.3525, 0.389),
+                (0.722, 0.357, 0.376),
+            ],
+        ),
+        (
+            "marker",
+            0.0085,
+            [
+                (0.396, 0.389, 0.390),
+                (0.446, 0.3715, 0.390),
+                (0.66, 0.3700, 0.3865),
+                (0.706, 0.3755, 0.3765),
+            ],
+        ),
+    ]:
+        _grid(
+            m,
+            mat,
+            [
+                [
+                    lamp(
+                        _mix(a[0], b[0], t), _mix(_mix(a[1], b[1], t), _mix(a[2], b[2], t), v), lift
+                    )
+                    for v in (0, 1)
+                ]
+                for a, b in itertools.pairwise(rows)
+                for t in _steps(8)
+            ],
+            s > 0,
+        )
 
 
 def _inscription(m, material, point, width, height, pitch):
@@ -2443,28 +2567,52 @@ def _inscription(m, material, point, width, height, pitch):
 
 
 def _dual_motor(m):
-    # Stamped rear badge on the Long Range AWD. Millimetre-scale strokes.
+    """Chromed rear badge of the Long Range car, cut from broad flat strokes."""
+    # Left edge and strokes in millimetres on an 11 mm cap height.
+    bowl = [(8, 1.4), (12.4, 1.4), (14.6, 3.4), (14.6, 7.6), (12.4, 9.6), (3, 9.6)]
+    ring = [(5, 1.4), (12, 1.4), (15.2, 3.6), (15.2, 7.4), (12, 9.6), (5, 9.6), (1.6, 7.4)]
     letters = {
-        "D": [[(0, 0), (0, 10), (8, 10), (11, 8), (12, 5), (11, 2), (8, 0), (0, 0)]],
-        "U": [[(0, 10), (0, 3), (2, 0), (9, 0), (11, 3), (11, 10)]],
-        "A": [[(0, 0), (6, 10), (12, 0)], [(2, 3), (10, 3)]],
-        "L": [[(0, 10), (0, 0), (10, 0)]],
-        "M": [[(0, 0), (0, 10), (6, 3), (12, 10), (12, 0)]],
-        "O": [[(0, 3), (0, 7), (3, 10), (9, 10), (12, 7), (12, 3), (9, 0), (3, 0), (0, 3)]],
-        "T": [[(0, 10), (12, 10)], [(6, 10), (6, 0)]],
-        "R": [[(0, 0), (0, 10), (9, 10), (11, 8), (11, 6), (9, 4), (0, 4)], [(7, 4), (12, 0)]],
+        "D": [[(1.4, 9.6), (1.4, 1.4), *bowl]],
+        "U": [[(1.4, 11), (1.4, 3.6), (4, 1.4), (11.6, 1.4), (14.2, 3.6), (14.2, 11)]],
+        "A": [[(1.2, 0), (8.2, 10), (15.2, 0)], [(4.6, 2.9), (11.8, 2.9)]],
+        "L": [[(1.4, 11), (1.4, 1.4), (12.6, 1.4)]],
+        "M": [[(1.4, 0), (1.4, 9.2), (8.6, 2.6), (15.8, 9.2), (15.8, 0)]],
+        "O": [[*ring, (1.6, 3.6), (5, 1.4), (12, 1.4)]],
+        "T": [[(0, 9.6), (15, 9.6)], [(7.5, 9.6), (7.5, 0)]],
+        "R": [
+            [(1.4, 0), (1.4, 9.6), (11.6, 9.6), (13.8, 8.2), (13.8, 6), (11.6, 4.4), (2, 4.4)],
+            [(8.4, 4.4), (14.6, 0)],
+        ],
     }
-    for i, letter in enumerate("DUAL MOTOR"):
-        for stroke in letters.get(letter, []):
-            _line(
-                m,
-                "badge",
-                [
-                    _end(-0.442 - (17 * i + x) * 0.00136, 0.710 + y * 0.00115, 0.0022)
-                    for x, y in stroke
-                ],
-                0.0010,
-            )
+    starts = (0, 18, 33.5, 55.5, 77, 97, 114, 129, 147.5)
+    across = spline([(_tail(q, 0.718)[1], q) for q in _steps(40)[:33]])
+
+    def at(x, y, lift):
+        return _end(-across(0.356 + 0.001 * x * 1.05), 0.712 + 0.001 * y, lift)
+
+    for start, letter in zip(starts, "DUALMOTOR"):
+        for stroke in letters[letter]:
+            _ribbon(m, "badge", [(start + x, y) for x, y in stroke], 1.35, at)
+
+
+def _ribbon(m, material, path, half, at):
+    """Raise a flat stroke of constant width from the surface, mitred at its corners."""
+    left, right = [], []
+    for i, (x, y) in enumerate(path):
+        (a, b), (c, d) = path[max(0, i - 1)], path[min(len(path) - 1, i + 1)]
+        u, v = (x - a, y - b), (c - x, d - y)
+        k, n = hypot(*u) or 1, hypot(*v) or 1
+        u, v = (u[0] / k, u[1] / k), (v[0] / n, v[1] / n)
+        nx, ny = -(u[1] + v[1]), u[0] + v[0]
+        size = nx * nx + ny * ny
+        # One unit direction at the ends, the sum of two at a corner.
+        ends = i in (0, len(path) - 1)
+        reach = half if ends else min(2 * half / max(size, 1e-6), 2.2 * half / size**0.5)
+        left.append((x + nx * reach, y + ny * reach))
+        right.append((x - nx * reach, y - ny * reach))
+    rows = [[at(*a, 0), at(*a, 0.0011), at(*b, 0.0011), at(*b, 0)] for a, b in zip(left, right)]
+    for j in range(3):
+        _grid(m, material, [row[j : j + 2] for row in rows], True)
 
 
 def _plate(m, e):
@@ -2473,7 +2621,7 @@ def _plate(m, e):
     def pt(u, v, h=0):
         if e == 1:
             return 2.368 - 0.08 * v + h, u, 0.417 + v
-        return -2.296 + 0.129 * v - h, -u, 0.766 + v
+        return -2.270 + 0.24 * v - h, -u, 0.764 + v
 
     def border(w, height, r, h):
         return [
@@ -2484,7 +2632,7 @@ def _plate(m, e):
         ]
 
     for mat, w, height, r, h, d in [
-        ("trim", 0.339, 0.175, 0.019, -0.004, 0.024),
+        ("trim", 0.325, 0.160, 0.015, -0.004, 0.024),
         ("plate", 0.331, 0.166, 0.017, 0, 0.004),
     ]:
         rows = [
@@ -2502,11 +2650,11 @@ def _plate(m, e):
         m.box("trim", (2.313, 0, 0.403), (0.074, 0.263, 0.119))
         _inscription(m, "black", lambda u, v: pt(u, v, 0.0007), 0.037, 0.032, 0.054)
     else:
-        m.box("trim", (-2.296, -0.048, 0.871), (0.024, 0.027, 0.014))
-        m.ellipsoid("black", (-2.306, -0.048, 0.865), (0.008, 0.011, 0.007), 12, 6)
+        m.box("trim", (-2.262, 0.048, 0.871), (0.024, 0.027, 0.014))
+        m.ellipsoid("black", (-2.270, 0.048, 0.865), (0.008, 0.011, 0.007), 12, 6)
         for s in (-1, 1):
-            m.box("trim", (-2.302, s * 0.114, 0.870), (0.021, 0.038, 0.013))
-            m.box("plate_led", (-2.303, s * 0.114, 0.863), (0.011, 0.030, 0.002))
+            m.box("trim", (-2.264, s * 0.114, 0.870), (0.021, 0.038, 0.013))
+            m.box("plate_led", (-2.265, s * 0.114, 0.863), (0.011, 0.030, 0.002))
 
 
 def _emblem(m, crest, material, depth):
@@ -2561,10 +2709,10 @@ def _badges(m):
     _emblem(m, crest, "badge", 0.004)
 
     def letter(u, v):
-        z = 0.942 + v
-        return _end(-u / _side(-_END, z, 1)[1], z, 0.003)
+        z = 0.941 + v
+        return _end(-u / _tail(0.42, z)[1] * 0.42, z, 0.002)
 
-    _inscription(m, "badge", letter, 0.021, 0.018, 0.116)
+    _inscription(m, "badge", letter, 0.0215, 0.0155, 0.1185)
     m.node = "Steering_Wheel_Spatial"
     _inscription(
         m,
@@ -2595,5 +2743,6 @@ def build(m):
     for s in (-1, 1):
         _doors(m, s)
         _rear(m, s)
+    _tail_seams(m)
     cabin.build(m)
     _badges(m)
