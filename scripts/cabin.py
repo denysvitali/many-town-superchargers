@@ -1,6 +1,6 @@
 """Vehicle interiors visible through the glazing, in body coordinates (+X forward)."""
 
-from math import copysign, cos, sin, tau
+from math import copysign, cos, floor, sin, tau
 
 
 def _loft(m, material, rows):
@@ -19,6 +19,23 @@ def _loft(m, material, rows):
 
 def _power(u, p):
     return copysign(abs(u) ** p, u)
+
+
+def _seam(m, rows, path, radius=0.0014):
+    """Piping along (row, column) positions on a lofted surface."""
+    n = len(rows[0])
+
+    def at(row, column):
+        i = min(int(row), len(rows) - 2)
+        j = floor(column)
+        u, v = row - i, column - j
+        a, b, c, d = (rows[k][q % n] for k in (i, i + 1) for q in (j, j + 1))
+        return [
+            (1 - u) * ((1 - v) * p + v * q) + u * ((1 - v) * w + v * z)
+            for p, q, w, z in zip(a, b, c, d)
+        ]
+
+    m.tube("trim", [at(*p) for p in path], radius, 3)
 
 
 def _seat(m, x, y, bottom, scale, finish):
@@ -40,46 +57,52 @@ def _seat(m, x, y, bottom, scale, finish):
                 )
             rows.append(row)
         _loft(m, finish, rows)
-        # Seams run up both sides of the central upholstery insert.
-        for j in (-3, 3):
-            m.tube("trim", [row[j] for row in rows[1:-1]], 0.0014, 3)
         return rows
 
     back = shell(
         [
-            (0.012, 0.067, 0.21, 0, 0),
-            (0.125, 0.085, 0.221, 0.019, 0.085),
-            (0.27, 0.074, 0.228, 0.061, 0.112),
-            (0.392, 0.067, 0.224, 0.102, 0.078),
-            (0.478, 0.061, 0.212, 0.124, 0.036),
-            (0.532, 0.054, 0.187, 0.137, 0.012),
-            (0.566, 0.045, 0.148, 0.145, 0),
-            (0.582, 0.03, 0.098, 0.149, 0),
+            (0.012, 0.067, 0.205, 0, 0),
+            (0.11, 0.085, 0.222, 0.016, 0.085),
+            (0.24, 0.076, 0.232, 0.052, 0.115),
+            (0.37, 0.068, 0.232, 0.095, 0.085),
+            (0.47, 0.061, 0.228, 0.122, 0.036),
+            (0.534, 0.054, 0.205, 0.137, 0.012),
+            (0.584, 0.044, 0.172, 0.147, 0),
+            (0.606, 0.032, 0.136, 0.151, 0),
+            (0.615, 0.018, 0.09, 0.153, 0),
         ]
     )
-    m.tube("trim", back[2][-3:] + back[2][:4], 0.0016, 3)
-    shell(
+    # An arched insert over the lumbar panel, inside the shoulder yoke.
+    arch = [(0.3, 1.35), (1.8, 1.35), (2.6, 2.05), (3.05, 1.7), (3.35, 0.9)]
+    yoke = [(2.6, 2.05), (3.4, 3.2), (4.2, 3.2), (5, 2.2), (5.4, 1.2)]
+    for half in (arch, yoke):
+        _seam(m, back, [*half, *((row, -i) for row, i in half[::-1])])
+    _seam(m, back, [(1.85, i) for i in (-1.35, 0, 1.35)])
+    # Wide at the base, tapering to a rounded crown.
+    head = shell(
         [
-            (0.555, 0.034, 0.07, 0.135, 0),
-            (0.568, 0.05, 0.084, 0.137, 0),
-            (0.61, 0.059, 0.093, 0.143, 0),
-            (0.68, 0.057, 0.092, 0.154, 0),
-            (0.742, 0.05, 0.083, 0.164, 0),
-            (0.782, 0.04, 0.068, 0.17, 0),
-            (0.802, 0.026, 0.046, 0.172, 0),
-            (0.809, 0.01, 0.02, 0.173, 0),
+            (0.582, 0.036, 0.074, 0.13, 0),
+            (0.594, 0.052, 0.095, 0.133, 0),
+            (0.628, 0.059, 0.105, 0.14, 0),
+            (0.685, 0.057, 0.1, 0.151, 0),
+            (0.74, 0.05, 0.088, 0.162, 0),
+            (0.778, 0.04, 0.073, 0.169, 0),
+            (0.8, 0.026, 0.051, 0.172, 0),
+            (0.809, 0.01, 0.025, 0.173, 0),
         ]
     )
+    for s in (-1, 1):
+        _seam(m, head, [(i, 2.3 * s) for i in range(1, 7)])
     # The cushion is one shell. Its side bolsters run into the front roll.
     rows = []
     for dx, width, top, bolster in [
         (-0.03, 0.205, 0.055, 0.02),
         (0.09, 0.232, 0.066, 0.045),
-        (0.25, 0.243, 0.068, 0.043),
-        (0.39, 0.241, 0.08, 0.026),
-        (0.47, 0.231, 0.073, 0.008),
-        (0.503, 0.217, 0.042, 0),
-        (0.512, 0.205, -0.005, 0),
+        (0.25, 0.247, 0.068, 0.043),
+        (0.39, 0.25, 0.08, 0.026),
+        (0.465, 0.238, 0.075, 0.008),
+        (0.503, 0.21, 0.046, 0),
+        (0.512, 0.185, 0.0, 0),
     ]:
         half = [(1, -0.055), (0.975, bolster * 0.6 - 0.018), (0.89, bolster)]
         half += [(0.75, bolster * 0.55), (0.62, 0)]
@@ -90,7 +113,9 @@ def _seat(m, x, y, bottom, scale, finish):
         )
     _loft(m, finish, rows)
     for j in (4, 7):
-        m.tube("trim", [row[j] for row in rows[1:-1]], 0.0014, 3)
+        _seam(m, rows, [(i, j) for i in range(1, 5)])
+    for i in (2, 3):
+        _seam(m, rows, [(i, j) for j in range(4, 8)])
 
 
 def _cybercab(m):
@@ -433,7 +458,7 @@ def _dash(m):
                 for q, d in ((0.55, 0.0008), (0.565, 0.002), (0.708, 0.002), (0.72, 0.0008))
             ]
         )
-    for material, rows in [("leather", cowl), ("duct", slot)]:
+    for material, rows in [("interior", cowl), ("duct", slot)]:
         n = len(rows[0])
         m.mesh(
             material,
@@ -444,9 +469,9 @@ def _dash(m):
     fascia("black", [(0.637, 0.845), (0.644, 0.877), (0.696, 0.877), (0.696, 0.845)])
     fascia("leather", [(0.639, 0.813), (0.637, 0.844), (0.695, 0.851), (0.695, 0.784)])
     m.tube(
-        "brushed",
+        "carrier",
         [
-            (0.79 - 0.055 * (i / 8) ** 2, 0.729 * i / 8, 0.949 - 0.022 * (i / 8) ** 2)
+            (0.79 - 0.055 * (i / 8) ** 2, 0.729 * i / 8, 0.9465 - 0.022 * (i / 8) ** 2)
             for i in range(-8, 9)
         ],
         0.003,
@@ -459,16 +484,27 @@ def _dash(m):
     _panel(m, "carrier", (0.570, 0, 0.901), (0.347, 0.220, 0.018), 0.012, tilt=0.108)
     _panel(m, "interior", (0.583, 0, 0.901), (0.334, 0.204, 0.008), 0.011, tilt=0.108)
     _panel(m, "display", (0.568, 0, 0.901), (0.340, 0.213, 0.003), 0.009, tilt=0.108)
-    m.box("trim", (0.09, 0, 0.46), (0.751, 0.235, 0.244))
+    # The cup holders sit in a gap between the armrest bin and the phone tray.
+    for front, aft, top in ((0.4655, 0.24, 0.582), (0.24, 0.11, 0.5), (0.11, -0.2855, 0.582)):
+        m.box("trim", ((front + aft) / 2, 0, (top + 0.338) / 2), (front - aft, 0.235, top - 0.338))
+    for s in (-1, 1):
+        m.box("trim", (0.175, s * 0.1165, 0.54), (0.13, 0.002, 0.084))
     _pad(m, "leather", (-0.063, 0, 0.605), (0.319, 0.229, 0.06), 0.03)
     _pad(m, "fabric", (0.351, 0, 0.588), (0.19, 0.216, 0.016), 0.012)
     m.box("brushed", (0.25, 0, 0.588), (0.012, 0.216, 0.014))
-    for y in (-0.05, 0.05):
-        ring = [
-            (0.175 + 0.042 * cos(i * tau / 20), y + 0.042 * sin(i * tau / 20)) for i in range(20)
-        ]
-        m.mesh("duct", [(*p, 0.5835) for p in ring], [tuple(range(20))])
-        m.tube("brushed", [(*p, 0.584) for p in [*ring, ring[0]]], 0.0022, 6)
+    for y in (-0.05875, 0.05875):
+        angles = [i * tau / 24 for i in range(24)]
+        ring = [(0.175 + 0.045 * cos(a), y + 0.045 * sin(a)) for a in angles]
+        edge = []
+        for a in angles:
+            reach = min(0.065 / max(abs(cos(a)), 1e-9), 0.05875 / max(abs(sin(a)), 1e-9))
+            edge.append((0.175 + reach * cos(a), y + reach * sin(a)))
+        lid = [(*p, 0.582) for p in [*edge, *ring]]
+        m.mesh("trim", lid, [(i, (i + 1) % 24, 24 + (i + 1) % 24, 24 + i) for i in range(24)])
+        well = [(*p, z) for z in (0.582, 0.502) for p in ring]
+        m.mesh("duct", well, [(i, (i + 1) % 24, 24 + (i + 1) % 24, 24 + i) for i in range(24)])
+        m.mesh("duct", well[24:], [tuple(range(24))])
+        m.tube("brushed", [(*p, 0.5825) for p in [*ring, ring[0]]], 0.0022, 4)
     _panel(m, "trim", (0.444, 0, 0.689), (0.242, 0.233, 0.057), 0.016, tilt=0.36)
     _panel(m, "rubber", (0.441, 0, 0.689), (0.211, 0.202, 0.012), 0.012, tilt=0.36)
 
@@ -666,7 +702,10 @@ def _bench(m):
                 ]
             )
         _loft(m, "seats", back)
-        m.tube("trim", [row[2 * side] for row in back[1:-1]], 0.0016, 5)
+        # The same arched insert as the front seats.
+        arch = [(0.2, 0.95), (1.1, 0.95), (1.6, 1.4), (2.0, 1.1), (2.3, 0.6)]
+        _seam(m, back, [*arch, *((row, -i) for row, i in arch[::-1])])
+        _seam(m, back, [(1.15, i) for i in (-0.95, 0, 0.95)])
         m.tube(
             "interior",
             [
@@ -700,7 +739,7 @@ def _bench(m):
         )
     _loft(m, "interior", shelf)
     for y in (-0.352, 0, 0.352):
-        width = 0.111 if y else 0.092
+        width = 0.111 if y else 0.1
         top = 1.262 if y else 1.2
         shape = [
             (1.039, 0.058, 0.77),
