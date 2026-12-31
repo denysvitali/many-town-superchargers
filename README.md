@@ -26,6 +26,8 @@ Keep the feed, derived inventory, point map and per-site deltas local. No redist
 
 ## Regional evidence
 
+The [first 32-country audit](regional.md) found 1,753 candidate points at 134 sites. Of these, 29 sites with 323 points matched by identifier and count. There were 105 sites flagged for review and 102 additional points withheld. Passing those checks does not establish the generation, orientation or wiring of a specific pedestal.
+
 The [regional workflow](.github/workflows/regional.yml) processes all 32 countries monthly, two downloads at a time. It keeps only the small OSM point extracts, a country audit, source registry and checksums. Overlapping extracts use the latest OSM node version. A conflicting observation at the same version stops the join. The resulting OSM data is available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 
 After building the index, run either of these from the repository root.

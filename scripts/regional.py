@@ -259,8 +259,13 @@ def join(folder, inputs):
             "rejected": rejected,
         },
     )
+    clean = [site for site in joined.values() if not site["review"]]
     report = [
         "# Regional point audit",
+        "",
+        f"{len(sources)} regional extracts. Supercharge.info feed SHA-256 `{inventory['sha256']}`.",
+        "",
+        f"{len(clean)} sites with {sum(len(site['posts']) for site in clean)} points matched by both ID and capacity. One site can have several review reasons.",
         "",
         "Zero means no match in the listed extracts. An unprocessed region can also have zero.",
         "",
