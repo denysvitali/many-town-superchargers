@@ -367,6 +367,42 @@ class Vehicles(unittest.TestCase):
         self.assertAlmostEqual(boxes["sunroof"]["max"][1], 1.440, delta=0.001)
         self.assertAlmostEqual(boxes["black"]["min"][1], 0.138, delta=0.001)
 
+    def test_official_dimensions(self):
+        # Model 3 Owner's Manual 2024+, Dimensions, rear-wheel drive / long range:
+        # length 4720, width 2089 with and 1850 without mirrors, height 1440,
+        # wheelbase 2875, overhangs 868 and 977, clearance 138, tracks 1584 mm.
+        # https://www.tesla.com/ownersmanual/model3/en_us/GUID-56562137-FC31-4110-A13C-9A9FC6657BF0.html
+        raw, doc, _ = self.exports["model3"]
+        nodes = {node["name"]: node for node in doc["nodes"]}
+        left, _, front = nodes["Wheel_LF"]["translation"]
+        right = nodes["Wheel_RF"]["translation"][0]
+        rear = nodes["Wheel_LR"]["translation"][2]
+        self.assertAlmostEqual(rear - front, 2.875, delta=0.002)
+        self.assertAlmostEqual(right - left, 1.584, delta=0.002)
+        # Paint only for the length, since the registration plate does not count.
+        glb = Glb(raw)
+        parts = {
+            doc["materials"][part["material"]]["name"]: [
+                (-z, -x, y) for x, y, z in glb.read(part["attributes"]["POSITION"])
+            ]
+            for part in doc["meshes"][nodes["Body"]["mesh"]]["primitives"]
+        }
+        paint = parts["model3"]
+        self.assertAlmostEqual(max(x for x, _, _ in paint) + front, 0.868, delta=0.008)
+        self.assertAlmostEqual(-min(x for x, _, _ in paint) - rear, 0.977, delta=0.008)
+        # Everything outboard of the door skin above the sill is the mirrors.
+        flank = [y for x, y, z in paint if not 0.5 < x < 0.85 or z < 0.9]
+        self.assertAlmostEqual(max(flank) - min(flank), 1.850, delta=0.008)
+        wide = [y for points in parts.values() for _, y, _ in points]
+        self.assertAlmostEqual(max(wide) - min(wide), 2.089, delta=0.005)
+        height = [z for points in parts.values() for _, _, z in points]
+        self.assertAlmostEqual(max(height), 1.440, delta=0.003)
+        self.assertAlmostEqual(min(height), 0.138, delta=0.002)
+        # The battery is level and spans the floor between the axles.
+        floor = [(x, y) for points in parts.values() for x, y, z in points if 0.136 < z < 0.143]
+        self.assertGreater(max(x for x, _ in floor) - min(x for x, _ in floor), 2.0)
+        self.assertGreater(max(y for _, y in floor) - min(y for _, y in floor), 1.4)
+
     def test_display_cab(self):
         # Regression bounds for the photographed gold show car. The wheelbase
         # and rolling radii are estimates, independent of production revisions.

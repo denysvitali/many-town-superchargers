@@ -456,8 +456,8 @@ def _flank(x, t, s, lift=0):
     z = _mix(shoulder, belt, t)
     if x < 0.15:
         a, w, _ = _side(x, shoulder, 1)
-        k = 0.27 + 0.19 * _ramp((-x - 0.32) / 0.65) - 0.36 * _ramp((-x - 1.08) / 0.27)
-        k = _mix(k, 0.91, _ramp((-x - 1.46) / 0.49))
+        # Flatten steadily from the rounded door shoulder to the boot.
+        k = 0.27 + 0.13 * _ramp((-x - 0.32) / 0.65) + 0.45 * _ramp((-x - 1.05) / 0.85)
         y = _mix(w, yb, k * t + (1 - k) * t * t)
         px = _mix(a, _deck(x)[0] if x < -1.72 else x, t * t)
         return px, s * (y + lift), z
@@ -473,16 +473,16 @@ _PANE=[
  (-1.561,1.145,1.181,.653,.625),
  (-1.478,1.110,1.208,.692,.621),
  (-1.336,1.076,1.247,.733,.621),
- (-1.168,1.043,1.284,.763,.622),
- (-.95,1.018,1.326,.781,.624),
- (-.671,.999,1.356,.791,.629),
- (-.417,.982,1.364,.795,.636),
- (-.211,.966,1.353,.796,.643),
- (.045,.949,1.313,.795,.656),
- (.267,.937,1.251,.794,.676),
- (.477,.930,1.168,.794,.702),
- (.702,.926,1.057,.793,.742),
- (.834,.924,.981,.791,.769),
+ (-1.168,1.043,1.284,.763,.625),
+ (-.95,1.018,1.326,.781,.630),
+ (-.671,.999,1.356,.791,.638),
+ (-.417,.982,1.364,.795,.648),
+ (-.211,.966,1.353,.796,.657),
+ (.045,.949,1.313,.795,.673),
+ (.267,.937,1.251,.794,.696),
+ (.477,.930,1.168,.794,.722),
+ (.702,.926,1.057,.793,.757),
+ (.834,.924,.981,.791,.776),
  (.918,.924,.925,.789,.788),
 ]
 # fmt: on
@@ -735,6 +735,43 @@ def _brow(y, z):
     return _tail((lo + hi) * 0.5, z)[0], y, z
 
 
+# Half-width of the battery between the rocker covers.
+_TRAY = 0.722
+
+
+def _underbody(m):
+    """Flat battery case with two pressed ribs, the lowest part of the car."""
+    rows = []
+    for x, rib, w, z in [
+        (-1.06, 0, 0.614, 0.177),
+        (-1.0, 0, _TRAY, 0.1415),
+        (-0.91, 0, _TRAY, 0.1415),
+        (-0.88, 0.0035, _TRAY, 0.1415),
+        (0.98, 0.0035, _TRAY, 0.1415),
+        (1.01, 0, _TRAY, 0.1415),
+        (1.10, 0, _TRAY, 0.1415),
+        (1.16, 0, 0.614, 0.177),
+    ]:
+        half = [(0, z + 0.004), (0.012, z), (0.33, z), (0.345, z - rib)]
+        half += [(0.385, z - rib), (0.40, z), (w, z)]
+        rows.append([(x, -y, h) for y, h in reversed(half[1:])] + [(x, y, h) for y, h in half])
+    _grid(m, "carrier", rows, True)
+    # Air deflectors ahead of the wheels, and strakes below the rear tray.
+    for s in (-1, 1):
+        m.box("black", (1.920, s * 0.70, 0.173), (0.012, 0.15, 0.042))
+        m.box("black", (-1.010, s * 0.765, 0.156), (0.010, 0.13, 0.036))
+        for y in (0.15, 0.43):
+            _grid(
+                m,
+                "trim",
+                [
+                    [(x, s * (y + d), _floor(x) - h) for d, h in ((-0.009, 0), (0, h), (0.009, 0))]
+                    for x, h in ((-1.72, 0.001), (-1.80, 0.013), (-2.10, 0.015), (-2.20, 0.001))
+                ],
+                True,
+            )
+
+
 def _body(m):
     # Add angular samples at the vertical tangents of both wheel openings.
     xs = {-_END}
@@ -812,8 +849,8 @@ def _body(m):
                     ],
                     s < 0,
                 )
-        # The black rail is underneath the painted sill. Following the
-        # arch bevel with an offset strip leaves a tooth at each jamb.
+        # The rocker cover hangs below the painted sill and turns in to the
+        # battery. An offset of the arch bevel would leave a tooth at each jamb.
         sill = []
         for t in _steps(40):
             x = _mix(_AXLES[0] + _RIM, _AXLES[1] - _RIM, t)
@@ -823,15 +860,17 @@ def _body(m):
                 [
                     (x, s * r, z)
                     for r, z in (
-                        (0.614, 0.168),
-                        (rail - 0.023, 0.168),
-                        (rail - 0.004, 0.172),
+                        (_TRAY, 0.1415),
+                        (_TRAY + 0.020, 0.148),
+                        (rail - 0.028, 0.164),
+                        (rail - 0.004, 0.171),
                         (rail, 0.177),
                     )
                 ]
             )
         _grid(m, "trim", sill, s > 0)
-    for lo, hi, n in [(-_END, -1.81, 8), (-1.81, _FRONT, 1)]:
+    _underbody(m)
+    for lo, hi, n in [(-_END, -1.81, 8), (-1.81, -1.06, 1), (1.16, _FRONT, 1)]:
         stations = [lo] + [x for x in xs if lo < x < hi] + [hi]
         _grid(
             m,
@@ -845,13 +884,12 @@ def _body(m):
             ],
             True,
         )
-    m.box("black", (0, 0, 0.16), (2.68, 1.22, 0.044))
     x = -_END
     shoulder = _section(x)[4]
     _grid(
         m,
         "paint",
-        [[_end(2 * u - 1, z) for z in _levels(x, _floor(x))[:-1]] for u in _steps(62)],
+        [[_end(2 * u - 1, z) for z in _levels(x, _floor(x))[:-1]] for u in _steps(50)],
         True,
     )
     # Close the curved brow above the bumper, matching the loft boundary.
@@ -990,6 +1028,40 @@ def _glazing(x, u, h=0.0):
     return p[0], p[1], z
 
 
+def _frit(m, ends, bands, sides, radius):
+    """Black ceramic border of the windscreen with rounded inner corners.
+
+    The service manual's repair zones show its proportions: a deep band below
+    the roof, narrow sides and a tapered patch around the cameras.
+    """
+
+    def at(x, y):
+        return _glazing(x, y / _glazing(x, 1)[1], 0.0018)
+
+    def strip(rows):
+        _grid(m, "optic", rows, True)
+
+    a, b = ends
+    lo, hi = a + bands[0], b - bands[1]
+    for p, q in ((a, lo), (hi, b)):
+        strip([[_glazing(_mix(p, q, t), 2 * u - 1, 0.0018) for u in _steps(28)] for t in _steps(2)])
+    corner = [radius * t for t in (0, 0.04, 0.15, 0.32, 0.55, 0.78, 1)]
+    xs = [lo + d for d in corner]
+    xs += [_mix(lo + radius, hi - radius, t) for t in _steps(14)[1:-1]]
+    xs += [hi - d for d in reversed(corner)]
+    sills = []
+    for x in xs:
+        d = radius - min(radius, x - lo, hi - x)
+        inset = _mix(*sides, (x - a) / (b - a)) + radius - (radius**2 - d * d) ** 0.5
+        outer = _glazing(x, 1)[1]
+        sills.append([(x, _mix(outer - inset, outer, t)) for t in (0, 0.3, 0.65, 1)])
+    strip([[at(x, y) for x, y in row] for row in sills])
+    strip([[at(x, -y) for x, y in reversed(row)] for row in sills])
+    # Shield in front of the camera housing.
+    shield = [(0, 0.080), (0.09, 0.086), (0.125, 0.092), (0.150, 0.089), (0.160, 0.078)]
+    strip([[at(lo + d, w * t) for t in (-1, -0.5, 0, 0.5, 1)] for d, w in shield])
+
+
 def _canopy(m, xs):
     for a, b, material in [
         (-2.36, -1.638, "paint"),
@@ -1007,13 +1079,16 @@ def _canopy(m, xs):
             normal_at=_backlight_normal if material == "rear_screen" else None,
         )
         if material in ("rear_screen", "windscreen", "sunroof"):
+            if material == "windscreen":
+                _frit(m, (a, b), (0.088, 0.042), (0.038, 0.047), 0.055)
             for s in [-1, 1]:
-                _grid(
-                    m,
-                    "black",
-                    [[_glazing(x, s * t, 0.002) for t in (0.965, 0.988, 1)] for x in run],
-                    s < 0,
-                )
+                if material != "windscreen":
+                    _grid(
+                        m,
+                        "black",
+                        [[_glazing(x, s * t, 0.002) for t in (0.965, 0.988, 1)] for x in run],
+                        s < 0,
+                    )
                 _line(m, "trim", [_glazing(x, s, -0.001) for x in run], 0.0032)
             for x in (a, b):
                 _line(m, "trim", [_glazing(x, 2 * t - 1, -0.001) for t in _steps(50)], 0.0026)
@@ -1038,9 +1113,15 @@ def _canopy(m, xs):
             def rail(x, t, edge=edge, s=s):
                 a, b = (_pillar(x, edge, s), _pane(x, edge, s))
                 p, q, r = (_mix(l, h, t) for l, h in zip(a, b))
-                return p, q + s * 0.009 * t * (1 - t), r + 0.025 * t * (1 - t) * edge
+                crown = 0.009 + 0.041 * edge * _ramp((x + 0.5) / 0.5) * _ramp((0.92 - x) / 0.25)
+                return p, q + s * crown * t * (1 - t), r + 0.025 * t * (1 - t) * edge
 
-            _grid(m, "paint", [[rail(x, t) for t in _steps(2)] for x in run], (s > 0) != bool(edge))
+            _grid(
+                m,
+                "paint",
+                [[rail(x, t) for t in _steps(2 + 2 * edge)] for x in run],
+                (s > 0) != bool(edge),
+            )
 
             # Satin black moulding with a bevel that falls towards the glass.
             def seal(x, q, lift, s=s, edge=edge):
@@ -1083,7 +1164,7 @@ def _canopy(m, xs):
 
             def frit(x, t, edge=edge, s=s):
                 h = _window(x)[1] - _window(x)[0]
-                a = min(0.501, (0.021 + 0.030 * _ramp((-x - 1.36) / 0.13)) / max(0.001, h))
+                a = min(0.501, (0.021 + 0.045 * _ramp((-x - 1.34) / 0.16)) / max(0.001, h))
                 return _pane(x, 1 - a * t if edge else a * t, s, 0.0015)
 
             _grid(
@@ -1111,7 +1192,7 @@ def _canopy(m, xs):
             _line(m, "trim", [bar(t, 0.22) for t in _steps(10)], 0.003)
 
         def border(v, u, s=s):
-            return _pane(-1.154 - 0.042 * v - u * 0.031, v, s, 0.0025)
+            return _pane(-1.154 - 0.042 * v - u * 0.045, v, s, 0.0025)
 
         _grid(m, "optic", [[border(v, u) for v in _steps(7)] for u in (0, 1)], s < 0)
         eye = _pane(-0.323, 0.741, s, 0.008)
@@ -1260,9 +1341,9 @@ def _mirror(m, s):
         (889, 1056),
         (930, 1052),
         (968, 1045),
-        (997, 1035),
-        (1011, 1026),
-        (1025, 1005),
+        (993, 1033),
+        (1008, 1022),
+        (1023, 1001),
         (1038, 974),
         (1044.5, 957),
         (1042, 948),
@@ -1295,8 +1376,8 @@ def _mirror(m, s):
             _mix(0.960, z, r) + 0.015 * sin(min(t, 12) * pi / 12) * sin(q * pi) ** 2,
         )
 
-    top = [12 * t for t in _steps(28)]
-    bottom = [12 + 8 * t for t in _steps(14)]
+    top = [12 * t for t in _steps(22)]
+    bottom = [12 + 8 * t for t in _steps(11)]
     for name, run in [("paint", top), ("black", bottom)]:
         _grid(
             m,
@@ -2374,9 +2455,9 @@ def _rear(m, s):
     # The outer and inner edges of the light. It tapers to a point at either
     # end and turns the lower corner square.
     upright = [
-        (0.573, 0.9470, 0.573, 0.9470),
-        (0.630, 0.9557, 0.622, 0.9487),
-        (0.730, 0.9623, 0.720, 0.9502),
+        (0.567, 0.9505, 0.567, 0.9505),
+        (0.630, 0.9572, 0.622, 0.9503),
+        (0.730, 0.9630, 0.720, 0.9510),
         (0.825, 0.9662, 0.812, 0.9500),
         (0.900, 0.9668, 0.873, 0.9485),
         (0.953, 0.9645, 0.906, 0.9455),
@@ -2402,7 +2483,7 @@ def _rear(m, s):
         rows = [(i, *r) for i, r in enumerate(path)]
         span = len(path) - 1
         out = []
-        for t in _steps(3 * span):
+        for t in _steps(4 * span):
             u, z, a, b = _curve(rows, t * span)
             out.append(
                 [
