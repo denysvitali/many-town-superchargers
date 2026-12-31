@@ -22,56 +22,75 @@ def _power(u, p):
 
 
 def _seat(m, x, y, bottom, scale, finish):
-    # Sections along the inclined backrest. Roll in at the shoulders, then
-    # narrow to the integrated headrest. The seat faces +X.
-    def ring(z, half_depth, half_width, recline, bolster=0):
-        def contour(t):
-            u, v = cos(t), sin(t)
-            dx = half_depth * _power(u, 0.56)
-            dx += bolster * v * v * max(0, u)
-            return (
-                x + scale * (dx - recline),
-                y + scale * half_width * _power(v, 0.63),
-                bottom + z * scale,
-            )
-
-        return [contour(i * tau / 24) for i in range(24)]
-
-    back = [
-        ring(0.012, 0.067, 0.21, 0),
-        ring(0.125, 0.087, 0.22, 0.019, 0.095),
-        ring(0.27, 0.076, 0.227, 0.061, 0.122),
-        ring(0.392, 0.069, 0.217, 0.106, 0.062),
-        ring(0.478, 0.066, 0.208, 0.128, 0.022),
-        ring(0.519, 0.061, 0.19, 0.14),
-        ring(0.549, 0.056, 0.163, 0.149),
-        ring(0.559, 0.046, 0.107, 0.153),
-    ]
-    head = [
-        ring(0.525, 0.052, 0.086, 0.121),
-        ring(0.553, 0.071, 0.113, 0.13),
-        ring(0.603, 0.07, 0.122, 0.145),
-        ring(0.718, 0.061, 0.104, 0.165),
-        ring(0.758, 0.055, 0.09, 0.17),
-        ring(0.782, 0.033, 0.07, 0.171),
-        ring(0.789, 0.008, 0.04, 0.17),
-    ]
-    for rows in (back, head):
+    # Sections along the inclined backrest, facing +X. The bolsters fade out
+    # below the sloping shoulders. The slim headrest nearly touches them.
+    def shell(sections):
+        rows = []
+        for z, half_depth, half_width, recline, bolster in sections:
+            row = []
+            for i in range(24):
+                u, v = cos(i * tau / 24), sin(i * tau / 24)
+                dx = half_depth * _power(u, 0.56) + bolster * v * v * max(0, u)
+                row.append(
+                    (
+                        x + scale * (dx - recline),
+                        y + scale * half_width * _power(v, 0.63),
+                        bottom + z * scale,
+                    )
+                )
+            rows.append(row)
         _loft(m, finish, rows)
         # Seams run up both sides of the central upholstery insert.
         for j in (-3, 3):
-            m.tube("trim", [row[j] for row in rows[1:-1]], 0.0014, 5)
-    m.tube("trim", back[2][-3:] + back[2][:4], 0.0016, 5)
-    for s in (-1, 1):
-        m.ellipsoid(
-            finish,
-            (x + 0.203, y + s * 0.179 * scale, bottom + 0.035),
-            (0.251, 0.056, 0.069),
-            12,
-            5,
+            m.tube("trim", [row[j] for row in rows[1:-1]], 0.0014, 3)
+        return rows
+
+    back = shell(
+        [
+            (0.012, 0.067, 0.21, 0, 0),
+            (0.125, 0.085, 0.221, 0.019, 0.085),
+            (0.27, 0.074, 0.228, 0.061, 0.112),
+            (0.392, 0.067, 0.224, 0.102, 0.078),
+            (0.478, 0.061, 0.212, 0.124, 0.036),
+            (0.532, 0.054, 0.187, 0.137, 0.012),
+            (0.566, 0.045, 0.148, 0.145, 0),
+            (0.582, 0.03, 0.098, 0.149, 0),
+        ]
+    )
+    m.tube("trim", back[2][-3:] + back[2][:4], 0.0016, 3)
+    shell(
+        [
+            (0.555, 0.034, 0.07, 0.135, 0),
+            (0.568, 0.05, 0.084, 0.137, 0),
+            (0.61, 0.059, 0.093, 0.143, 0),
+            (0.68, 0.057, 0.092, 0.154, 0),
+            (0.742, 0.05, 0.083, 0.164, 0),
+            (0.782, 0.04, 0.068, 0.17, 0),
+            (0.802, 0.026, 0.046, 0.172, 0),
+            (0.809, 0.01, 0.02, 0.173, 0),
+        ]
+    )
+    # The cushion is one shell. Its side bolsters run into the front roll.
+    rows = []
+    for dx, width, top, bolster in [
+        (-0.03, 0.205, 0.055, 0.02),
+        (0.09, 0.232, 0.066, 0.045),
+        (0.25, 0.243, 0.068, 0.043),
+        (0.39, 0.241, 0.08, 0.026),
+        (0.47, 0.231, 0.073, 0.008),
+        (0.503, 0.217, 0.042, 0),
+        (0.512, 0.205, -0.005, 0),
+    ]:
+        half = [(1, -0.055), (0.975, bolster * 0.6 - 0.018), (0.89, bolster)]
+        half += [(0.75, bolster * 0.55), (0.62, 0)]
+        profile = [*half, (0.25, -0.005), (-0.25, -0.005), *((-t, h) for t, h in half[::-1])]
+        rows.append(
+            [(x + dx, y + scale * width * t, bottom + top + h) for t, h in profile]
+            + [(x + dx, y + scale * width * t, bottom - 0.158) for t in (-0.93, 0.93)]
         )
-    m.box("interior", (x + 0.198, y, bottom - 0.088), (0.421, 0.407 * scale, 0.14))
-    m.ellipsoid(finish, (x + 0.232, y, bottom), (0.279, 0.24 * scale, 0.084), 16, 6)
+    _loft(m, finish, rows)
+    for j in (4, 7):
+        m.tube("trim", [row[j] for row in rows[1:-1]], 0.0014, 3)
 
 
 def _cybercab(m):
@@ -116,6 +135,28 @@ def _panel(m, material, center, whd, r, *, tilt=0, taper=0, yaw=0):
 
     lip = min(0.002, d * 0.25)
     _loft(m, material, [edge(0, lip), edge(lip, 0), edge(d * 0.7, 0), edge(d, r * 0.52)])
+
+
+def _pad(m, material, center, size, r):
+    """A cushion or lid with rounded plan corners and a rolled top edge."""
+    x, y, z = center
+    length, width, height = size
+    rows = []
+    for level, inset in ((0, 0), (0.55, 0), (0.86, 0.13), (1, 0.5)):
+        row = []
+        for i, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))):
+            for j in range(5):
+                t = tau * (i + j / 4) / 4
+                q = r * (1 - inset)
+                row.append(
+                    (
+                        x + sx * (length / 2 - r) + q * cos(t),
+                        y + sy * (width / 2 - r) + q * sin(t),
+                        z + height * (level - 0.5),
+                    )
+                )
+        rows.append(row)
+    _loft(m, material, rows)
 
 
 def _headliner(m):
@@ -229,9 +270,9 @@ def _mirror(m):
     _loft(m, "duct", rows)
     for side in (-1, 1):
         y = side * 0.027
-        m.tube("trim", [(0.350, y, 1.288), (0.374, y, 1.288)], 0.014, 12)
-        m.ellipsoid("optic", (0.374, y, 1.288), (0.005, 0.012, 0.012), 12, 5)
-        m.ellipsoid("projector", (0.379, y, 1.288), (0.002, 0.007, 0.007), 10, 4)
+        m.tube("trim", [(0.350, y, 1.288), (0.374, y, 1.288)], 0.009, 10)
+        m.ellipsoid("optic", (0.374, y, 1.288), (0.003, 0.008, 0.008), 10, 4)
+        m.ellipsoid("projector", (0.376, y, 1.288), (0.002, 0.005, 0.005), 10, 4)
 
     # Neck, friction joint and a frameless mirror with rolled housing.
     m.tube("trim", [(0.286, 0, 1.265), (0.277, 0, 1.247), (0.251, 0, 1.241)], 0.012, 10)
@@ -399,16 +440,16 @@ def _dash(m):
             [p for row in rows for p in row],
             [(a, a + 1, a + n + 1, a + n) for a in range(n * (len(rows) - 1)) if (a + 1) % n],
         )
-    fascia("linen", [(0.642, 0.874), (0.668, 0.924), (0.755, 0.927), (0.755, 0.874)])
+    fascia("fabric", [(0.642, 0.874), (0.668, 0.924), (0.755, 0.927), (0.755, 0.874)])
     fascia("black", [(0.637, 0.845), (0.644, 0.877), (0.696, 0.877), (0.696, 0.845)])
-    fascia("fabric", [(0.639, 0.813), (0.637, 0.844), (0.695, 0.851), (0.695, 0.784)])
+    fascia("leather", [(0.639, 0.813), (0.637, 0.844), (0.695, 0.851), (0.695, 0.784)])
     m.tube(
         "brushed",
         [
-            (0.666 - 0.055 * (i / 8) ** 2, 0.729 * i / 8, 0.925 - 0.022 * (i / 8) ** 2)
+            (0.79 - 0.055 * (i / 8) ** 2, 0.729 * i / 8, 0.949 - 0.022 * (i / 8) ** 2)
             for i in range(-8, 9)
         ],
-        0.0025,
+        0.003,
         6,
     )
     m.box("interior", (0.871, 0, 0.472), (0.087, 1.409, 0.422))
@@ -419,8 +460,15 @@ def _dash(m):
     _panel(m, "interior", (0.583, 0, 0.901), (0.334, 0.204, 0.008), 0.011, tilt=0.108)
     _panel(m, "display", (0.568, 0, 0.901), (0.340, 0.213, 0.003), 0.009, tilt=0.108)
     m.box("trim", (0.09, 0, 0.46), (0.751, 0.235, 0.244))
-    m.box("leather", (-0.063, 0, 0.59), (0.319, 0.235, 0.055))
-    m.box("fabric", (0.278, 0, 0.585), (0.35, 0.224, 0.016))
+    _pad(m, "leather", (-0.063, 0, 0.605), (0.319, 0.229, 0.06), 0.03)
+    _pad(m, "fabric", (0.351, 0, 0.588), (0.19, 0.216, 0.016), 0.012)
+    m.box("brushed", (0.25, 0, 0.588), (0.012, 0.216, 0.014))
+    for y in (-0.05, 0.05):
+        ring = [
+            (0.175 + 0.042 * cos(i * tau / 20), y + 0.042 * sin(i * tau / 20)) for i in range(20)
+        ]
+        m.mesh("duct", [(*p, 0.5835) for p in ring], [tuple(range(20))])
+        m.tube("brushed", [(*p, 0.584) for p in [*ring, ring[0]]], 0.0022, 6)
     _panel(m, "trim", (0.444, 0, 0.689), (0.242, 0.233, 0.057), 0.016, tilt=0.36)
     _panel(m, "rubber", (0.441, 0, 0.689), (0.211, 0.202, 0.012), 0.012, tilt=0.36)
 
@@ -491,7 +539,8 @@ def _sides(m, s):
             [
                 (x, s * (low + (high - low) * u), z - depth * v)
                 for u, v in [
-                    (0.085, 0.171),
+                    (0.16, 0.055),
+                    (0.035, 0.16),
                     (0.005, 0.302),
                     (-0.011, 0.541),
                     (0.028, 0.792),
@@ -513,12 +562,12 @@ def _sides(m, s):
         ],
     )
     pillar(
-        "fabric",
+        "linen",
         [
-            (-0.202, 0.729, 0.887, 0.084, 0.036),
-            (-0.218, 0.718, 0.966, 0.073, 0.036),
-            (-0.271, 0.668, 1.146, 0.061, 0.034),
-            (-0.311, 0.591, 1.33, 0.063, 0.033),
+            (-0.218, 0.729, 0.887, 0.084, 0.036),
+            (-0.234, 0.718, 0.966, 0.073, 0.036),
+            (-0.287, 0.668, 1.146, 0.061, 0.034),
+            (-0.327, 0.591, 1.33, 0.063, 0.033),
         ],
     )
     # Recessed upper anchors and webbing on the forward face of the pillar.
@@ -546,9 +595,9 @@ def _sides(m, s):
     pillar(
         "fabric",
         [
-            (-1.394, 0.638, 1.006, 0.072, 0.05),
-            (-1.418, 0.594, 1.138, 0.084, 0.039),
-            (-1.312, 0.549, 1.219, 0.073, 0.036),
+            (-1.185, 0.65, 0.985, 0.088, 0.045),
+            (-1.2, 0.605, 1.138, 0.084, 0.036),
+            (-1.212, 0.553, 1.25, 0.08, 0.034),
         ],
     )
     # The upper edge follows the beltline. The rear door clears the wheel arch.
@@ -650,16 +699,17 @@ def _bench(m):
             ]
         )
     _loft(m, "interior", shelf)
-    for y in (-0.391, 0, 0.391):
-        width = 0.121 if y else 0.089
-        top = 1.222 if y else 1.195
+    for y in (-0.352, 0, 0.352):
+        width = 0.111 if y else 0.092
+        top = 1.262 if y else 1.2
         shape = [
             (1.039, 0.058, 0.77),
             (1.068, 0.070, 0.96),
             (1.093, 0.070, 1),
-            (top - 0.034, 0.068, 0.918),
-            (top - 0.009, 0.052, 0.797),
-            (top, 0.032, 0.556),
+            (top - 0.07, 0.069, 0.96),
+            (top - 0.032, 0.06, 0.86),
+            (top - 0.01, 0.043, 0.66),
+            (top, 0.018, 0.34),
         ]
         head = [
             [

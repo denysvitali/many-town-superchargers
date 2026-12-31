@@ -374,9 +374,6 @@ def _casting(m, point):
             [tuple(used[v] for v in f) for f in faces],
             normal_at=normals.__getitem__,
         )
-    # Back of the casting is visible through the neighbouring openings.
-    back = [point(*row[i]) for row in rows for i in (0, -1)]
-    m.mesh("bezel", back, [f[::-1] for f in _quads(2, len(rows))])
 
 
 def _mapped(m, circle, side, material, patches):
@@ -473,7 +470,7 @@ def build(m, center, radius, width):
     lathe("rotor", [(rotor, -5), (rotor, 21), (rotor - 3, 22.5)], 48)
     _mapped(m, circle, side, "friction", [([(rotor - 3, 22.5, 456), (99, 22.5, 505)], None, 48)])
     lathe("rotor", [(99, 22.5), (94, 22)], 48)
-    lathe("trim", [(98, 22), (91, 32), (86, 35), (81, 35), (75, 62), (0, 62)], 40)
+    lathe("trim", [(98, 22), (91, 32), (86, 35), (81, 35), (75, 62), (0, 62)], 28)
     # Fixed caliper, out of the wheel's rolling transform. Trailing edge
     # on the front axle and leading edge at the back.
     wheel = m.node
