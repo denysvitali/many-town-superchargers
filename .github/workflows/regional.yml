@@ -2,7 +2,7 @@ name: Regional OSM
 on:
   push:
     branches: [main]
-    paths: [.github/workflows/regional.yml]
+    paths: [.github/workflows/regional.yml, scripts/regional.py, scripts/extract.sh]
   schedule:
     - cron: '37 2 3 * *'
   workflow_dispatch:

@@ -33,6 +33,17 @@ FIELDS = (
     "socket:type2_combo:output",
     "wheelchair",
 )
+PLACE = (
+    "addr:street",
+    "addr:housenumber",
+    "addr:city",
+    "addr:postcode",
+    "addr:country",
+    "opening_hours",
+    "socket:type2_combo:output",
+    "socket:tesla_supercharger:output",
+    "socket:tesla_supercharger_ccs:output",
+)
 ACTIVE = {"OPEN", "EXPANDING", "CLOSED_TEMP"}
 
 
@@ -46,9 +57,7 @@ def tesla_id(t):
     return t.get("ref:tesla")
 
 
-def is_post(tags):
-    if tags.get("man_made") != "charge_point":
-        return False
+def is_tesla(tags):
     text = " ".join(
         tags.get(k, "") for k in ("name", "brand", "operator", "network")
     ).lower()
@@ -61,6 +70,45 @@ def is_post(tags):
             for k in ("socket:tesla_supercharger", "socket:tesla_supercharger_ccs")
         )
     )
+
+
+def is_post(tags):
+    return tags.get("man_made") == "charge_point" and is_tesla(tags)
+
+
+def stations(source):
+    """Supercharger sites as mapped, on a node or an outline. Relations are rare."""
+    kinds = osmium.osm.NODE | osmium.osm.WAY
+    proc = osmium.FileProcessor(source, kinds).with_filter(
+        osmium.filter.TagFilter(("amenity", "charging_station"))
+    )
+    found, corners = [], {}
+    for item in proc:
+        t = dict(item.tags)
+        if not is_tesla(t):
+            continue
+        site = {"tags": {k: t[k] for k in FIELDS + PLACE if k in t}}
+        if item.is_way():
+            site["id"] = f"way/{item.id}"
+            corners[site["id"]] = {n.ref for n in item.nodes}
+        else:
+            site["id"] = f"node/{item.id}"
+            site["lat_lon"] = [item.location.lat, item.location.lon]
+        found.append(site)
+    # A second pass over only the needed corners avoids a planet-sized location index.
+    wanted = set().union(*corners.values())
+    places = {}
+    if wanted:
+        nodes = osmium.FileProcessor(source, osmium.osm.NODE).with_filter(
+            osmium.filter.IdFilter(wanted)
+        )
+        places = {n.id: (n.location.lat, n.location.lon) for n in nodes}
+    for site in found:
+        if site["id"] in corners:
+            ring = [places[n] for n in corners[site["id"]] if n in places]
+            if ring:
+                site["lat_lon"] = [round((min(v) + max(v)) / 2, 7) for v in zip(*ring)]
+    return sorted((s for s in found if "lat_lon" in s), key=lambda s: s["id"])
 
 
 def write(path, data):
@@ -99,6 +147,7 @@ def extract(source, dest):
             "license": "ODbL-1.0",
             "attribution": "© OpenStreetMap contributors, https://www.openstreetmap.org/copyright",
             "posts": sorted(posts, key=lambda p: p["node"]),
+            "stations": stations(source),
         },
     )
     print(source, len(posts), flush=True)
@@ -247,6 +296,7 @@ def join(folder, inputs):
                 raise ValueError(f"conflicting OSM node {p['node']}")
             if not old or old["version"] < p["version"]:
                 points[p["node"]] = p
+        doc.pop("stations", None)
         sources.append(doc)
     joined, rejected = reconcile(inventory["stations"], points)
     write(
