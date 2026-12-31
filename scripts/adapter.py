@@ -2,9 +2,10 @@
 
 import json
 import math
-import shutil
 import sys
 from pathlib import Path
+
+from staging import install_copy, install_text
 
 root = Path(sys.argv[1]) / "crates/map-builder/src"
 if (Path(sys.argv[1]) / ".git").exists():
@@ -19,7 +20,7 @@ if (
 ):
     raise ValueError("expected the reviewed Arbedo V4 layout")
 folder = root / "solid/landmarks"
-shutil.copyfile(
+install_copy(
     Path(__file__).resolve().parents[1] / "integration/stations.rs",
     folder / "stations.rs",
 )
@@ -29,13 +30,9 @@ if len(posts) != 7 or any(
     for i, *xyz in posts
 ):
     raise ValueError("invalid posts")
-hotel = json.loads(
-    (Path(__file__).resolve().parents[1] / "overrides/hotel.json").read_text()
-)
+hotel = json.loads((Path(__file__).resolve().parents[1] / "overrides/hotel.json").read_text())
 apron = hotel["parking_strip"]["ends_m"]
-tiers = [
-    (*t["origin"], *t["edge"], t["depth_m"], t["roof_ln02"]) for t in hotel["tiers"]
-]
+tiers = [(*t["origin"], *t["edge"], t["depth_m"], t["roof_ln02"]) for t in hotel["tiers"]]
 if (
     any(type(v) != float or not math.isfinite(v) for row in tiers for v in row)
     or len(apron) != 4
@@ -43,11 +40,14 @@ if (
     or type(hotel["street_roof_ln02"]) != float
 ):
     raise ValueError("invalid roof data")
-(folder / "posts.rs").write_text(f"""const POSTS: &[(u64,f64,f64,f64)] = &{posts};
+install_text(
+    folder / "posts.rs",
+    f"""const POSTS: &[(u64,f64,f64,f64)] = &{posts};
 const APRON: [f64; 4] = {apron};
 pub const STREET_ROOF: f64 = {hotel["street_roof_ln02"]};
 const TIERS: &[(f64,f64,f64,f64,f64,f64)] = &{tiers};
-""")
+""",
+)
 
 
 def insert(path, anchor, extra, occurrences=1):
@@ -96,7 +96,59 @@ insert(
     "let uv = match (material, self.height) {",
     "\n                (Material::Metal, _) if finish == proto::Finish::Frosted => texture[i],",
 )
-shader = root.parents[1] / "map-render/src/shaders/tile.wgsl"
+# Paving participates in the same height raster as road surfaces. Add an
+# optional finish to the pinned schema, keeping ordinary paving as fallback.
+insert(
+    root.parents[2] / "proto/fsdviz/map/v1/map.proto",
+    "FINISH_SETTS = 21;",
+    "\n  FINISH_PERMEABLE_GRID = 22; // Paving UVs are 1/128 of a grid cell.",
+)
+insert(
+    folder.with_suffix(".rs"),
+    "(Material::Metal, _) if finish == proto::Finish::Frosted => texture[i],",
+    "\n                (Material::Paving, _) if finish == proto::Finish::PermeableGrid => texture[i],",
+)
+renderer = root.parents[1] / "map-render/src"
+insert(
+    renderer / "pack.rs",
+    "Ok(Finish::Herringbone | Finish::ExposedAggregate | Finish::Setts",
+    " | Finish::PermeableGrid",
+)
+# map-export matches the complete finish enum. Carry both local UVs
+# through the GLB export for offline close-ups, too.
+exporter = root.parents[1] / "map-export/src"
+materials = exporter / "materials.rs"
+insert(
+    materials,
+    'Finish::Setts => "setts",',
+    '\n        Finish::PermeableGrid => "permeable-grid",',
+)
+insert(
+    materials,
+    "Finish::Herringbone | Finish::ExposedAggregate | Finish::Setts",
+    " | Finish::PermeableGrid",
+)
+insert(
+    materials,
+    "match finish {\n        Finish::Unspecified => {}",
+    """
+        Finish::Frosted if material == Material::Metal => {
+            color = [0.73, 0.77, 0.79];
+            alpha = 1.;
+            roughness = 0.29;
+            metallic = 0.;
+        }""",
+)
+insert(
+    exporter / "glb.rs",
+    "buf.normals.push(smooth[idx].to_array());\n                    let uv = if ",
+    """material == Material::Metal && finish == Finish::Frosted {
+                        tris.vertices[idx].uv.map(|v| v as f32 / 8192.)
+                    } else if material == Material::Paving && finish == Finish::PermeableGrid {
+                        tris.vertices[idx].uv.map(|v| v as f32 / 128.)
+                    } else if """,
+)
+shader = renderer / "shaders/tile.wgsl"
 cover = (Path(__file__).resolve().parents[1] / "integration/cover.wgsl").read_text()
 
 
@@ -112,6 +164,21 @@ def shader_section(start, end, body):
         shader.write_text(text[:a] + body + text[b:])
 
 
+insert(shader, "const SETTS = 21u;", "\nconst PERMEABLE_GRID = 22u;")
+grid = (Path(__file__).resolve().parents[1] / "integration/paving.wgsl").read_text()
+shader_section(
+    "const PERMEABLE_GRID = 22u;",
+    "\nconst LOCAL_GRID = 256u;",
+    "\n" + grid + "\n// The first 256 values in kind.z on paving are street directions.",
+)
+insert(
+    shader,
+    "let stain = 0.26 * patches(p, 2.7, foot) + 0.14 * patches(p, 0.6, foot) + 0.18 * patches(p, 11.0, foot);",
+    """
+    if (in.kind.z == LOCAL_GRID + PERMEABLE_GRID) {
+        return permeable(uv, in.rgb, detail, stain, foot);
+    }""",
+)
 shader_section("const FROSTED = 4u;", "\nconst TIMBER = 5u;", "\n" + cover)
 shader_section(
     "out.aside = f32(b >> 16u) * 0.01;",
@@ -177,7 +244,7 @@ shader_section(
 
 # Opt-in optical finish for offline stills only. The normal pipeline has
 # neither the extra taps nor an alpha change. Never enable in the car.
-shutil.copyfile(
+install_copy(
     Path(__file__).resolve().parents[1] / "integration/lens.wgsl",
     shader.with_name("lens.wgsl"),
 )

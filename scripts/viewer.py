@@ -1,9 +1,10 @@
 """Wire an offscreen capture binary into an unpacked fsdviz archive only."""
 
 import re
-import shutil
 import sys
 from pathlib import Path
+
+from staging import install_copy, install_text
 
 root = Path(sys.argv[1]) / "viewer"
 town = Path(sys.argv[2]).resolve()
@@ -29,8 +30,74 @@ data = re.sub(
     manifest.read_text(),
     flags=re.MULTILINE,
 )
-manifest.write_text(
-    data.replace('["std", "gles", "wgsl"', '["std", "vulkan", "gles", "wgsl"')
+install_text(manifest, data.replace('["std", "gles", "wgsl"', '["std", "vulkan", "gles", "wgsl"'))
+# Read the standard scalar clearcoat strength on painted panels. Keep the
+# renderer's existing lighting model and its overrides for stock vehicles.
+edit(
+    "Cargo.toml",
+    'features = ["names", "extras", "KHR_materials_unlit"]',
+    'features = ["names", "extras", "extensions", "KHR_materials_unlit"]',
+)
+edit(
+    "src/render/glb.rs",
+    "materials.push(params.restyle(ego));",
+    """let mut material = params.restyle(ego);
+        if let Some(coat) = m.extension_value("KHR_materials_clearcoat")
+            .and_then(|ext| ext.get("clearcoatFactor")).and_then(|f| f.as_f64()) {
+            material.clearcoat = coat.clamp(0., 1.) as f32;
+        }
+        materials.push(material);""",
+)
+# A constant emission term for the new glTF light guides. Leave the
+# renderer's texture atlases and runtime brake/indicator masks alone.
+# One extra vec4 in the material uniform serves both lighting paths.
+material = "src/render/material.rs"
+edit(
+    material,
+    "pub clearcoat: f32,",
+    "pub clearcoat: f32,\n    pub optics: [f32; 4],",
+)
+edit(material, "clearcoat: 0.0,", "clearcoat: 0.0,\n            optics: [0.; 4],")
+edit(material, "lamp: self.lamp,", "lamp: self.lamp,\n            optics: self.optics,")
+edit(
+    material,
+    "pub flags: [f32; 4],\n    pub lamp: Lamp,",
+    "pub flags: [f32; 4],\n    pub lamp: Lamp,\n    pub optics: [f32; 4],",
+)
+edit(
+    "src/render/glb.rs",
+    "let params = MaterialParams {",
+    """let strength = m.extension_value("KHR_materials_emissive_strength")
+            .and_then(|e| e.get("emissiveStrength")?.as_f64())
+            .filter(|_| m.emissive_texture().is_none())
+            .unwrap_or(0.).clamp(0., 16.) as f32;
+        let [r, g, b] = m.emissive_factor().map(|v| v * strength);
+        let spread = m.extension_value("KHR_materials_clearcoat")
+            .and_then(|e| e.get("clearcoatRoughnessFactor")?.as_f64())
+            .unwrap_or(0.).clamp(0., 1.) as f32;
+        let params = MaterialParams {
+            optics: [r, g, b, spread * spread],""",
+)
+model_shader = "src/render/shaders/model.wgsl"
+edit(model_shader, "    lamp: Lamp,", "    lamp: Lamp,\n    optics: vec4f,")
+edit(
+    model_shader,
+    "mix(roughness * roughness, 0.002, coat)",
+    "mix(roughness * roughness, max(0.002, material.optics.w), coat)",
+)
+for lighting in (
+    "body * base.a * contact + shine",
+    "((direct + ambient) * base.a + reflection + coat) * contact",
+):
+    edit(
+        model_shader,
+        f"var lit = {lighting};",
+        f"var lit = {lighting} + base.a * material.optics.rgb;",
+    )
+edit(
+    model_shader,
+    "+ probe * 0.065;",
+    "+ probe * 0.065 + material.optics.rgb * 0.48;",
 )
 gpu = "src/render/gpu.rs"
 edit(
@@ -77,10 +144,10 @@ for name, dest in [
     ("pixels", "render/pixels"),
     ("capture", "ui/scene/station_capture"),
 ]:
-    shutil.copyfile(adapter / (name + ".rs"), root / "src" / (dest + ".rs"))
+    install_copy(adapter / (name + ".rs"), root / "src" / (dest + ".rs"))
 bin_dir = root / "src/bin"
 bin_dir.mkdir(exist_ok=True)
-(bin_dir / "station.rs").write_text("fn main(){fsd_viewer::ui::scene::capture()}\n")
+install_text(bin_dir / "station.rs", "fn main(){fsd_viewer::ui::scene::capture()}\n")
 
 edit(
     "src/render/world.rs",
@@ -97,10 +164,10 @@ edit(
 """,
 )
 charging = "src/ui/scene/charging.rs"
-shutil.copyfile(adapter / "mapped.rs", root / "src/ui/scene/charging/mapped.rs")
+install_copy(adapter / "mapped.rs", root / "src/ui/scene/charging/mapped.rs")
 selection = root / "src/ui/scene/charging/mapped/selection.rs"
 selection.parent.mkdir(exist_ok=True)
-shutil.copyfile(adapter.parent / "src/selection.rs", selection)
+install_copy(adapter.parent / "src/selection.rs", selection)
 edit(charging, "mod bay;", "mod bay;\nmod mapped;")
 edit(
     charging,
@@ -123,6 +190,15 @@ edit(
     charging,
     "(cable(kind, i as f32 / 80.), 0.023)",
     "(sample(kind,start,i as f32/80.),0.023)",
+)
+edit(
+    charging,
+    "    let grip = Ink::Gloss(0x232932);",
+    """    if start.is_some() {
+        mapped::connector(&mut body, &mut lights);
+        return (body, lights);
+    }
+    let grip = Ink::Gloss(0x232932);""",
 )
 edit(
     charging,
@@ -208,6 +284,33 @@ edit(
 
     pub fn new(view: View, aspect: f32) -> CameraRig {""",
 )
+# Photo calibration is opt-in for the offscreen rig. Apply sensor roll
+# before projection and the principal point in normalized device coordinates.
+camera = "src/render/camera.rs"
+edit(
+    camera,
+    "    fixed: Option<Shot>,",
+    "    fixed: Option<Shot>,\n    pub station_optics: [f32; 3],",
+)
+edit(
+    camera,
+    "    fixed: (view == View::Driver).then_some(shot),",
+    "    fixed: (view == View::Driver).then_some(shot),\n            station_optics: [0.; 3],",
+)
+edit(
+    camera,
+    "glam::camera::rh::view::look_at_mat4(self.eye(), self.target(), Vec3::Y)",
+    """let m = glam::camera::rh::view::look_at_mat4(self.eye(), self.target(), Vec3::Y);
+        let [roll, _, _] = self.station_optics;
+        if roll == 0. { m } else { Mat4::from_rotation_z(-roll) * m }""",
+)
+edit(
+    camera,
+    "self.lens().reaching(self.far) * self.view_matrix()",
+    """let m = self.lens().reaching(self.far) * self.view_matrix();
+        let [_, x, y] = self.station_optics;
+        if x == 0. && y == 0. { m } else { Mat4::from_translation(Vec3::new(x,y,0.)) * m }""",
+)
 # When a fine tile replaces distant terrain under a stationary vehicle,
 # resample the centre too. Keep the selected deck in a multi-storey site.
 edit(
@@ -220,9 +323,7 @@ edit(
     "self.field = self.laying.take();",
     "self.field = self.laying.take(); self.revision = self.revision.wrapping_add(1);",
 )
-edit(
-    "src/render/world.rs", "pub struct World {", "pub struct World {\n    revision:u64,"
-)
+edit("src/render/world.rs", "pub struct World {", "pub struct World {\n    revision:u64,")
 edit(
     "src/render/world.rs",
     "field.of(), &field.heights",

@@ -2,4 +2,4 @@ Work on main. Keep generated data, real-world fixtures, model binaries and secre
 
 Run cargo fmt --check, cargo clippy --locked --all-targets -- -D warnings, cargo test --locked and python -m unittest discover -s scripts. For visual changes run scripts/reference.sh against disposable archives then run python scripts/check_views.py out/views and inspect the gallery from python scripts/gallery.py out/views.
 
-Use scripts/compare.sh to check the two forum camera fits. Keep reference photographs external.
+Use scripts/compare.sh to check the two forum camera fits. Keep reference photographs external. For vehicle changes also run scripts/vehicles.sh and rebuild the offline studio as documented in README.md.

@@ -161,6 +161,101 @@ impl Match {
     }
 }
 
+// At a V4 the lead leaves the back of an almost horizontal grip. The
+// existing scene basis places the inlet at [0, 0.82, 0] before scaling.
+const BOOT: Vec3 = Vec3::new(-0.262, 0.839, 0.);
+
+pub fn connector(body: &mut Mesh, lights: &mut Mesh) {
+    let socket =
+        Mat4::from_translation(Vec3::Y * 0.82) * Mat4::from_rotation_z(std::f32::consts::FRAC_PI_2);
+    // Distance out, rise, lateral centre, vertical and lateral half sections.
+    body.loft(
+        socket,
+        &[
+            [-0.018, 0., 0., 0.050, 0.034],
+            [0.012, 0., 0., 0.052, 0.038],
+            [0.025, 0., 0., 0.054, 0.041],
+            [0.061, 0., 0., 0.055, 0.041],
+            [0.082, 0.004, 0., 0.053, 0.040],
+            [0.096, 0.017, 0., 0.041, 0.036],
+            [0.112, 0.028, 0., 0.030, 0.033],
+            [0.136, 0.031, 0., 0.027, 0.030],
+            [0.177, 0.031, 0., 0.027, 0.029],
+            [0.210, 0.027, 0., 0.026, 0.028],
+            [0.235, 0.023, 0., 0.026, 0.028],
+        ],
+        0.62,
+        32,
+        Ink::Gloss(0x171a20),
+    );
+    body.loft(
+        socket,
+        &[
+            [0.230, 0.024, 0., 0.027, 0.029],
+            [0.233, 0.024, 0., 0.028, 0.030],
+            [0.252, 0.021, 0., 0.028, 0.030],
+            [0.261, 0.019, 0., 0.024, 0.025],
+            [0.266, 0.018, 0., 0.022, 0.024],
+        ],
+        0.81,
+        24,
+        hex(0x22252c),
+    );
+
+    grip_letters(body);
+    // Small illuminated T on the inlet, inboard of the hinge.
+    let mark = |u: f32, v: f32| Vec3::new(-0.017 + 0.28 * u, 0.835 + v, -0.082 + u);
+    for k in [-1., 1.] {
+        let mint = hex(0x3eff97);
+        lights.limb(mark(0., 0.006), mark(k * 0.0065, 0.005), 0.0008, mint);
+        lights.limb(mark(0., 0.003), mark(k * 0.005, 0.002), 0.001, mint);
+    }
+    lights.taper(
+        mark(0., 0.003),
+        mark(0., -0.006),
+        [0.0017, 0.0003],
+        hex(0x3eff97),
+    );
+}
+
+// Silver lettering follows the crown of the plug. Each stroke is a
+// sub-millimetre band, in the same material batch as the rest of the grip.
+fn grip_letters(mesh: &mut Mesh) {
+    let point = |i: i32, u: f32, v: f32| {
+        // Between 112 and 177 mm the sections have a constant crown
+        // (rise + radius = 58 mm). The last A is on the curved return.
+        let d = 0.150 + i as f32 * 0.0145 + 0.0076 * u;
+        let z = (v - 0.5) * 0.0068;
+        let y = 0.8785 - (d - 0.177).max(0.) * (5. / 33.);
+        Vec3::new(-d, y - z.abs() * 0.028, z)
+    };
+    let mut stroke = |i, x, y, w, h| {
+        mesh.quad(
+            point(i, x, y),
+            point(i, x + w, y),
+            point(i, x, y + h),
+            point(i, x + w, y + h),
+            Ink::Gloss(0xc1c3c6),
+        );
+    };
+    for i in [-2, -1, 0, 2] {
+        stroke(i, 0., 0.82, 1., 0.18);
+    }
+    stroke(-2, 0.41, 0., 0.18, 0.82);
+    for i in [-1, 0] {
+        stroke(i, 0., 0., 1., 0.18);
+        stroke(i, 0., 0.41, 1., 0.18);
+    }
+    stroke(0, 0., 0.59, 0.18, 0.23);
+    stroke(0, 0.82, 0.18, 0.18, 0.23);
+    stroke(1, 0., 0.18, 0.18, 0.82);
+    stroke(1, 0., 0., 1., 0.18);
+    stroke(2, 0., 0.41, 1., 0.18);
+    for x in [0., 0.82] {
+        stroke(2, x, 0., 0.18, 0.41);
+    }
+}
+
 pub fn cable(start: Vec3, t: f32) -> Vec3 {
     // Clear the rear edge before the lead swings towards the port.
     // Scale tangents by segment duration for a continuous derivative.
@@ -188,8 +283,8 @@ pub fn cable(start: Vec3, t: f32) -> Vec3 {
         (
             low,
             low + tangent * (0.30 / 0.47),
-            HANDLE - Vec3::new(0.14, 0.23, 0.),
-            HANDLE,
+            BOOT - Vec3::new(0.248, 0.052, 0.),
+            BOOT,
             (t - 0.70) / 0.30,
         )
     };

@@ -151,7 +151,7 @@ pub fn draw(meshes: &mut Meshes, local: &Local, surface: &Surface, inputs: &Inpu
             local,
             centre,
             along: P::new(c, -s) * frame.metre(centre),
-            foot: surface.at(centre) + 0.06,
+            foot: surface.at(centre) + PAVER_TOP,
             part: 0,
             height: None,
         };
@@ -288,7 +288,10 @@ pub fn front(meshes: &mut Meshes, local: &Local, surface: &Surface, b: &map_core
     }
 }
 
-// Drape the permeable grid over the same ground as the existing service lane.
+// Leave one drivable layer, clear of the lane's 12 mm painted markings.
+// The render mesh also feeds the runtime ground raster under the tyres.
+const PAVER_TOP: f64 = 0.019;
+
 fn paving(meshes: &mut Meshes, local: &Local, surface: &Surface, frame: &map_core::Frame) {
     let (_, a, b, _) = POSTS[0];
     let centre = frame.project(a, b);
@@ -322,14 +325,18 @@ fn paving(meshes: &mut Meshes, local: &Local, surface: &Surface, frame: &map_cor
             let t = f64::from(i) / f64::from(steps);
             let x = from + (to - from) * t;
             let y = y + shift0 + (shift1 - shift0) * t;
-            V::new(x, y, surface.at(at(x, y)) - foot + 0.057)
+            V::new(x, y, surface.at(at(x, y)) - foot + PAVER_TOP)
         };
         for i in 0..steps {
             for j in 0..6 {
                 let y = |j: i32| -0.445 + 0.84 * f64::from(j);
                 let tint = ((i * 41 + j * 13) % 6) as u32;
                 m.face(
-                    concrete(0xa6a29a + tint * 0x010101),
+                    (
+                        Material::Paving,
+                        0xa6a29a + tint * 0x010101,
+                        Finish::Unspecified,
+                    ),
                     [
                         vertex(i, y(j)),
                         vertex(i + 1, y(j)),
@@ -358,50 +365,27 @@ fn paving(meshes: &mut Meshes, local: &Local, surface: &Surface, frame: &map_cor
                 [w - 0.009, 0.19, 0.33],
             );
         }
-        // Rotate the infill by 45 degrees. Stagger alternate columns and
-        // vary the grass/soil mix without changing geometry on refresh.
-        let foot = m.foot;
-        let point = |u: f64, v: f64, h: f64| V::new(x + u, v, surface.at(at(x + u, v)) - foot + h);
         let stripe = POSTS.iter().any(|&(_, lat, lon, _)| {
             ((frame.project(lat, lon) - centre).dot(along.normalize()) - x - 0.5 * step).abs()
                 < 0.5 * step
         });
-        for j in 0..18 {
-            let y = f64::from(j) * 0.28 - 0.445;
-            let seed = (i * 137 + j * 71 + i * j * 13) as u32;
-            let tone = seed % 12;
-            m.face(
-                concrete(0xa7a399 + tone * 0x010101),
-                [
-                    point(0., y, 0.057),
-                    point(step, y, 0.057),
-                    point(step, y + 0.28, 0.057),
-                    point(0., y + 0.28, 0.057),
-                ],
+        let colour = if stripe { 0xb67662 } else { 0xa9a598 };
+        let foot = m.foot;
+        for j in (0..18).step_by(3) {
+            // Keep the layout continuous across faces. The UVs carry cell
+            // counts so relief, joints and infill all share one footprint.
+            let corners = [[i, j], [i + 1, j], [i + 1, j + 3], [i, j + 3]];
+            let points = corners.map(|[col, row]| {
+                let u = f64::from(col) * step - 0.72;
+                let v = f64::from(row) * 0.28 - 0.445;
+                V::new(u, v, surface.at(at(u, v)) - foot + PAVER_TOP)
+            });
+            m.facet(
+                (Material::Paving, colour, Finish::PermeableGrid),
+                points,
+                false,
+                corners.map(|[u, v]| [128 * u, 128 * v]),
             );
-            for k in 0..2 {
-                if (k == 1 && i == 0) || (k == 1 && j == 0) {
-                    continue;
-                }
-                let u = if k == 0 { step * 0.5 } else { 0. };
-                let v = if k == 0 { y + 0.14 } else { y };
-                let noise = seed.wrapping_mul(2654435761u32).rotate_left(k * 11) % 28;
-                let rgb = if stripe && k == 0 {
-                    0xb66753 + tone * 0x010101
-                } else {
-                    0x565338 + noise * 0x010101
-                };
-                let h = 0.069;
-                m.face(
-                    concrete(rgb),
-                    [
-                        point(u - 0.094, v, h),
-                        point(u, v - 0.095, h),
-                        point(u + 0.094, v, h),
-                        point(u, v + 0.095, h),
-                    ],
-                );
-            }
         }
     }
 }

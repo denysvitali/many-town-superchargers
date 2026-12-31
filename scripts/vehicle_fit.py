@@ -4,8 +4,8 @@ import argparse
 import json
 from math import atan, cos, degrees, radians, sin
 from pathlib import Path
-from struct import iter_unpack, unpack_from
 
+from generated_glb import Glb
 from PIL import Image, ImageChops, ImageDraw
 from vehicles import cross
 
@@ -15,17 +15,9 @@ REFERENCES = Path(__file__).resolve().parents[1] / "validation/vehicles.json"
 def geometry(raw, material=None):
     """Read the exporter's flat, uncompressed triangle meshes into vehicle XYZ."""
 
-    n = unpack_from("<I", raw, 12)[0]
-    gltf = json.loads(raw[20 : 20 + n])
-    payload = memoryview(raw)[28 + n :]
-
-    def read(i):
-        stream = gltf["accessors"][i]
-        view = gltf["bufferViews"][stream["bufferView"]]
-        offset = view["byteOffset"]
-        fmt = {5123: "<H", 5125: "<I", 5126: "<3f"}[stream["componentType"]]
-        return iter_unpack(fmt, payload[offset : offset + view["byteLength"]])
-
+    source = Glb(raw)
+    gltf = source.data
+    read = source.read
     xyz, triangles = [], []
     for node in gltf["nodes"]:
         transform = node.get("matrix")

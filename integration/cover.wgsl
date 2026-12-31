@@ -63,7 +63,13 @@ fn v4_lens(panel: vec2f, dx: vec2f, dy: vec2f) -> vec2f {
     let width = pixel * 0.61;
     let samples = v4_sample(panel - a, width) + v4_sample(panel + a, width)
         + v4_sample(panel - b, width) + v4_sample(panel + b, width);
-    return 0.25 * samples * (1.0 - smoothstep(0.021, 0.043, pixel));
+    // A single-pixel stroke otherwise loses most of its contrast when
+    // the HDR image is filtered again at resolve. Compensate partial
+    // coverage only, leaving close-ups and the spill radius untouched.
+    let area = 0.25 * samples;
+    let thin = smoothstep(0.003, 0.007, pixel) * (1.0 - smoothstep(0.017, 0.033, pixel));
+    let ink = area.x + 0.56 * thin * area.x * (1.0 - area.x);
+    return vec2f(ink, area.y) * (1.0 - smoothstep(0.021, 0.043, pixel));
 }
 
 fn v4_diffuse(base: vec3f, lens: vec2f) -> vec3f {

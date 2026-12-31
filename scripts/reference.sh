@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Disposable source trees only. No credentials, upstream edits or installs.
 set -euo pipefail
+unset STATION_GLB STATION_CAMERA STATION_FEATURE STATION_VIEWS CONNECTED NODE NIGHT
 root=$PWD/out
 # The source adapters, map channel and preview directory share one cache.
 exec 9>"$root/reference.lock"
@@ -26,12 +27,17 @@ python3 scripts/adapter.py "$town" out/layout.json
     cd "$town"
     mkdir -p assets/landmarks
     # Standalone store with no contributed packages.
-    touch assets/landmarks/catalog.textproto
-    cargo build --locked -p map-builder -p map-explorer
+    test -e assets/landmarks/catalog.textproto || touch assets/landmarks/catalog.textproto
+    cargo build --locked -p map-builder -p map-explorer -p map-export
     target/debug/map-builder fetch "$cache/ch/arbedo.toml" --cache "$cache"
     target/debug/map-builder build "$cache/ch/arbedo.toml" --cache "$cache"
     target/debug/map-builder validate --cache "$cache"
+    # Verify the compiled geometry, including the new finish, through the
+    # standard exporter. This intermediate stays with the local cache.
+    target/debug/many-town-export glb --store "$cache/maps" --radius 240 \
+        --lat 46.2327246 --lon 9.0399839 --out "$cache/station"
 )
+python3 scripts/check_export.py out/layout.json "$cache/station/area.glb"
 if [[ ${1:-} == --build-only ]]; then exit; fi
 views=$(mktemp -d "$root/render.XXXXXXXX")
 trap 'rm -rf "$views"' EXIT

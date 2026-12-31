@@ -49,13 +49,40 @@ Run on Linux with Vulkan and the Rust native build prerequisites. On a CPU-only 
 scripts/reference.sh
 ```
 
+The reference build also exports the compiled tiles around the car through many-town's GLB exporter. It checks the seven post envelopes against the mapped positions and headings, the height and local coordinates on the enamel covers, and the continuity of the parking grid. The intermediate file in `out/cache/station/` carries local coordinates for those finishes. The procedural lettering, paving shader and moving cables belong to the renderers. Keep the export and credits local.
+
 Run `scripts/compare.sh` after the reference build for two fitted views at the photographs’ original resolutions. Open `out/comparison/index.html` for corresponding crops, an opacity slider and per-post offsets. The browser loads the originals from [Megatron](https://forum.supercharge.info/t/supercharger-arbedo-castione-switzerland/2934/4) and [Teslari](https://forum.supercharge.info/t/supercharger-arbedo-castione-switzerland/2934/1). The build never downloads or packages them.
 
 The camera fit estimates pinhole poses from mapped post spacing, top edges, lower returns and wordmark centres, with final adjustments against the renders. Both views retain the same seven OSM locations. The picture of the parked car uses a simulated Model 3 Highland with no connection signal. Its camera anchor is the fourth post from the north. The roadside camera height is relative to the renderer’s road surface. The low wall is a visual estimate based on how much of the bases remains visible. The checks compare framing with approximate hand-marked targets. They cannot verify the map coordinates or recover camera metadata.
 
-Run `python3 scripts/vehicles.py` to build original Model 3 Highland and Cybercab prototype GLBs in `out/vehicles/`. After the reference build, `scripts/vehicles.sh` also captures three parked views per model in native fsdviz. Wheel nodes use the viewer’s rigid mount names, with the rear axle as the driving pivot. Both are exterior studies with opaque glazing. The Model 3 uses [Tesla’s dimensions](https://www.tesla.com/ownersmanual/model3/en_us/GUID-56562137-FC31-4110-A13C-9A9FC6657BF0.html) and [Highland photography](https://www.carmagazine.co.uk/car-reviews/tesla/model-3-electric/) for the silhouette. The gold Cybercab follows the [Petersen exhibit](https://www.autoevolution.com/news/the-tesla-cybercab-has-a-place-in-the-petersen-auto-museum-for-the-holidays-243514.html) with [Tesla’s dimensional guide](https://www.tesla.com/robotaxi/riderguides/cybercab/en_us/GUID-3229BCDF-16D8-447B-BCED-77E3E067AFBB.html) as a scale reference. Length (4.34 m) and wheelbase (2.69 m) are estimates. Neither model includes an interior or opening doors. The standard regression sequence still uses the generic car.
+## Vehicle models
 
-After a full build, run `scripts/features.sh` for three 1920 × 900 map close-ups and two 1920 × 1080 connected night views in `out/features`. The map shots use a narrow lens and an optional depth-aware camera finish. The capture pipeline carries defocus in the intermediate alpha channel of opaque surfaces. Transparent edges and fine wires can show halos. The normal viewer and both fsdviz captures retain their stock camera finish. Twilight is an art-directed many-town light preset.
+Build the models with Python alone. The optional standalone viewer uses Node 22 at build time.
+
+```sh
+python scripts/vehicles.py
+(cd out/vehicles && sha256sum -c SHA256SUMS)
+python scripts/vehicle_fit.py --features --overlays out/vehicles/outlines
+npm ci --prefix studio --ignore-scripts --no-audit --no-fund
+npm run build --prefix studio
+```
+
+Open `out/vehicles/vehicle-studio.html` locally in a WebGL 2 browser. Drag to orbit, inspect each side and the charge port, save a frame or download the exact GLB. The one-file viewer has no network dependencies. The CI vehicle artifact includes the viewer, GLBs, checksums, projected outlines, measurements and credits.
+
+* `highland-white.glb` and `model3.glb` share the same Long Range body, left-hand-drive cockpit, 19-inch Nova wheels and hinged CCS2 door. Pearl white matches the [Japan launch photos](https://commons.wikimedia.org/wiki/File:Tesla_Model_3_%282023%29,_long_range,_Japan,_left-front.jpg), which show a right-hand-drive car. Graphite keeps the original preview finish. [Tesla's measurements](https://www.tesla.com/ownersmanual/model3/en_us/GUID-56562137-FC31-4110-A13C-9A9FC6657BF0.html) give 4,720 × 1,850 × 1,440 mm, a 2,875 mm wheelbase and 1,584 mm tracks.
+* `cybercab.glb` represents the [gold display car](https://commons.wikimedia.org/wiki/File:Tesla_Cybercab_font_right_20261126.jpg), with staggered wheels, a two-seat cabin, painted roof and wraparound light bars. Its 4.47 m length and 2.68 m wheelbase are photo estimates. The [rider guide](https://www.tesla.com/robotaxi/riderguides/cybercab/en_us/GUID-3229BCDF-16D8-447B-BCED-77E3E067AFBB.html) supplies the 1.408 m height. Do not transfer these proportions to a different prototype or production revision.
+
+The meshes are original procedural reconstructions. Panels, optics, glass and interior details are estimates. Passenger doors are fixed. The exporter maps metres from forward, left, up to glTF −Z, −X, +Y. The fsdviz rig pivots at the rear axle. The charge door exposes its open matrix in node extras. Explicit clearcoat and emissive light guides feed the native lighting paths. The offline studio also uses the tyre textures, normal maps and occlusion.
+
+[Photo measurements](validation/vehicles.json) include source hashes, hand-traced outlines, feature pixels and fitted cameras. The pose stores azimuth, downward pitch and roll in degrees, distance, lateral offset and pivot height in metres, then focal length and principal point in pixels. The fit tool projects exported triangles at those fixed poses. It measures silhouette intersection over union and distance from marked details to the nearest projected vertex of the named material. White shows agreement, orange excess and cyan missing area. These are regression checks in the calibration views. They cannot verify depth, visibility of a particular vertex or real-world dimensional accuracy.
+
+After `scripts/reference.sh`, run `scripts/vehicles.sh` for native fsdviz captures in `out/vehicles/`. The original cameras cover graphite and gold. Additional views use the photo poses, including camera roll and lens shift, then a synthetic host connection to a mapped V4 in daylight and at night. The standard regression sequence retains the stock vehicle. The earlier parked car in the Arbedo forum photograph appears to be a Model S. Use that image to compare the site and use the Highland photographs for the Model 3.
+
+To compare all five cameras offline, save the five original CC0 JPEGs linked in [the measurements](validation/vehicles.json) in `out/photos/`. Keep their Commons filenames or use the view names such as `highland-front.jpg`. Run `python scripts/vehicle_study.py out/photos` after `scripts/vehicles.sh` and open `out/vehicles/photo-comparison.html`. Drag the divider, fade between views or inspect outline differences. The builder checks each original against its SHA-256 before embedding a preview. Optionally pass `--cycles DIRECTORY` with matching Cycles captures named after each view, such as `highland-front.png`, to compare lighting.
+
+## Station close-ups and gallery
+
+After a full build, run `scripts/features.sh` for three 1920 × 900 map close-ups and two 1920 × 1080 connected Highland night views in `out/features`. The map shots use a narrow lens and an optional depth-aware camera finish. The capture pipeline carries defocus in the intermediate alpha channel of opaque surfaces. Transparent edges and fine wires can show halos. The normal viewer and both fsdviz captures retain their stock camera finish. Twilight is an art-directed many-town light preset.
 
 `scripts/reference.sh` validates staged PNGs before replacing the previous captures. Open `out/views/index.html` to compare the original fsdviz row, mapped geometry and connection states. For a matched aerial comparison, use the [2024 SWISSIMAGE tile](https://data.geo.admin.ch/ch.swisstopo.swissimage-dop10/swissimage-dop10_2024_2723-1121/swissimage-dop10_2024_2723-1121_0.1_2056.tif) and run the following after capture.
 
@@ -91,4 +118,4 @@ Static geometry is batched into tiles. Full equipment instancing, other generati
 
 ### Credits
 
-© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Regional extracts via [Geofabrik](https://download.geofabrik.de/). Source: Federal Office of Topography swisstopo. Terrain and distant imagery via [Mapterhorn and its providers](https://mapterhorn.com/attribution/). Inventory aggregates from Supercharge.info. No source photographs are distributed.
+© [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Regional extracts via [Geofabrik](https://download.geofabrik.de/). Source: Federal Office of Topography swisstopo. Terrain and distant imagery via [Mapterhorn and its providers](https://mapterhorn.com/attribution/). Inventory aggregates from Supercharge.info. The repository and CI artifacts contain no source photographs.

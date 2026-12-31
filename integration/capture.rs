@@ -132,31 +132,57 @@ pub fn capture() {
         return;
     }
 
-    if vehicle {
-        for (eye, target, lens) in [
-            ([4.8, 1.14, -5.9], [0., 0.71, -1.54], 28.),
-            ([-6.6, 1.10, -1.35], [0., 0.72, -1.35], 27.),
-            ([5.45, 1.31, 1.84], [0., 0.71, -1.15], 29.),
-        ] {
-            {
-                let mut renderer = scene.renderer.borrow_mut();
-                renderer.camera.station_lens(lens);
-                renderer.camera.station_shot(eye, target);
-            }
-            scene.draw(&frame, &drive, 10100.);
-        }
-        return;
-    }
-
     // Optional high-resolution editorial frames. Use the same map, pose,
     // connection and camera path as the regression views.
     if std::env::var_os("STATION_FEATURE").is_some() {
         assert!(scene.charging.mapped.start.is_some());
         for (eye, target) in [
             ([-4.65, 1.18, -0.84], [-1.24, 1.04, 0.98]),
-            ([-6.55, 1.19, -3.45], [-0.62, 0.94, -0.4]),
+            ([-7.32, 1.34, -3.98], [-0.1, 0.89, -0.84]),
         ] {
             scene.renderer.borrow_mut().camera.station_shot(eye, target);
+            scene.draw(&frame, &drive, 10100.);
+        }
+        return;
+    }
+
+    if vehicle {
+        let defaults = if std::env::var_os("CONNECTED").is_some() {
+            assert!(
+                scene.charging.mapped.start.is_some(),
+                "expected mapped lead"
+            );
+            [
+                ([-1.34, 1.33, 0.21], [-0.915, 0.944, 0.625], 22.),
+                ([-3.76, 1.39, -0.91], [-1.01, 0.96, 0.9], 34.),
+                ([-6.4, 1.64, -4.5], [0., 0.84, -0.86], 30.),
+            ]
+        } else {
+            [
+                ([4.8, 1.14, -5.9], [0., 0.71, -1.54], 28.),
+                ([-6.6, 1.10, -1.35], [0., 0.72, -1.35], 27.),
+                ([5.45, 1.31, 1.84], [0., 0.71, -1.15], 29.),
+            ]
+        };
+        // Camera fits are supplied by the external validation tool. This
+        // keeps the replay and the live scene free of reference fixtures.
+        #[derive(serde::Deserialize)]
+        struct Shot([f32; 3], [f32; 3], f32, #[serde(default)] [f32; 3]);
+        let cameras: Vec<Shot> = match std::env::var("STATION_VIEWS") {
+            Ok(json) => serde_json::from_str(&json).expect("camera and optional calibration"),
+            Err(_) => defaults
+                .into_iter()
+                .map(|(eye, aim, fov)| Shot(eye, aim, fov, [0.; 3]))
+                .collect(),
+        };
+        assert!(!cameras.is_empty());
+        for Shot(eye, target, lens, optics) in cameras {
+            {
+                let mut renderer = scene.renderer.borrow_mut();
+                renderer.camera.station_lens(lens);
+                renderer.camera.station_optics = optics;
+                renderer.camera.station_shot(eye, target);
+            }
             scene.draw(&frame, &drive, 10100.);
         }
         return;

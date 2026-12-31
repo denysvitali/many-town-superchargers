@@ -39,7 +39,7 @@ views = [
         "9a0f877204c16f868ba262593aa6f69f46629b36",
         (1920, 1440),
         [(1659, 415, 132), (1180, 408, 80), (990, 405, 57), (887, 404, 45)],
-        "The render uses a Model 3 Highland exterior study, a stowed cable and cleaner paving. The logo has stronger contrast and less tilt. The truck, road traffic and temporary items are absent. Cable use is unknown in the photograph.",
+        "The photographed car appears to be a facelift Model S. The render uses the shorter Model 3 Highland with its cable stowed. The logo has stronger contrast and less tilt. The truck, road traffic and temporary items are absent. Cable use is unknown in the photograph.",
     ),
     (
         "road",
