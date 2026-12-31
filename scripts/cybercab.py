@@ -100,9 +100,17 @@ def build(m):
         ( front,  0.828, 0.650,  0.780, 0.636,  0.701, 0.617,  0.539, 0.588,  0.552),
     ]
     # fmt: on
-    beam, shoulder, low_y, low_z, rail_y, rail_z, crown = [
-        spline([(row[0], row[k]) for row in sections]) for k in (1, 2, 3, 4, 7, 8, 9)
+    beam, shoulder, low_y, low_z, rail_y = [
+        spline([(row[0], row[k]) for row in sections]) for k in (1, 2, 3, 4, 7)
     ]
+
+    def break_at_cowl(k):
+        # One curve through the screen and bonnet leaves a hollow at the cowl.
+        aft = spline([(r[0], r[k]) for r in sections if r[0] <= cowl])
+        fore = spline([(r[0], r[k]) for r in sections if r[0] >= cowl])
+        return lambda x: aft(x) if x < cowl else fore(x)
+
+    rail_z, crown = break_at_cowl(8), break_at_cowl(9)
     # The window apex is an intentional cusp. Splitting the two curves
     # here keeps the lower A-pillar from folding back into the fender.
     glass_y, glass_z = [spline([(r[0], r[k]) for r in sections if r[0] <= corner]) for k in (5, 6)]
@@ -299,7 +307,7 @@ def build(m):
         inside = max(0, t - at) * rail_y(x)
         fade = _ease((x - cowl) / 0.35) * _ease((front + 0.02 - x) / 0.34)
         drop = 1 - (1 - min(1, inside / 0.15)) ** 2
-        return t, 0.021 * fade * drop * (1 - 0.45 * t * t)
+        return t, 0.029 * fade * drop * (1 - 0.45 * t * t)
 
     def roof(x, t):
         # A raised centre panel, falling crisply to two shallow outer channels.
@@ -398,10 +406,10 @@ def build(m):
             (h + 0.060, -0.009),
             (base - 0.088, -0.004),
             (base - 0.072, 0.010),
-            (base - 0.066, 0.030),
-            (base - 0.063, 0.075),
-            (base - 0.058, 0.082),
-            (base - 0.052, 0.079),
+            (base - 0.067, 0.030),
+            (base - 0.064, 0.078),
+            (base - 0.061, 0.083),
+            (base - 0.056, 0.081),
             (base - 0.040, 0.005),
             (base - 0.036, -0.022),
             (base - 0.003, -0.024),
@@ -531,7 +539,7 @@ def build(m):
         for t in (0, 1):
             line("black", [side_light(x, t) for x in _span(sail, corner, 78)], 0.0065)
         for x in (-0.391, 0.756):
-            radius = 0.006 if x < 0 else 0.010
+            radius = 0.006
             line(
                 "duct",
                 [
@@ -541,6 +549,15 @@ def build(m):
                 ],
                 radius,
             )
+        # The front quarter light has a broad black surround behind the door glass.
+        grid(
+            "black",
+            [
+                [(a, y + s * 0.002, z) for a, y, z in [side_light(x, t) for t in _span(0, 1, 18)]]
+                for x in (0.756, 0.778, 0.802)
+            ],
+            s > 0,
+        )
         # Triangular optical port in the black quarter glass.
         port = [side_light(x, t) for x, t in [(-0.467, 0.81), (-0.540, 0.79), (-0.481, 0.625)]]
         centre = [sum(axis) / 3 for axis in zip(*port)]
@@ -575,11 +592,11 @@ def build(m):
         line(
             "interior",
             [
-                (a, y - s * 0.02, z - 0.024)
+                (a, y - s * 0.022, z - 0.034)
                 for x in _span(0.216, cowl, 24)
                 for a, y, z in [upper(x, 2, 0.66)]
             ],
-            0.027,
+            0.022,
         )
 
         _lettering(m, side, s)
@@ -660,7 +677,9 @@ def build(m):
                 )
                 b, c, _ = side(x, level)
                 weight = u**5
-                falloff = 1 - u ** (5 if nose else 60)
+                # At the tail, proud edges run out towards the corner. Recesses
+                # stop short against the quarter panel.
+                falloff = 1 - u ** (5 if nose else 14 if depth > 0 else 60)
                 return (
                     a + (b - x) * weight + sign * depth * falloff,
                     _mix(y, c * u, weight),
@@ -695,12 +714,13 @@ def build(m):
             ribbon("paint", bumper, "flank" if nose else "fascia")
             ribbon("cladding", valance)
             if not nose:
-                # The lamp hides above the ledge, behind the lip of the bar.
+                # The lamp sits above the ledge, behind the lip of the bar. The
+                # reference car is parked with it off, so it carries no emission.
                 def recess(u):
                     low = lens(u, 1)[2]
                     return [
                         fascia(u, low + dz * (1 - u**60), d)
-                        for dz, d in [(-0.006, -0.050), (0.002, -0.054), (0.010, -0.046)]
+                        for dz, d in [(-0.004, -0.036), (0.004, -0.039), (0.010, -0.034)]
                     ]
 
                 def ledge(u):
@@ -712,7 +732,7 @@ def build(m):
 
                 ribbon("paint", ledge, "ledge")
                 ribbon("optic", recess)
-                ribbon("marker", lambda u: [recess(u)[-1], underside(u)[0]])
+                ribbon("optic", lambda u: [recess(u)[-1], underside(u)[0]])
                 ribbon("optic", underside)
             # Two triangles meet the floor on the axle side, a fan covers
             # the overhang out to the rolled lip.
@@ -750,15 +770,19 @@ def build(m):
                     0.0032,
                 )
                 # Reflector wraps around from the flank to the reverse light.
-                for mat, left, right, (hi, lo), depth in [
-                    ("black", 0.285, 1, (0.003, 0.037), -0.020),
-                    ("linen", 0.295, 0.80, (0.008, 0.032), -0.018),
-                    ("marker", 0.80, 1, (0.008, 0.032), -0.018),
+                for mat, left, right, (hi, lo), lift in [
+                    ("black", 0.285, 1, (0.003, 0.037), 0),
+                    ("linen", 0.295, 0.80, (0.008, 0.032), 0.002),
+                    ("marker", 0.80, 1, (0.008, 0.032), 0.002),
                 ]:
                     grid(
                         mat,
                         [
-                            [fascia(u, base(u) - t, depth) for t in (lo, hi)]
+                            [
+                                (a - lift, y + s * lift, z)
+                                for t in (lo, hi)
+                                for a, y, z in [fascia(u, base(u) - t, -0.020)]
+                            ]
                             for u in _span(left, right, 17)
                         ],
                         s != sign,

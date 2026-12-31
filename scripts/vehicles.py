@@ -287,7 +287,7 @@ class Model:
 
         lathe("rubber", [(0, -0.86), (0.8, -0.86), (302 / 335, -116 / 117.5)])
         nova.tyre(self, circle, side, covered=True)
-        # One satin cover. A fine bevel lifts the centre disc by 4 mm.
+        # One satin cover. A fine bevel lifts the centre disc by 3 mm.
         disc, edge = 0.655, 0.846
         lathe("rubber", [(283 / 335, 1.0), (edge - 0.01, 0.96)])
         lathe(
@@ -300,10 +300,10 @@ class Model:
                 (0.75, 1.010),
                 (disc + 0.010, 1.014),
                 (disc + 0.004, 1.013),
-                (disc, 1.040),
-                (disc - 0.006, 1.047),
-                (disc - 0.02, 1.049),
-                (0.45, 1.056),
+                (disc, 1.030),
+                (disc - 0.006, 1.036),
+                (disc - 0.02, 1.038),
+                (0.45, 1.048),
                 (0.115, 1.062),
                 (0.103, 1.060),
                 (0.094, 1.050),
