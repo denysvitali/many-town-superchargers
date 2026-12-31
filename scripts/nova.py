@@ -1,6 +1,6 @@
 """19-inch Nova and 235/40 R19 tyre, in millimetres in the outboard view."""
 
-from functools import lru_cache
+from functools import lru_cache, partial
 from io import BytesIO
 from math import cos, hypot, radians, sin, tau
 from random import Random
@@ -48,14 +48,14 @@ def _markings():
         for j in range(15):
             for i in range(5):
                 x = start + j * 7 - i * 2
-                mark(x, 13 + i * 3, [(0, 0), (1 + j * 0.32, 0)], 1.5, 175 + j * 2)
+                mark(x, 13 + i * 3, [(0, 0), (1 + j * 0.32, 0)], 1.5, 151 + j)
     for j in range(4):
         mark(119 + j * 5, 23, [(0, -4), (3, -2), (7, 7)], 3, 209)
     for start in (177, 686, 882):
         for j in range(36):
             x = start + j * 3
-            mark(x, 42, [(0, 0), (0, 3 + j % 3)], 1.1, 178)
-            mark(x, 49, [(0, 0), (0, 4 - j % 2)], 1.1, 178)
+            mark(x, 42, [(0, 0), (0, 3 + j % 3)], 1.1, 158)
+            mark(x, 49, [(0, 0), (0, 4 - j % 2)], 1.1, 158)
 
     oval = [
         (0, 0),
@@ -148,7 +148,7 @@ def compound():
     """One 512² atlas for tread, sidewalls and the machined brake track."""
     from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
-    # U wraps every quarter turn. The plain shoulder serves covered wheels.
+    # U wraps five times around the tread. The plain shoulder serves covered wheels.
     size = 512, 512
     height = Image.new("L", size, 145)
     draw = ImageDraw.Draw(height)
@@ -160,12 +160,7 @@ def compound():
         draw.line([(x, 54), (x + 20, 79), (x + 24, 86)], 64, width=2)
         draw.line([(x + 14, 95), (x + 7, 108), (x + 4, 130)], 80, width=1)
         draw.line([(x + 25, 137), (x + 14, 146), (x + 4, 171)], 60, width=2)
-        draw.line(
-            [(x + 1, 170), (x + 4, 184), (x + 5, 205), (x + 9, 223), (x + 18, 232)], 16, width=4
-        )
-        draw.line([(x + 18, 180), (x + 19, 212), (x + 22, 221)], 75, width=1)
-        draw.line([(x + 10, 224), (x + 13, 225), (x + 17, 237)], 72, width=1)
-        draw.line((x, 232, x + 21, 232), 170, width=1)
+        draw.line([(x + 1, 170), (x + 4, 186), (x + 5, 234)], 0, width=5)
     for y, v in [
         (228, 152),
         (236, 187),
@@ -212,7 +207,7 @@ def compound():
             offset=128,
         )
 
-    shade = height.point(lambda v: min(224, 75 + v) if v < 190 else 154)
+    shade = height.point(lambda v: min(224, 40 + int(1.25 * v)) if v < 190 else 154)
     shade = ImageChops.add(shade, grain, offset=-128)
     ao = height.point(lambda v: min(255, 62 + int(1.36 * v)))
     rough = bump.point(lambda v: min(252, max(136, 263 - (v // 2))))
@@ -274,79 +269,114 @@ def _balance_mark(m, circle):
     m.mesh("red", points, _quads(12, 2, True))
 
 
+# One U-shaped casting, from the broad paddle through the hairpin at the bolt
+# cover and out along the kinked paddle. Each station gives the hub-side edge,
+# the diamond-cut crest and the edge facing the V, then the crest height and
+# the drop to either edge. The crest starts beside the V and changes sides
+# around the hub, so both paddles pitch the same way.
+_STATIONS = (
+    ((211, -144.5), (239.2, -91.2), (240, -89), 109, 0.4, 0.5),
+    ((184, -123.5), (212.4, -80), (213.3, -77.8), 110, 0.8, 0.6),
+    ((156, -100), (180.7, -67.4), (181.8, -65), 111, 2.2, 0.8),
+    ((133, -79), (152.5, -55.6), (154, -52.7), 112, 5, 1.2),
+    ((116, -60), (128, -45), (130, -40.5), 110.5, 9, 2.5),
+    ((101, -45), (110, -36.5), (113, -29), 106.6, 12, 6),
+    ((86, -34), (93, -27), (98, -18), 100.5, 12, 11),
+    ((69, -24.5), (76, -16), (88, -12), 92.8, 8, 13),
+    ((55, -17), (63, -8), (83, -9), 85.8, 4, 11),
+    ((46.5, -11), (57, -3), (81.5, -7.3), 82.8, 1.6, 9),
+    ((46.5, -5), (58, 1), (81, -5.8), 82, 1.2, 9),
+    ((54, 7), (63, 7), (81, -4.4), 82, 1.2, 9),
+    ((62, 19), (69, 15.5), (82.5, -3), 83.2, 1.5, 10),
+    ((69.5, 29), (76, 21), (86, -1.6), 85.8, 2.5, 12),
+    ((78, 34), (84, 22.3), (91.5, -1), 90.1, 5, 13),
+    ((90, 33.5), (94, 20.5), (99, -1), 96.2, 8, 13),
+    ((102, 29.5), (104, 16.5), (109, -2), 102.4, 9, 11),
+    ((114, 26.5), (115, 15.5), (119, -4.4), 107.4, 7, 8),
+    ((128, 28), (128, 20.5), (133, -7.6), 110.5, 4.5, 5.5),
+    ((146, 34), (146, 29), (151, -5.8), 112, 2.5, 4),
+    ((174, 43.5), (174.5, 40), (178, 2), 111.3, 1.2, 2.2),
+    ((209, 56.5), (209.7, 54), (212, 13.2), 110, 0.7, 0.9),
+    ((246, 71), (246.8, 68.8), (254.3, 26.6), 109, 0.5, 0.4),
+)
+
+
 def _blades():
-    # A single swept casting, from the broad paddle through its hairpin at
-    # the bolt cover and out to the narrow paddle. The crests are offset
-    # toward one edge. In particular, neither blade is a mirrored copy.
-    # Each station gives both sides of the face, depth, twist and crest.
-    for r, lo, hi, d, bank, crest in (
-        (254, -35.0, -19.8, 109, 0, 0.42),
-        (248, -34.0, -20.4, 109, 0, 0.42),
-        (212, -33.5, -20.0, 110, 1, 0.44),
-        (176, -31.8, -19.3, 111, 3, 0.51),
-        (146, -30.0, -17.9, 112, 7, 0.63),
-        (124, -28.9, -16.1, 110, 10, 0.67),
-        (109, -27.1, -14.2, 105, 11, 0.69),
-        (98, -24.8, -11.8, 98, 9, 0.66),
-    ):
-        yield _polar(r, lo), _polar(r, hi), d, bank, crest
-
-    yield from (
-        ((79, -30), (90, -15), 86, 5, 0.57),
-        ((57, -19), (83, -11), 76, 2, 0.47),
-        ((48, -15), (81, -9), 73, 1, 0.45),
-        ((43, -11), (80, -7), 72, 0, 0.45),
-        ((42, -7), (79.5, -6), 72, 0, 0.45),
-        ((44, -2), (80, -4), 72, 0, 0.45),
-        ((52, 9), (82, -3), 73, 0, 0.45),
-        ((63, 24), (85, -2), 75, 1, 0.46),
-        ((71, 32), (90, 0), 79, 2, 0.48),
-        ((77, 35.5), (95, 1), 85, 3, 0.49),
-        ((85, 35.5), (100, 1), 91, 4, 0.50),
-        ((94, 34), (106, 1), 98, 5, 0.52),
-        ((104, 30), (113, 0), 105, 7, 0.57),
-    )
-    for r, lo, hi, d, bank, crest in (
-        (122, 12.9, -0.6, 110, 8, 0.64),
-        (139, 13.0, -1, 112, 9, 0.66),
-        (158, 13.7, 0.5, 112, 7, 0.62),
-        (188, 14.3, 2.4, 111, 3, 0.53),
-        (226, 15.7, 5.2, 110, 1, 0.48),
-        (248, 16.8, 6, 109, 0, 0.45),
-        (254, 17.4, 5.1, 109, 0, 0.45),
-    ):
-        yield _polar(r, lo), _polar(r, hi), d, bank, crest
+    """Catmull-Rom through the traced stations, finer where the arms bend."""
+    rows = [(*lo, *crest, *hi, *heights) for lo, crest, hi, *heights in _STATIONS]
+    ends = [rows[0], *rows, rows[-1]]
+    for p, a, b, q in zip(ends, ends[1:], ends[2:], ends[3:]):
+        steps = 1 if hypot(a[2] - b[2], a[3] - b[3]) > 25 else 2
+        for i in range(steps):
+            t = i / steps
+            yield [
+                y + t * (z - x + t * (2 * x - 5 * y + 4 * z - w + t * (3 * (y - z) + w - x))) / 2
+                if t
+                else y
+                for x, y, z, w in zip(p, a, b, q)
+            ]
+    yield rows[-1]
 
 
-def _casting(m, face):
-    """Bisect adjoining unit tangents across the narrow rolled edges.
+def _section(row):
+    """Walls, rolled edges, crest chamfer and two flat faces of one station."""
+    a, crest, b = row[0:2], row[2:4], row[4:6]
+    d, left, right = row[6:]
+    # The outer flank splays where the casting drops towards the hub. The V is
+    # too tight for that.
+    splay = min(1, max(0, (112 - d) / 22))
 
-    Area weighted normals let the flat paddle dominate both sides of the
-    bevel, erasing the slender highlights around the return into the hub.
-    """
+    def side(edge, drop, flare):
+        width = hypot(*(p - q for p, q in zip(edge, crest)))
 
-    def direction(a, b):
-        delta = tuple(y - x for x, y in zip(a, b))
-        size = hypot(*delta)
-        return [v / size for v in delta]
+        def at(mm, h):
+            t = mm / width
+            return *(q + (p - q) * t for p, q in zip(edge, crest)), h
 
-    def derivative(i, j, delta, total):
-        f = face[i]
-        if j == 0:
-            return direction(f, face[i + delta])
-        if j == total - 1:
-            return direction(face[i - delta], f)
-        return [x + y for x, y in zip(direction(face[i - delta], f), direction(f, face[i + delta]))]
+        roll = min(1.1, width * 0.3)
+        return [
+            at(width + 1 + flare * splay, d - drop - 23 - 19 * splay),
+            at(width, d - drop - roll),
+            at(width - roll, d - drop),
+            at(min(1.4, width * 0.45), d - 1.3 * min(1, 3 / width)),
+        ]
+
+    return side(a, left, 8) + side(b, right, 0)[::-1]
+
+
+def _casting(m, point):
+    """Take each normal from the wider neighbouring face, so that the flats
+    stay flat and the narrow chamfers carry the whole change of angle."""
+    rows = [_section(row) for row in _blades()]
+    n = len(rows[0])
+
+    def sub(p, q):
+        return [x - y for x, y in zip(p, q)]
 
     normals = {}
-    for i, v in enumerate(face):
-        x, y, z = derivative(i, i // 10, 10, len(face) // 10)
-        a, b, c = derivative(i, i % 10, 1, 10)
-        normals[v] = (y * c - z * b, z * a - x * c, x * b - y * a)
-    m.mesh("alloy", face, _quads(10, len(face) // 10), normal_at=normals.__getitem__)
+    for j, row in enumerate(rows):
+        for i, p in enumerate(row):
+            spans = [sub(row[k + 1], row[k]) for k in (i - 1, i) if 0 <= k < n - 1]
+            x, y, z = max(spans, key=lambda v: hypot(*v))
+            a, b, c = sub(rows[min(j + 1, len(rows) - 1)][i], rows[max(j - 1, 0)][i])
+            normal = (y * c - z * b, z * a - x * c, x * b - y * a)
+            tip = point(*(u + v / hypot(*normal) for u, v in zip(p, normal)))
+            normals[point(*p)] = sub(tip, point(*p))
+    face = [point(*p) for row in rows for p in row]
+    # The diamond-cut crest is polished, the flats are lacquered silver.
+    quads = list(_quads(n, len(rows)))
+    for material, crest in (("alloy", False), ("chrome", True)):
+        faces = [f for f in quads if (min(f) % n == n // 2 - 1) == crest]
+        used = {v: i for i, v in enumerate(sorted({v for f in faces for v in f}))}
+        m.mesh(
+            material,
+            [face[v] for v in used],
+            [tuple(used[v] for v in f) for f in faces],
+            normal_at=normals.__getitem__,
+        )
     # Back of the casting is visible through the neighbouring openings.
-    back = [p for i, p in enumerate(face) if i % 10 in (0, 9)]
-    m.mesh("bezel", back, [f[::-1] for f in _quads(2, len(back) // 2)])
+    back = [point(*row[i]) for row in rows for i in (0, -1)]
+    m.mesh("bezel", back, [f[::-1] for f in _quads(2, len(rows))])
 
 
 def _mapped(m, circle, side, material, patches):
@@ -354,8 +384,8 @@ def _mapped(m, circle, side, material, patches):
     vs, uv, tangents, faces = [], [], [], []
     for profile, quarter, count in patches:
         start = len(vs)
-        # The full tread wraps four times, the brake track only once.
-        wraps = 4 if quarter is None and material == "compound" else 1
+        # The full tread wraps five times, the brake track only once.
+        wraps = 5 if quarter is None and material == "compound" else 1
         for r, d, t in profile:
             for j in range(count + 1):
                 a = tau * ((quarter + j / count) / 4 if quarter is not None else j / count)
@@ -381,7 +411,7 @@ def tyre(m, circle, side, covered=False):
     tread = [(302, -116), (327, -104), (335, -86)]
     for h in (-62, -21, 21, 62):
         tread.extend([(335, h - 5), (328, h), (335, h + 5)])
-    tread.extend([(335, 90), (333, 98), (328, 105)])
+    tread.extend([(335, 93), (333, 101), (328, 106.5)])
     band = [(r, d, min(219, 116 + d)) for r, d in tread]
     band.append((323, 110, 224))
     wall = [
@@ -436,7 +466,7 @@ def build(m, center, radius, width):
     tyre(m, circle, side)
     _balance_mark(m, circle)
     lathe("bezel", [(254, 105), (251, 107), (210, 93), (205, 90), (204, 55), (219, 34), (220, -99)])
-    lathe("alloy", [(258, 106), (257, 110), (254, 110), (252, 107)])
+    lathe("chrome", [(258, 106), (257.2, 109.6), (253.8, 110.2), (252.5, 107)], 72)
     lathe("brushed", [(206, 90), (205, 91), (204, 89)])
     # The brake assembly sits well behind the dished spoke roots.
     rotor = 160 if x > 0 else 167
@@ -486,32 +516,11 @@ def build(m, center, radius, width):
             m.box("black", point(radial, v, 48.1, bearing), (0.0012, 0.0009, 0.006))
     m.node = wheel
 
-    # The flat dish, chamfer, ridge and undercut of each U form a single
-    # surface. Rotate complete castings to keep all five junctions identical.
+    # Rotate complete castings to keep all five junctions identical.
     shield = []
     for i in range(5):
         a = tau * i / 5
-        face = []
-        for (u, v), (p, q), d, bank, k in _blades():
-            # A narrow ridge around the root flares into a flat end.
-            f = min(1, max(0, (hypot(u, v) - 88) / 106))
-            left = k * (0.58 - 0.44 * f)
-            right = 1 - (1 - k) * (0.62 - 0.48 * f)
-            for t, offset in [
-                (0, -20),
-                (0, -9 + 5 * f),
-                (0.05 - 0.033 * f, -4 + 3 * f),
-                (0.88 * left, -0.86 + 0.69 * f),
-                (left, 0),
-                (right, 0),
-                (1 - 0.88 * (1 - right), -0.90 + 0.74 * f),
-                (0.95 + 0.033 * f, -3.8 + 2.8 * f),
-                (1, -8 + 4 * f),
-                (1, -20),
-            ]:
-                h = d + offset + (t - k) * bank * 0.60
-                face.append(point(u + (p - u) * t, v + (q - v) * t, h, a))
-        _casting(m, face)
+        _casting(m, partial(point, angle=a))
         shield.extend(
             (r, a + radians(angle))
             for angle, r in [
@@ -531,13 +540,13 @@ def build(m, center, radius, width):
     n = len(shield)
     cover = [
         circle(r * k, d, a)
-        for k, d in [(1, 51), (1, 65), (0.96, 68), (0.88, 69)]
+        for k, d in [(1, 51), (1, 70), (0.96, 73), (0.88, 74)]
         for r, a in shield
     ]
-    cover.extend(circle(23, 70, a) for r, a in shield)
-    m.mesh("black", cover, _quads(n, 5, True))
-    lathe("brushed", [(28, 67), (27, 71), (25, 71), (24, 70)], 32)
-    lathe("black", [(25, 70), (21, 71), (0, 71)], 32)
+    cover.extend(circle(23, 77, a) for r, a in shield)
+    m.mesh("bezel", cover, _quads(n, 5, True))
+    lathe("bezel", [(29, 73), (27.5, 80), (25, 80), (24, 79)], 48)
+    lathe("black", [(25, 79), (21, 80), (0, 80)], 32)
     # Centre cap relief. Keep each side of the crown clear of the shoulder,
     # with a bevel turning the reflections along the strokes of the T.
     for sign in (-1, 1):
@@ -555,17 +564,17 @@ def build(m, center, radius, width):
             vs = [
                 point(sign * u, v + (w - v) * t, h, radians(49))
                 for u, v, w in strip
-                for t, h in [(0, 71), (0.17, 71.9), (0.83, 71.9), (1, 71)]
+                for t, h in [(0, 80), (0.17, 80.9), (0.83, 80.9), (1, 80)]
             ]
             faces = list(_quads(4, len(strip)))
-            m.mesh("brushed", vs, [f[::-1] if sign > 0 else f for f in faces])
+            m.mesh("trim", vs, [f[::-1] if sign > 0 else f for f in faces])
     stem = [(-7.9, 3), (-5.8, 2.5), (18.6, 0.15)]
     vs = [
         point(u * t, v, d, radians(49))
         for v, u in stem
-        for t, d in [(-1, 71), (-0.74, 71.9), (0.74, 71.9), (1, 71)]
+        for t, d in [(-1, 80), (-0.74, 80.9), (0.74, 80.9), (1, 80)]
     ]
-    m.mesh("brushed", vs, _quads(4, len(stem)))
+    m.mesh("trim", vs, _quads(4, len(stem)))
 
     # Flush valve socket, ferrule and cap.
     valve = [
