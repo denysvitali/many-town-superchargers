@@ -90,17 +90,59 @@ insert(
     }""",
 )
 
-# Coated sheet metal gets a broad, low gloss highlight. Leave translucent
-# acoustic screens (frosted wall) and bare brushed metal on their own paths.
+# Use the existing signed metal UV pair for face-space panel coordinates.
 insert(
-    root.parents[1] / "map-render/src/shaders/tile.wgsl",
+    folder.with_suffix(".rs"),
+    "let uv = match (material, self.height) {",
+    "\n                (Material::Metal, _) if finish == proto::Finish::Frosted => texture[i],",
+)
+shader = root.parents[1] / "map-render/src/shaders/tile.wgsl"
+cover = (Path(__file__).resolve().parents[1] / "integration/cover.wgsl").read_text()
+
+
+def shader_section(start, end, body):
+    # Replace just our section, including the earlier plain enamel branch
+    # in cached archives. Fail on unexpected edits to the pinned upstream.
+    text = shader.read_text()
+    if text.count(start) != 1 or text.count(end) != 1:
+        raise ValueError(f"upstream changed at {start}")
+    a = text.index(start) + len(start)
+    b = text.index(end, a)
+    if text[a:b] != body:
+        shader.write_text(text[:a] + body + text[b:])
+
+
+shader_section("const FROSTED = 4u;", "\nconst TIMBER = 5u;", "\n" + cover)
+insert(
+    shader,
+    "out.aside = f32(b >> 16u) * 0.01;",
+    """
+    if (material == METAL && (a.w >> 24u) == FROSTED) {
+        out.along = (along - 32768.0) / 8192.0;
+        out.aside = (f32(b >> 16u) - 32768.0) / 8192.0;
+    }""",
+)
+insert(
+    shader,
+    "let finish = in.kind.z;\n    let upright_boards = finish == VERTICAL_TIMBER;",
+    """
+    let panel = vec2f(in.along, in.aside);
+    let panel_pixel = max(length(dpdx(panel)), length(dpdy(panel)));""",
+)
+shader_section(
     "gloss = 0.07 + 0.025 * streak;",
+    "\n    } else if (finish == FROSTED) {",
     """
     } else if (finish == FROSTED && in.kind.x == METAL) {
         let grain = finish_at(uv, 2.2).g;
-        relief = 0.015 * grain;
-        out.albedo = tint(in, vec3f(0.7)) * (0.925 + 0.038 * streak + 0.10 * grain);
-        gloss = 0.054;""",
+        let ink = v4_ink(panel, panel_pixel);
+        let base = tint(in, vec3f(0.7));
+        let dirt = exp(-max(panel.y, 0.0) * 4.2);
+        relief = 0.012 * grain;
+        open *= 1.0 - 0.15 * dirt;
+        out.albedo = mix(base, vec3f(0.62, 0.007, 0.016), ink)
+            * (0.94 + 0.04 * streak + 0.075 * grain - 0.12 * dirt);
+        gloss = 0.068 - 0.046 * ink;""",
 )
 insert(
     root.parents[1] / "map-render/src/shaders/tile.wgsl",

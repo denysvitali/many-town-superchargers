@@ -18,3 +18,5 @@ mkdir -p "$dest"
 # covers 80 m vertically on the ground at 40 / tan(1.05 / 2) metres.
 "$shot" --maps "$store" --above-ground --at 46.23267055,9.04008994,69.058,1.17,-90 \
  --size 1000x800 --out "$dest/grid.png"
+"$shot" --maps "$store" --above-ground --at 46.23271945,9.03996356,1.65,333.6,0 \
+ --size 1200x800 --out "$dest/wordmark.png"

@@ -31,6 +31,19 @@ def pair(title, description, *items):
     html.append("</section>")
 
 
+if (root / "previous-v4.png").exists():
+    pair(
+        "V4 revision",
+        "Same car, post and camera in fsdviz. Compare the panel lettering, silhouette and cable outlet.",
+        ("previous-v4", "Previous model"),
+        ("replay.1", "Revised model"),
+    )
+pair(
+    "Panel and cable",
+    'The red lettering follows the curved enamel. Compare the <a href="https://forum.supercharge.info/t/supercharger-arbedo-castione-switzerland/2934/4">completed installation</a> with the <a href="https://www.rexelenergy.com/uploads/1/0/4/4/10445827/tesla_supercharger_datasheet.pdf#page=4">V4 dimensions</a>. The shell profile and letter spacing are approximate.',
+    ("wordmark", "many-town · fixed equipment"),
+    ("replay.6", "fsdviz · live camera preset with movable leads"),
+)
 pair(
     "Original and mapped",
     "Same camera and synthetic seven-stall connection. The first frame uses the original fsdviz placement algorithm with the map disabled. The second uses OSM nodes and the selected pedestal.",
@@ -45,7 +58,7 @@ pair(
 )
 pair(
     "Physical detail",
-    'The V4 shell, terminal and lead curve are estimates. Procedural lettering uses simple strokes. Compare with the <a href="https://forum.supercharge.info/t/supercharger-arbedo-castione-switzerland/2934">site photographs</a>.',
+    'The cable leaves the opposite side from the cradle. The terminal and lead curve are estimates. Compare with the <a href="https://forum.supercharge.info/t/supercharger-arbedo-castione-switzerland/2934">site photographs</a>.',
     ("replay.1", "Pedestal and active lead"),
     ("replay.2", "Charge port"),
 )

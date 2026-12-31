@@ -46,6 +46,18 @@
     "redistribution":"check every regional source before export","derivatives":"per provider","coverage":"world","frequency":"by release","use":"local many-town rendering"
   },
   {
+    "provider":"Tesla via Rexel Energy","url":"https://www.rexelenergy.com/uploads/1/0/4/4/10445827/tesla_supercharger_datasheet.pdf#page=4",
+    "license":"proprietary","attribution":"Tesla Supercharger datasheet, V4 post drawing",
+    "redistribution":"blocked","derivatives":"factual dimensions only, no artwork",
+    "coverage":"V4 hardware","frequency":"per revision","use":"post dimensions and cable routing reference"
+  },
+  {
+    "provider":"Not a Tesla App","url":"https://www.notateslaapp.com/news/1518/tesla-shows-off-v4-supercharger-with-space-for-screen-and-payment-terminal/",
+    "license":"image rights unverified","attribution":"original photographers via Not a Tesla App",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"Goodwood, UK","frequency":"one article",
+    "use":"visual reference for V4 holster recess"
+  },
+  {
     "provider":"Tesla","url":"https://www.tesla.com/it_IT/findus/location/supercharger/286042",
     "license":"proprietary","attribution":"Tesla Find Us","redistribution":"blocked","derivatives":"no assets",
     "coverage":"Arbedo-Castione","frequency":"unspecified","use":"capacity cross-check"

@@ -12,6 +12,7 @@ groups = {
     (960, 540): ["night"],
     (390, 844): ["phone"],
     (1280, 480): ["replay.6"],
+    (1200, 800): ["wordmark"],
     (1000, 800): ["grid"],
 }
 frames = {}
@@ -50,3 +51,29 @@ if (
     < 10
 ):
     raise ValueError("illustrative fallback was not exercised")
+
+# Project red pigment onto the horizontal axis. The close-up should show
+# five separate letters even if the antialiasing varies across devices.
+with Image.open(root / "wordmark.png") as image:
+    panel = image.convert("RGB").crop((440, 310, 760, 435))
+    columns = []
+    for x in range(panel.width):
+        pixels = (panel.getpixel((x, y)) for y in range(panel.height))
+        columns.append(
+            sum(r > 80 and r > 1.4 * g and r > 1.4 * b for r, g, b in pixels) >= 3
+        )
+    runs = "".join("1" if hit else "0" for hit in columns).split("0")
+    if len([run for run in runs if len(run) >= 18]) != 5:
+        raise ValueError("check V4 lettering and panel UVs")
+
+# In the actual connected scene the mark is about 50 px wide and in
+# shadow. The old offset strokes disappear against the panel at this scale.
+with Image.open(root / "replay.1.png") as image:
+    panel = image.convert("RGB").crop((555, 95, 627, 155))
+    red = sum(
+        count
+        for count, (r, g, b) in panel.getcolors(panel.width * panel.height)
+        if r > 80 and r > 1.35 * max(g, b)
+    )
+    if red < 40:
+        raise ValueError("V4 lettering lost in connected view")

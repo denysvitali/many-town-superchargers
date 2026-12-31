@@ -16,73 +16,82 @@ fn concrete(rgb: u32) -> Paint {
     (Material::Concrete, rgb, Finish::Unspecified)
 }
 
-fn v4(m: &mut Model<'_>) {
-    let dark = metal(0x202125);
-    let shell = (Material::Metal, 0xe6e7e6, Finish::Frosted);
-    m.block(concrete(0xa7a59d), [0., 0., -0.026], [0.58, 0.91, 0.12]);
-    m.block(dark, [0., 0., 1.026], [0.195, 0.645, 1.99]);
-    // Each porcelain-coloured panel wraps back around the spine.
-    for sign in [-1., 1.] {
-        let mut prev = None;
-        for i in 0..=16 {
-            let a = std::f64::consts::PI * (i as f64 / 16. - 0.5);
-            let y = 0.328 * a.sin();
-            let x = sign * (0.147 - 0.045 * (1. - a.cos()).powi(4));
-            let lo = 0.525 - 0.33 * a.cos();
-            let hi = 2.025 + 0.019 * a.cos();
-            let ring = [
-                V::new(x, y, lo),
-                V::new(x, y, hi),
-                V::new(sign * 0.088, y, hi),
-                V::new(sign * 0.088, y, lo),
-            ];
-            if let Some(last) = prev {
-                let last: [V; 4] = last;
-                for j in 0..3 {
-                    let mut f = [last[j], ring[j], ring[j + 1], last[j + 1]];
-                    if sign < 0. {
-                        f.reverse()
-                    }
-                    m.facet(shell, f, true, [[0; 2]; 4])
+// V4 technical sheet, metres. The shell is 680 mm across. The wider
+// envelope includes the stowed cable, which belongs to the live scene.
+fn cover(m: &mut Model<'_>, side: f64) {
+    let shell = (Material::Metal, 0xe7e8e7, Finish::Frosted);
+    let mut prev: Option<[V; 6]> = None;
+    for i in 0..=24 {
+        let a = std::f64::consts::PI * (i as f64 / 24. - 0.5);
+        let (s, c) = a.sin_cos();
+        let y = 0.340 * s;
+        let x = 0.167 - 0.076 * s * s - 0.010 * s.powi(8);
+        let lo = 0.526 - 0.341 * c;
+        let hi = 1.946 - 0.020 * s * s;
+        // Continuous rolled returns at both ends of the enamel face.
+        let ring = [
+            V::new(side * 0.070, y, lo),
+            V::new(side * (x - 0.012), y, lo),
+            V::new(side * x, y, lo + 0.022),
+            V::new(side * x, y, hi - 0.012),
+            V::new(side * (x - 0.009), y, hi),
+            V::new(side * 0.070, y, hi),
+        ];
+        if let Some(last) = prev {
+            for j in 0..ring.len() - 1 {
+                let mut quad = [last[j], ring[j], ring[j + 1], last[j + 1]];
+                if side < 0. {
+                    quad.reverse();
                 }
+                // Face space is independent of tile origin, station bearing
+                // and LOD. Reverse horizontal UV on the other side.
+                let uv = quad.map(|p| {
+                    [
+                        (side * p.y * 8192.).round() as i32,
+                        (p.z * 8192.).round() as i32,
+                    ]
+                });
+                m.facet(shell, quad, true, uv);
             }
-            prev = Some(ring)
         }
-        // Small surface markings, drawn as flat strokes to avoid dark extrusion
-        // shadows at grazing angles. Coordinates on a 5 by 6 lettering grid.
-        let red = metal(0xb22b31);
-        for (i, strokes) in [
-            &[(0, 0, 5, 0), (2, 0, 2, 6)][..],
-            &[(0, 0, 5, 0), (0, 3, 5, 3), (0, 6, 5, 6)],
-            &[
-                (0, 0, 5, 0),
-                (0, 0, 0, 3),
-                (0, 3, 5, 3),
-                (5, 3, 5, 6),
-                (0, 6, 5, 6),
-            ],
-            &[(0, 0, 0, 6), (0, 6, 5, 6)],
-            &[(0, 0, 5, 0), (0, 3, 5, 3), (0, 3, 0, 6), (5, 3, 5, 6)],
-        ]
-        .iter()
-        .enumerate()
-        {
-            for &(a, b, c, d) in *strokes {
-                let pos = |u: f64, v: f64| {
-                    V::new(
-                        sign * 0.159,
-                        sign * ((i as f64 - 2.) * 0.081 + 0.011 * (u - 2.5)),
-                        1.731 - 0.010 * v,
-                    )
-                };
-                let l = f64::from(a) - 0.55;
-                let r = f64::from(c) + 0.55;
-                let t = f64::from(b) - 0.55;
-                let bottom = f64::from(d) + 0.55;
-                m.face(red, [pos(l, bottom), pos(r, bottom), pos(r, t), pos(l, t)]);
-            }
+        prev = Some(ring);
+    }
+}
+
+fn v4(m: &mut Model<'_>) {
+    let dark = metal(0x191a1e);
+    let trim = metal(0x313236);
+    m.block(concrete(0xa7a59d), [0., 0., -0.026], [0.58, 0.91, 0.12]);
+    // The black service spine sits inside the two white covers. Leave an
+    // actual recessed channel between the edge rails for the dock and boot.
+    m.block(dark, [0., 0., 0.962], [0.153, 0.624, 1.924]);
+    m.block(dark, [0., 0., 0.104], [0.216, 0.678, 0.208]);
+    for side in [-1., 1.] {
+        cover(m, side);
+        for end in [-1., 1.] {
+            m.block(
+                trim,
+                [side * 0.073, end * 0.325, 1.058],
+                [0.017, 0.03, 1.733],
+            );
+        }
+        m.block(dark, [0., side * 0.321, 1.912], [0.146, 0.038, 0.03]);
+        m.block(dark, [0., side * 0.316, 0.609], [0.134, 0.016, 0.798]);
+        for j in -5..=5 {
+            m.block(
+                trim,
+                [f64::from(j) * 0.011, side * 0.325, 0.57],
+                [0.005, 0.009, 0.70],
+            );
         }
     }
+    // Cable outlet on the road side, CCS cradle on the aisle side.
+    m.block(dark, [0., -0.347, 1.759], [0.126, 0.085, 0.139]);
+    m.block(trim, [0., -0.373, 1.7], [0.084, 0.066, 0.04]);
+    m.block(dark, [0., 0.329, 1.092], [0.137, 0.029, 0.245]);
+    m.block(metal(0x0c1016), [0., 0.350, 1.026], [0.097, 0.014, 0.083]);
+    m.block(trim, [0., 0.356, 1.137], [0.114, 0.061, 0.115]);
+    m.block(metal(0x08090b), [0., 0.389, 1.137], [0.086, 0.012, 0.088]);
     // The small restriction plate sits below the handle on the aisle side.
     m.block(
         concrete(0xd3d0c6),
@@ -115,15 +124,6 @@ fn v4(m: &mut Model<'_>) {
             );
         }
     }
-    m.block(dark, [0., 0.344, 1.16], [0.167, 0.052, 0.31]);
-    m.block(
-        (Material::Metal, 0x39464c, Finish::Glass),
-        [0., 0.375, 1.208],
-        [0.131, 0.012, 0.142],
-    );
-    m.block(metal(0x98afa4), [0., 0.378, 1.073], [0.074, 0.013, 0.012]);
-    m.block(dark, [0., 0.343, 1.868], [0.128, 0.107, 0.133]);
-    m.block(dark, [0., 0.395, 0.951], [0.113, 0.172, 0.104]);
 }
 
 pub fn draw(meshes: &mut Meshes, local: &Local, surface: &Surface, inputs: &Inputs) {
