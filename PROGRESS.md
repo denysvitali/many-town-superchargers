@@ -133,9 +133,15 @@ Six sites have new approximate traces covering 80 posts. They are Dalmine, Méri
 
 Another 99 mapped sites have notes, including 25 Spanish candidates flown before they opened. Notes on 32 of the 74 conflicts include dated support for the inventory at Mogliano, Arese, Ondara, Occhiobello, Roma South West, Rovereto, Valdepeñas and Rivas. Landquart shows 20 posts against 24 in OSM. The other 42 conflicts, 17 layout reviews and about 145 trace candidates are untouched.
 
+### France and Benelux · 2027-01-01
+
+Ten sites have new approximate traces covering 140 posts. They are Groningen, Roosendaal, Haarlem, Avallon, Morlaix, Villedieu, Val-de-Reuil, Aurillac, Dunkerque and Laval. Headings at Avallon and on Roosendaal’s north row could be reversed. Six posts at Dunkerque are interpolated behind parked cars, and a hedge hides the posts at Aurillac. Hengelo has 16 measured posts but stays on hold without a photo of the finished site.
+
+Another 30 mapped sites and 39 inventory records have notes. Dated evidence explains ten of the 13 register contradictions, where the register lags behind an expansion. Saint-Jean-de-Maurienne has 16 stalls against eight in the inventory. Two wrong OSM web tags (`way/1510482872` and `way/1497913323`) confuse four French records. Nine Dutch and 25 French conflicts are untouched.
+
 ## Next work
 
-The country batches `eu13-*` hold all traces and notes made after `europe-14`. Combine them once France and Benelux finish.
+The country batches `eu13-*` hold all traces and notes made after `europe-14`. Combine them after the second regional round.
 
 1. Reconcile 505 active sites without a clean OSM match. Of these, 178 have no identifier candidate, 18 are ambiguous and 309 need conflict review. Check specific station references, historical moves and disagreements between the OSM and inventory counts.
 2. Store flight dates with Spanish, Swiss and Czech aerials, whose services publish them, so frames older than a site are flagged. Allow more than one charger model in a trace, which Kliplev, Kuusamo and Karesuvanto need. Flag implausible OSM capacities and keep the eye-level camera clear of cabinets. Inspect the 45 probable OSM objects and the 20 sites where a register contradicts matching counts. Check the Icelandic entries against the flight index. Seek current street photos and as-built layouts for unresolved banks and new sites. Keep the underground garage at Luxembourg and the replacements at Vierumäki in the queue. The Italian aerial gaps are Parma North and two sites each in Basilicata and Calabria.
