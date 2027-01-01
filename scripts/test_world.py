@@ -1,6 +1,8 @@
+import subprocess
 import unittest
+from unittest.mock import call, patch
 
-from world import add_parking, extract, merge, parking_query, rejoin_posts
+from world import INDEX, add_parking, extract, merge, parking_query, region_index, rejoin_posts
 
 
 def snapshot(*elements):
@@ -14,6 +16,22 @@ def station(key, x, **extra):
 
 
 class WorldTest(unittest.TestCase):
+    @patch("world.time.sleep")
+    @patch("world.download")
+    def test_region_index_only_retries_connection_failures(self, download, sleep):
+        offline = subprocess.CalledProcessError(7, "curl")
+        unavailable = subprocess.CalledProcessError(22, "curl")
+        download.side_effect = [offline, offline, {"features": []}]
+        self.assertEqual(region_index(), {"features": []})
+        self.assertEqual(download.call_args_list, [call(INDEX)] * 3)
+        self.assertEqual(sleep.call_args_list, [call(5), call(20)])
+        for error, count in [(offline, 3), (unavailable, 1)]:
+            download.reset_mock()
+            download.side_effect = error
+            with self.assertRaises(subprocess.CalledProcessError):
+                region_index()
+            self.assertEqual(download.call_count, count)
+
     def test_tethered_type2_pair_requires_evidence_beyond_the_name(self):
         pair = {"capacity": "2", "socket:type2_cable": "2"}
         self.assertFalse(extract(snapshot(station(1, 0, **pair)))[0])

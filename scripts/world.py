@@ -3,6 +3,7 @@ import argparse
 import json
 import re
 import subprocess
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -39,6 +40,18 @@ def download(url, *args):
         "-A", "many-town-superchargers/1.0 (+https://github.com/denysvitali/many-town-superchargers)",
         url, *args,
     ]))
+
+
+def region_index():
+    """curl's normal HTTP retries do not include failure to connect (exit 7)."""
+    for delay in (5, 20):
+        try:
+            return download(INDEX)
+        except subprocess.CalledProcessError as error:
+            if error.returncode != 7:
+                raise
+            time.sleep(delay)
+    return download(INDEX)
 
 
 class Regions:
@@ -447,9 +460,9 @@ def main():
     parser.add_argument("--parking", type=Path)
     parser.add_argument("--output", type=Path, default=Path("out/site/sites.json"))
     args = parser.parse_args()
+    index = json.loads(args.regions.read_text()) if args.regions else region_index()
     data = (json.loads(args.overpass.read_text()) if args.overpass else
             download(API, "-G", "--data-urlencode", "data=" + QUERY))
-    index = json.loads(args.regions.read_text()) if args.regions else download(INDEX)
     result = merge(json.loads(args.regional.read_text()), data, index)
     query = parking_query(result["sites"])
     if args.parking:
