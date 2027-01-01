@@ -32,9 +32,12 @@ for (const s of index.sites) {
     const { nodes } = read(s.scene);
     assert.equal(nodes.length, s.count);
     assert(['slab', 'hoop'].includes(s.evidence.model));
+    const slabs = s.evidence.models?.map(m => m === 'slab');
+    if (slabs) assert(slabs.length === s.count && s.evidence.models.every(m => ['slab','hoop'].includes(m)));
+    const slab = i => slabs ? slabs[i] : s.evidence.model === 'slab';
     const posts = nodes.map(({translation:[x,,z], rotation:[,sin,,cos]}) =>
         [x, z, -360 * Math.atan2(sin, cos) / Math.PI]);
-    const site = { id:s.id, slug:s.slug, region:s.region, name:s.name, posts, metric:true, v4:s.evidence.model === 'slab',
+    const site = { id:s.id, slug:s.slug, region:s.region, name:s.name, posts, metric:true, v4:s.evidence.model === 'slab', slabs,
         paint:s.evidence.paint, source:s.evidence.attribution ?? 'OpenStreetMap' };
     const firstRow = s.trace?.rows?.[0];
     if (firstRow) site.aisleBearing = posts[0][2] - (firstRow.facingOffsetDegrees ?? 0);
@@ -141,8 +144,8 @@ for (const s of index.sites) {
                 assert(Number.isInteger(post) && post >= 0 && post < posts.length);
                 assert(!context.footings[post], 'Duplicate post footing');
                 assert([width,depth,height].every(Number.isFinite));
-                assert(width >= (site.v4 ? .22 : .9) && width <= 2.5);
-                assert(depth >= (site.v4 ? .68 : .36) && depth <= 2.5);
+                assert(width >= (slab(post) ? .22 : .9) && width <= 2.5);
+                assert(depth >= (slab(post) ? .68 : .36) && depth <= 2.5);
                 assert(height > 0 && height <= .75);
                 assert(typeof rounded === 'boolean' && (!rounded || width >= depth));
                 context.footings[post] = {width,depth,height,rounded};

@@ -584,6 +584,7 @@ export class SiteScene {
         const buildings = surroundings.buildings.map(b => ({ ...b, ring: b.ring.map(local) })).filter(b => b.ring.length > 2);
         const posts = (site.posts ?? []).map(([lat, lon, turn],i) => ({
             at: local([lat, lon]), turn, footing:surroundings.footings?.[i],
+            slab:site.slabs ? site.slabs[i] : site.v4,
         }));
         const bays = (site.bays ?? []).map(b => b.map(local));
         this.posts = posts;
@@ -613,14 +614,14 @@ export class SiteScene {
         for (const {line,height} of surroundings.rooflights ?? [])
             this.detail.roof(local(line[0]), local(line[1]), height);
         this.build(buildings, posts, bays);
-        if (posts.length) this.stand(site, posts);
+        if (posts.length) this.stand(posts);
         for (const { line, fence, kind, height } of surroundings.edges ?? [])
             this.detail.edge(...line.map(local), fence || kind === 'fence', kind, height);
         for (const {line,color} of surroundings.wheelStops ?? [])
             this.detail.wheelStop(...line.map(local),color === 'yellow');
         for (const [i,j] of site.pairs ?? [])
             if (!posts[i].footing && !posts[j].footing) this.detail.plinth(posts[i].at,posts[j].at);
-        for (const post of posts) this.detail.post(post, site.v4);
+        for (const post of posts) this.detail.post(post, post.slab);
         this.woods((surroundings.woods ?? []).map(r => r.map(local)), buildings, bays,
             (surroundings.trees ?? []).map(local));
         this.detail.finish(this);
@@ -759,7 +760,7 @@ export class SiteScene {
         for (const {a,b,draw} of dividers.values()) {
             if (!draw) continue;
             const direction = b.clone().sub(a).normalize();
-            for (const [lo,hi] of visibleRuns(a,b,this.posts,this.site.v4)) {
+            for (const [lo,hi] of visibleRuns(a,b,this.posts)) {
                 const mid = a.clone().addScaledVector(direction,(lo+hi)/2);
                 stripes.push(this.rectangle(mid,direction,.09,hi-lo));
             }
@@ -1050,10 +1051,13 @@ export class SiteScene {
         return matrices;
     }
 
-    stand(site, posts) {
+    stand(posts) {
         const one = new T.Vector3(1, 1, 1);
-        this.instances(this.models[site.v4 ? 'slab' : 'hoop'], posts.map(p =>
-            new T.Matrix4().compose(new T.Vector3(p.at.x, p.footing?.height ?? 0, p.at.y), spin(p.turn), one)));
+        for (const name of ['hoop','slab']) {
+            const some = posts.filter(p => Boolean(p.slab) === (name === 'slab'));
+            if (some.length) this.instances(this.models[name], some.map(p =>
+                new T.Matrix4().compose(new T.Vector3(p.at.x, p.footing?.height ?? 0, p.at.y), spin(p.turn), one)));
+        }
     }
 
     frame(bays) {

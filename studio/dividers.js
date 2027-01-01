@@ -1,12 +1,12 @@
 // Distances along one proposed paint stripe in metres. The bounding circles
 // cover the rotated concrete pads plus half the width of the stripe.
-export function visibleRuns(a,b,posts,v4) {
+export function visibleRuns(a,b,posts) {
     const length = a.distanceTo(b);
     if (length < .1) return [];
     const dir = b.clone().sub(a).divideScalar(length);
     const gaps = [];
-    for (const {at,footing} of posts) {
-        const radius = footing ? Math.hypot(footing.width,footing.depth)/2 + .055 : v4 ? .55 : .61;
+    for (const {at,footing,slab} of posts) {
+        const radius = footing ? Math.hypot(footing.width,footing.depth)/2 + .055 : slab ? .55 : .61;
         const offset = at.clone().sub(a);
         const along = offset.dot(dir);
         const side = offset.cross(dir);

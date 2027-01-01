@@ -101,15 +101,55 @@ impl Template {
         Ok(Self(doc))
     }
 
+    /// Append the single mesh of another template as mesh 1.
+    pub fn with(&self, other: &Self) -> Self {
+        let mut doc = self.0.clone();
+        let size = |key: &str| self.0[key].as_array().map_or(0, Vec::len);
+        let (buffers, views) = (size("buffers"), size("bufferViews"));
+        let (accessors, materials) = (size("accessors"), size("materials"));
+        let shift = |v: &mut V, by: usize| {
+            if let Some(n) = v.as_u64() {
+                *v = json!(n as usize + by);
+            }
+        };
+        for key in ["buffers", "bufferViews", "accessors", "materials", "meshes"] {
+            for item in other.0[key].as_array().into_iter().flatten() {
+                let mut item = item.clone();
+                match key {
+                    "bufferViews" => shift(&mut item["buffer"], buffers),
+                    "accessors" => shift(&mut item["bufferView"], views),
+                    "meshes" => {
+                        for part in item["primitives"].as_array_mut().into_iter().flatten() {
+                            shift(&mut part["indices"], accessors);
+                            shift(&mut part["material"], materials);
+                            for v in part["attributes"].as_object_mut().into_iter().flatten() {
+                                shift(v.1, accessors);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+                doc[key].as_array_mut().expect("glTF array").push(item);
+            }
+        }
+        Self(doc)
+    }
+
     pub fn render(&self, poses: &[Pose], evidence: &V) -> V {
+        self.place(poses, &vec![0; poses.len()], evidence)
+    }
+
+    /// Place each post with its own mesh index.
+    pub fn place(&self, poses: &[Pose], meshes: &[usize], evidence: &V) -> V {
         let mut doc = self.0.clone();
         let nodes: Vec<_> = poses
             .iter()
+            .zip(meshes)
             .enumerate()
-            .map(|(i, Pose(x, y, a))| {
+            .map(|(i, (Pose(x, y, a), mesh))| {
                 let half = -a.to_radians() / 2.;
                 json!({
-                    "name":format!("Post {}",i+1), "mesh":0,
+                    "name":format!("Post {}",i+1), "mesh":mesh,
                     "translation":[x,0.,-y], "rotation":[0.,half.sin(),0.,half.cos()]
                 })
             })
@@ -124,6 +164,31 @@ impl Template {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn joined_templates_keep_their_own_buffers_and_materials() {
+        let part = |name: &str| {
+            Template(json!({"scenes":[{}],"asset":{},"buffers":[{"uri":name}],
+            "bufferViews":[{"buffer":0}],"accessors":[{"bufferView":0},{"bufferView":0}],"materials":[{"name":name}],
+            "meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1,"material":0}]}]}))
+        };
+        let doc = part("a").with(&part("b")).place(
+            &[Pose(0., 0., 0.), Pose(1., 0., 0.)],
+            &[1, 0],
+            &json!({}),
+        );
+        assert_eq!(doc["nodes"][0]["mesh"], 1);
+        assert_eq!(doc["nodes"][1]["mesh"], 0);
+        let second = &doc["meshes"][1]["primitives"][0];
+        assert_eq!(
+            *second,
+            json!({"attributes":{"POSITION":2},"indices":3,"material":1})
+        );
+        assert_eq!(doc["accessors"][3]["bufferView"], 1);
+        assert_eq!(doc["bufferViews"][1]["buffer"], 1);
+        assert_eq!(doc["buffers"][1]["uri"], "b");
+        assert_eq!(doc["meshes"][0], part("a").0["meshes"][0]);
+    }
 
     #[test]
     fn instances_share_one_mesh_and_face_clockwise_from_north() {

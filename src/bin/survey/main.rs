@@ -78,6 +78,8 @@ fn list(v: &V) -> &[V] {
 }
 // A stale review may contain a real conflict. Keep the scene on hold
 // until the evidence has been checked against the new map and image.
+const MESHES: [&str; 2] = ["hoop", "slab"];
+
 fn apply_review(
     row: &mut V,
     note: Option<&V>,
@@ -261,6 +263,7 @@ fn inspect(
     let note = note_path.exists().then(|| read(&note_path)).transpose()?;
     let conflict = apply_review(&mut result, note.as_ref(), &mut flags, &mut links);
     result["links"] = json!(links);
+    let mut mixed = None;
     let mut model = usize::from(site["v4"] == true);
     let mut evidence = json!({"positions":"OSM posts, derived headings","hardware":"illustrative",
         "osm":site["id"],"attribution":"© OpenStreetMap contributors, ODbL 1.0","review":[]});
@@ -365,7 +368,12 @@ fn inspect(
         let layout = (image["visualOnly"] != true && image["sha256"].is_string())
             .then(|| trace::compile(t, count, view.metres / SIZE as f64))
             .flatten();
-        if let Some(layout) = layout {
+        if layout.as_ref().is_some_and(|l| {
+            audit.is_some_and(|row| !hardware::split_agrees(row, l.models.iter().sum(), count))
+        }) {
+            flags.push("traced models differ from the inventory split".into());
+            None
+        } else if let Some(layout) = layout {
             if let Some(reason) = dispute {
                 flags.push(format!("Separate trace · {}", reason.as_str().unwrap()));
                 evidence["osmLayoutDispute"] = reason.clone();
@@ -381,7 +389,11 @@ fn inspect(
             if t["posts"].is_array() {
                 flags.push("individual posts only · bay layout unresolved".into());
             }
-            model = layout.model;
+            model = layout.models[0];
+            if layout.models.iter().any(|m| *m != model) {
+                evidence["models"] = layout.models.iter().map(|m| MESHES[*m]).collect();
+                mixed = Some(layout.models);
+            }
             evidence["positions"] = json!("Approximate aerial trace · local only");
             evidence["attribution"] = image["attribution"].clone();
             evidence["paint"] = layout.paint;
@@ -402,9 +414,12 @@ fn inspect(
                 }
             }
         }
-        evidence["model"] = json!(["hoop", "slab"][model]);
+        evidence["model"] = json!(MESHES[model]);
         let file = format!("scenes/{key}.gltf");
-        let scene = models[model].render(&poses, &evidence);
+        let scene = match mixed {
+            Some(each) => models[0].with(&models[1]).place(&poses, &each, &evidence),
+            None => models[model].render(&poses, &evidence),
+        };
         fs::write(dir.join(&file), serde_json::to_vec(&scene)?)?;
         result["scene"] = json!(file);
         result["evidence"] = evidence;

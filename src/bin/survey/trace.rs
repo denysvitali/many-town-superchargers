@@ -27,7 +27,22 @@ fn beside_edge([x, y]: Point, [[a, b], [c, d]]: Line, scale: f64) -> bool {
 pub struct Layout {
     pub poses: Vec<Pose>,
     pub paint: V,
-    pub model: usize,
+    /// One mesh per post, 0 for a hoop and 1 for a V4 slab.
+    pub models: Vec<usize>,
+}
+
+fn mesh(value: &V) -> Option<usize> {
+    match value.as_str()? {
+        "hoop" => Some(0),
+        "slab" => Some(1),
+        _ => None,
+    }
+}
+
+/// A rebuilt station can keep older posts, so a row or a single post may
+/// name its own model. Without one it takes the model of the trace.
+fn own_mesh(part: &V, default: usize) -> Option<usize> {
+    part.get("model").map_or(Some(default), mesh)
 }
 
 // Visible posts can outlast the paint or sit beside older unrelated spaces.
@@ -39,6 +54,7 @@ fn individual(posts: &[V], model: usize, count: usize, scale: f64) -> Option<Lay
     let [x, y] = point(&posts.first()?["point"])?;
     let mut measured = vec![];
     let mut poses = vec![];
+    let mut models = vec![];
     for post in posts {
         let p = point(&post["point"])?;
         let bearing = post["bearing"].as_f64()?;
@@ -47,21 +63,18 @@ fn individual(posts: &[V], model: usize, count: usize, scale: f64) -> Option<Lay
             return None;
         }
         poses.push(Pose((p[0] - x) * scale, (y - p[1]) * scale, bearing));
+        models.push(own_mesh(post, model)?);
         measured.push(p);
     }
     Some(Layout {
         poses,
         paint: json!([]),
-        model,
+        models,
     })
 }
 
 pub fn compile(trace: &V, count: usize, scale: f64) -> Option<Layout> {
-    let model = match trace["model"].as_str()? {
-        "hoop" => 0,
-        "slab" => 1,
-        _ => return None,
-    };
+    let model = mesh(&trace["model"])?;
     if let Some(posts) = trace.get("posts") {
         if trace.get("rows").is_some() {
             return None;
@@ -71,7 +84,9 @@ pub fn compile(trace: &V, count: usize, scale: f64) -> Option<Layout> {
     let mut posts = Vec::new();
     let mut lines = Vec::<(Line, bool, &str)>::new();
     let mut poses = vec![];
+    let mut models = vec![];
     for row in list(&trace["rows"]) {
+        let model = own_mesh(row, model)?;
         let style = match row.get("dividerStyle") {
             None => "paint",
             Some(value) => match value.as_str()? {
@@ -136,6 +151,7 @@ pub fn compile(trace: &V, count: usize, scale: f64) -> Option<Layout> {
                     dx.atan2(-dy).to_degrees() + facing as f64,
                 ));
                 posts.push(p);
+                models.push(model);
             }
             let accessible = row["accessible"] == true;
             let line = [rear, front];
@@ -182,7 +198,7 @@ pub fn compile(trace: &V, count: usize, scale: f64) -> Option<Layout> {
     Some(Layout {
         poses,
         paint: V::Array(paint),
-        model,
+        models,
     })
 }
 
@@ -213,6 +229,21 @@ mod tests {
             t["posts"][1]["point"] = json!(bad);
             assert!(compile(&t, 2, 0.125).is_none());
         }
+    }
+
+    #[test]
+    fn rows_and_posts_can_name_their_own_model() {
+        let mut t = json!({"model":"hoop","posts":[
+            {"point":[334,501],"bearing":0},{"point":[342,509],"bearing":0,"model":"slab"}]});
+        assert_eq!(compile(&t, 2, 0.125).unwrap().models, [0, 1]);
+        t["posts"][0]["model"] = json!("v4");
+        assert!(compile(&t, 2, 0.125).is_none());
+        let mut t = json!({"model":"slab","rows":[
+            {"posts":[[20,50]],"edges":[[[10,50],[10,10]],[[30,50],[30,10]]],"model":"hoop"},
+            {"posts":[[60,50]],"edges":[[[50,50],[50,10]],[[70,50],[70,10]]]}]});
+        assert_eq!(compile(&t, 2, 0.125).unwrap().models, [0, 1]);
+        t["rows"][0]["model"] = V::Null;
+        assert!(compile(&t, 2, 0.125).is_none());
     }
 
     #[test]
