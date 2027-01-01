@@ -1,4 +1,5 @@
 // Only mapped posts and bays enter the public scene.
+import { visibleRuns } from './dividers.js';
 import { Detail, finishes } from './landscape.js';
 import * as T from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -563,8 +564,12 @@ export class SiteScene {
         }
         const stripes = [];
         for (const {a,b,draw} of dividers.values()) {
-            if (draw) stripes.push(this.rectangle(a.clone().lerp(b,.5),
-                b.clone().sub(a).normalize(),.09,a.distanceTo(b)));
+            if (!draw) continue;
+            const direction = b.clone().sub(a).normalize();
+            for (const [lo,hi] of visibleRuns(a,b,this.posts,this.site.v4)) {
+                const mid = a.clone().addScaledVector(direction,(lo+hi)/2);
+                stripes.push(this.rectangle(mid,direction,.09,hi-lo));
+            }
         }
         groups.set(this.paintwork,stripes);
         this.quads(surface,0,this.ground.lot);
