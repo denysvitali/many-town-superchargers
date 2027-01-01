@@ -5,7 +5,7 @@ const up = new T.Vector3(0, 1, 0);
 const box = (x, y, z, width, height, depth, turn = 0) => new T.Matrix4().compose(
     new T.Vector3(x, y, z), new T.Quaternion().setFromAxisAngle(up, turn), new T.Vector3(width, height, depth));
 
-export function finishes(canvas, random) {
+export function finishes(canvas, random, leaf, mask) {
     const material = (color, roughness = 0.86, metallic = 0) =>
         new T.MeshStandardMaterial({ color, roughness, metalness: metallic });
     const boxGeo = new T.BoxGeometry();
@@ -33,23 +33,43 @@ export function finishes(canvas, random) {
             gradient.addColorStop(t,c);
         g.fillStyle = gradient; g.fillRect(0,0,128,128);
     });
-    const foliage = canvas(256,256,g => {
+    // Make a branch atlas once from individual scanned leaves. Keep the fine
+    // silhouettes in the colour pass and in the directional shadow map.
+    const atlas = canvas(1024,1024,g => {
+        g.drawImage(leaf,0,0);
+        const pixels = g.getImageData(0,0,1024,1024);
+        g.drawImage(mask,0,0);
+        const alpha = g.getImageData(0,0,1024,1024);
+        for (let i=0;i<pixels.data.length;i+=4) pixels.data[i+3] = alpha.data[i];
+        g.putImageData(pixels,0,0);
+    });
+    const foliage = canvas(1024,1024,g => {
         const r = random('bough');
-        for (let i=0;i<42;i++) {
-            const t=r()*Math.PI*2, d=r()**.58*94;
-            const x=128+Math.cos(t)*d, y=128+Math.sin(t)*d;
-            g.strokeStyle='#3b311a';g.lineWidth=2;
-            g.beginPath();g.moveTo(128,128);g.lineTo(x,y);g.stroke();
-            for(let j=0;j<46;j++){
-                const a=r()*6.28, b=r()**.6*28, l=32+r()*38-y/10;
-                g.fillStyle='hsl('+(75+r()*28)+' 38% '+l+'%)';
-                g.beginPath();g.ellipse(x+Math.cos(a)*b,y+Math.sin(a)*b,3+r()*2,6+r()*6,a,0,6.29);g.fill();
+        for (let i=0;i<80;i++) {
+            const a = i*2.4, length = 95+340*Math.sqrt(r());
+            const x = 512+Math.cos(a)*length, y = 512+Math.sin(a)*length;
+            g.strokeStyle='#433425';
+            g.lineWidth=2.2;
+            g.beginPath();g.moveTo(512,512);g.lineTo(x,y);g.stroke();
+            for (let j=0;j<42;j++) {
+                const t = r()*Math.PI*2, d = Math.sqrt(r())*78, size = 24+37*r();
+                g.save();
+                g.translate(x+Math.cos(t)*d,y+Math.sin(t)*d);
+                g.rotate(t+1.57);
+                g.drawImage(atlas.image,312,120,215,245,-size*.43,-size,size*.86,size);
+                g.restore();
             }
         }
+        g.globalCompositeOperation='source-atop';
+        const shadow = g.createLinearGradient(0,0,0,1024);
+        shadow.addColorStop(0,'#24442711');
+        shadow.addColorStop(1,'#0b2014bb');
+        g.fillStyle=shadow;g.fillRect(0,0,1024,1024);
     });
+    atlas.dispose();
     foliage.colorSpace=T.SRGBColorSpace;
-    const leaves = new T.MeshStandardMaterial({ map:foliage, color:'#97ab6a', alphaTest:.43,
-        alphaToCoverage:true, side:T.DoubleSide, roughness:1 });
+    const leaves = new T.MeshStandardMaterial({map:foliage,color:'#a8c898',alphaTest:.29,
+        alphaToCoverage:true,side:T.DoubleSide,roughness:.9});
     const panel = color => new T.MeshStandardMaterial({
         map:stucco, color, bumpMap:stucco, bumpScale:.016, roughness:.84, side:T.DoubleSide,
     });
@@ -171,12 +191,17 @@ export class Detail {
         this.put('lamp',box(p.x,5.93,p.y,.65,.03,.35));
     }
 
-    tree(p, h, r) {
+    support(p,h) {
+        this.put('metal',box(p.x,h/2,p.y,.19,h,.19));
+        this.put('footing',box(p.x,.19,p.y,.36,.38,.36));
+    }
+
+    tree(p, h, r, woodland) {
         const radius=h*(.22+r()*.12);
         this.put('bark',box(p.x,h*.37,p.y,h/10,h*.74,h/10));
         this.put('shade',box(p.x,.007,p.y,radius*3,1,radius*3));
         // Low understory breaks up the line of bare trunks.
-        for (let i=0; i<6; i++) {
+        for (let i=0; woodland && i<6; i++) {
             const a=i*2.4, w=2+r()*2;
             this.put('leaves',box(p.x+Math.cos(a),w*.27,p.y+Math.sin(a),w,w,1,a));
         }
@@ -189,7 +214,7 @@ export class Detail {
         }
     }
 
-    edge(a, b, fence) {
+    edge(a, b, fence, kind) {
         const length = a.distanceTo(b);
         if (length < .1 || length > 200) return;
         const angle = -Math.atan2(b.y-a.y, b.x-a.x);
@@ -198,6 +223,16 @@ export class Detail {
             const p = a.clone().lerp(b,t);
             this.put(name, box(p.x,y,p.y,w,h,d,angle));
         };
+        if (kind === 'hedge') {
+            const count = Math.ceil(length/.55);
+            for (let i=0; i<count; i++) part('leaves', (i+.5)/count,.55,1.5,1.8,1);
+            return;
+        }
+        if (kind === 'wall') {
+            part('footing',.5,.52,length,1.04,.26);
+            part('trim',.5,1.06,length,.055,.32);
+            return;
+        }
         for (let i=0; i<n; i++)
             part('footing',(i+.5)/n,.1,length/n-.008,.2,.24);
         if (!fence) return;

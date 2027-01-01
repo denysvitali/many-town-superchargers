@@ -77,7 +77,8 @@ for (const s of index.sites) {
 assert(sites.length, 'No renderable survey sites');
 const assets = {};
 for (const file of ['models/hoop.glb','models/slab.glb','scans/day.hdr','scans/dusk.hdr',
-    'scans/asphalt.jpg','scans/asphalt-normal.jpg','scans/concrete.jpg','scans/concrete-normal.jpg','scans/grass.jpg'])
+    'scans/asphalt.jpg','scans/asphalt-normal.jpg','scans/concrete.jpg','scans/concrete-normal.jpg','scans/grass.jpg',
+    'scans/shrub-diff.jpg','scans/shrub-alpha.jpg'])
     assets[file] = readFileSync(resolve(publicDir,file)).toString('base64');
 const { outputFiles } = await build({ absWorkingDir:root, entryPoints:['photoreal.js'],
     bundle:true, minify:true, write:false, legalComments:'inline' });

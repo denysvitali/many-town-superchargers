@@ -38,6 +38,7 @@ jobs:
           pip install -r requirements.txt
           python scripts/explorer.py out/points/*.json --output out/regions.json
           python scripts/world.py out/regions.json
+          python scripts/neighbourhoods.py
           python scripts/chargers.py
           python scripts/vehicles.py
           npm ci --prefix studio --ignore-scripts --no-audit --no-fund

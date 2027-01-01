@@ -221,7 +221,7 @@ function show() {
         // The camera padding already reserves the panel and map controls.
         map.fitBounds(bounds, { padding: 30, maxZoom: 20, animate: false });
     }
-    if (!posts) {
+    if (!posts && !site.scenery) {
         scene?.close();
         delete document.body.dataset.scene;
         showMap();
@@ -236,14 +236,25 @@ function show() {
         };
         return;
     }
-    const toggle = el('button', 'Show map', { type: 'button', hidden: true });
+    const toggle = el('button', posts ? 'Show map' : '3D area', {type:'button',hidden:Boolean(posts)});
     panel.querySelector('.links').prepend(toggle);
     toggle.onclick = () => {
+        if (!posts && scene?.site !== site) {
+            toggle.disabled = true;
+            render(site,Promise.resolve(),toggle).finally(() => toggle.disabled = false);
+            return;
+        }
         const useMap = document.body.dataset.scene === 'on';
         document.body.dataset.scene = useMap ? 'map' : 'on';
-        toggle.textContent = useMap ? 'Show 3D' : 'Show map';
+        toggle.textContent = useMap ? (posts ? 'Show 3D' : '3D area') : 'Show map';
         if (useMap) showMap();
     };
+    if (!posts) {
+        scene?.close();
+        delete document.body.dataset.scene;
+        showMap();
+        return;
+    }
     // Register first: tiles for the new view are only requested by the move itself.
     const settled = Promise.race([map.once('idle'), new Promise(done => { setTimeout(done, 9000); })]);
     map.jumpTo({ center: [lon, lat], zoom: 16, padding: padding() });
@@ -289,15 +300,33 @@ async function render(site, settled, toggle) {
         scene ??= new SiteScene(stage);
         const panel = document.querySelector('aside').getBoundingClientRect();
         scene.inset = narrow.matches ? { left: 0, bottom: innerHeight - panel.top } : { left: panel.right, bottom: 0 };
-        if (await scene.open(site, surroundings(site.at)) && current()) {
+        let context = surroundings(site.at);
+        if (site.scenery) {
+            try {
+                const response = await fetch(site.scenery);
+                if (!response.ok) throw new Error('Missing site scenery');
+                const data = await response.json();
+                if (!current()) return;
+                for (const key of ['roads','buildings','parking','woods'])
+                    if (!data[key].length) delete data[key];
+                context = {...context,...data};
+            } catch (error) {
+                if (!current()) return;
+                if (!site.posts?.length) throw error;
+            }
+        }
+        if (await scene.open(site, context) && current()) {
+            toggle.textContent = 'Show map';
+            if (!site.posts?.length) $('note').textContent += ' The 3D view shows nearby mapped features with approximate finishes.';
+            if (scene.carCount) $('note').textContent += ' Parked cars are illustrative.';
             document.body.dataset.scene = 'on';
             toggle.hidden = false;
-            const camera = el('button', 'Eye level', {type:'button'});
+            const camera = el('button', site.posts?.length ? 'Eye level' : 'Overview', {type:'button'});
             camera.onclick = () => {
                 const low = camera.textContent === 'Eye level';
                 if (document.body.dataset.scene !== 'on') toggle.click();
                 scene.viewpoint(low);
-                camera.textContent = low ? 'Overview' : 'Eye level';
+                camera.textContent = low || !site.posts?.length ? 'Overview' : 'Eye level';
             };
             toggle.after(camera);
             if (scene.markEnds.length) {
@@ -305,7 +334,7 @@ async function render(site, settled, toggle) {
                 lot.onclick = () => {
                     if (document.body.dataset.scene !== 'on') toggle.click();
                     scene.parkingView();
-                    camera.textContent = 'Eye level';
+                    camera.textContent = site.posts?.length ? 'Eye level' : 'Overview';
                 };
                 camera.after(lot);
             }
@@ -314,7 +343,7 @@ async function render(site, settled, toggle) {
                 buildings.onclick = () => {
                     if (document.body.dataset.scene !== 'on') toggle.click();
                     scene.siteView();
-                    camera.textContent = 'Eye level';
+                    camera.textContent = site.posts?.length ? 'Eye level' : 'Overview';
                 };
                 camera.after(buildings);
             }

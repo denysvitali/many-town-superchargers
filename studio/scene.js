@@ -101,7 +101,7 @@ export class SiteScene {
         const resolution = Math.min(this.renderer.capabilities.maxTextureSize, innerWidth < 800 ? 2048 : 4096);
         this.sun.shadow.mapSize.set(resolution, resolution);
         this.sun.shadow.normalBias = 0.025;
-        this.sun.shadow.radius = 2.5;
+        this.sun.shadow.radius = 3.5;
         this.scene.add(this.sun, this.sun.target);
         this.controls = new OrbitControls(this.camera, element);
         Object.assign(this.controls, {
@@ -154,16 +154,18 @@ export class SiteScene {
                 });
                 return parts;
             };
-            const [asphalt, bumps, concrete, joints, grass, hoop, slab] = await Promise.all([
+            this.loadModel = model;
+            const [asphalt, bumps, concrete, joints, grass, hoop, slab, leaf, mask] = await Promise.all([
                 map('asphalt', true), map('asphalt-normal'), map('concrete', true), map('concrete-normal'),
-                map('grass', true), model('hoop'), model('slab'),
+                map('grass', true), model('hoop'), model('slab'), map('shrub-diff'), map('shrub-alpha'),
             ]);
             this.models = { hoop, slab };
-            this.surfaces(asphalt, bumps, concrete, joints, grass);
+            this.surfaces(asphalt, bumps, concrete, joints, grass, leaf.image, mask.image);
+            leaf.dispose(); mask.dispose();
         })();
     }
 
-    surfaces(asphalt, bumps, concrete, joints, grass) {
+    surfaces(asphalt, bumps, concrete, joints, grass, leaf, mask) {
         // World-space mapping. A second, larger sample breaks up visible repeats.
         const ground = (options, metres, layer) => {
             const m = new T.MeshStandardMaterial({ ...options, polygonOffset: true, polygonOffsetFactor: -layer, polygonOffsetUnits: -layer * 4 });
@@ -190,7 +192,7 @@ export class SiteScene {
             grass: ground({ map: grass, color: new T.Color(1.5, 2.1, 1.15), roughness: 1 }, 3.2, 0),
             road: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#b9babb', roughness: 0.9 }, 3, 2),
             path: ground({ map: concrete, normalMap: joints, normalScale: bump, color: new T.Color(1.15, 1.2, 1.3), roughness: 0.85 }, 1.8, 1),
-            lot: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#9fa1a4', roughness: 0.88 }, 3, 3),
+            lot: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#878b91', roughness: 0.71 }, 3, 3),
         };
         const worn = canvas(512, 512, (g, w, h) => {
             g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
@@ -204,7 +206,7 @@ export class SiteScene {
             color: '#dadad4', alphaMap: worn, transparent: true, roughness: 0.7, depthWrite: false,
             polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -24,
         });
-        this.finishes = finishes(canvas, random);
+        this.finishes = finishes(canvas, random, leaf, mask);
         this.wall = this.finishes.wall;
         this.blue = this.paintwork.clone();
         this.blue.color.set('#3a72ac');
@@ -262,6 +264,7 @@ export class SiteScene {
         this.scene.backgroundRotation.y = this.scene.environmentRotation.y = turn;
         this.renderer.toneMappingExposure = look.exposure;
         this.scene.fog.color.set(look.fog);
+        for (const lamp of this.lamps ?? []) lamp.intensity = time === 'dusk' ? 320 : 0;
         this.finishes.lamp.material.emissiveIntensity = time === 'dusk' ? 5 : 0;
         this.finishes.glass.material.emissive.set(time === 'dusk' ? '#885533' : '#000000');
         this.sun.color.set(look.tint);
@@ -347,32 +350,54 @@ export class SiteScene {
         this.site = site;
         this.group = new T.Group();
         this.scene.add(this.group);
-        const [lat0, lon0] = site.posts[0], east = 111320 * Math.cos(radians(lat0));
+        const [lat0, lon0] = site.posts?.[0] ?? surroundings.frame[0], east = 111320 * Math.cos(radians(lat0));
         const local = site.metric ? ([x,z]) => new T.Vector2(x,z)
             : ([lat, lon]) => new T.Vector2((lon - lon0) * east, (lat0 - lat) * 111132);
         this.detail = new Detail();
         this.rng = random(site.id);
         const buildings = surroundings.buildings.map(b => ({ ...b, ring: b.ring.map(local) })).filter(b => b.ring.length > 2);
-        const posts = site.posts.map(([lat, lon, turn]) => ({ at: local([lat, lon]), turn }));
+        const posts = (site.posts ?? []).map(([lat, lon, turn]) => ({ at: local([lat, lon]), turn }));
         const bays = (site.bays ?? []).map(b => b.map(local));
         this.posts = posts;
-        this.facing = ahead(posts[0].turn);
+        this.area = (surroundings.frame ?? []).map(local);
+        this.facing = ahead(posts[0]?.turn ?? 0);
         const parking = (site.parkingLots ?? surroundings.parking ?? []).map(r => r.map(local));
         this.lay(site.outline?.map(local), bays, surroundings.roads.map(r => ({ ...r, line: r.line.map(local) })), parking);
         this.parkingMarks(surroundings,local);
-        for (const point of surroundings.lights ?? []) this.detail.light(local(point));
+        const lamps = (surroundings.lights ?? []).map(local);
+        for (const point of lamps) this.detail.light(point);
+        // Bound the GPU cost on busy sites. The remaining lamps have luminous lenses.
+        this.lamps = lamps.sort((a,b)=>a.lengthSq()-b.lengthSq()).slice(0,4).map(p => {
+            const lamp = new T.PointLight('#ffdfa4',0,15,2);
+            lamp.position.set(p.x,5.8,p.y);
+            this.group.add(lamp);
+            return lamp;
+        });
         for (const {line,height} of surroundings.rooflights ?? [])
             this.detail.roof(local(line[0]), local(line[1]), height);
         this.build(buildings, posts, bays);
-        this.stand(site, posts);
-        for (const { line, fence } of surroundings.edges ?? [])
-            this.detail.edge(...line.map(local), fence);
+        if (posts.length) this.stand(site, posts);
+        for (const { line, fence, kind } of surroundings.edges ?? [])
+            this.detail.edge(...line.map(local), fence || kind === 'fence', kind);
         for (const post of posts) this.detail.post(post, site.v4);
         this.woods((surroundings.woods ?? []).map(r => r.map(local)), buildings, bays,
             (surroundings.trees ?? []).map(local));
         this.detail.finish(this);
         this.detail = null;
         this.frame(bays);
+        this.carCount = 0;
+        if (!site.metric && (site.parkingSpaces?.length || surroundings.parkingSpaces?.length)) {
+            const places = this.parked((site.parkingSpaces ?? surroundings.parkingSpaces).map(r=>r.map(local)),buildings);
+            if (places.length) {
+                const model = await (this.car ??= this.loadModel('model3').catch(() => null));
+                if (request !== this.request) return false;
+                if (model) {
+                    this.instances(model,places);
+                    this.instances([this.finishes.shade],places.map(m => m.clone().scale(new T.Vector3(3.6,1,7))));
+                    this.carCount = places.length;
+                }
+            }
+        }
         this.overview = { eye: this.camera.position.clone(), aim: this.controls.target.clone() };
         this.resize();
         await this.light(this.time);
@@ -383,7 +408,7 @@ export class SiteScene {
 
     lay(outline, bays, roads, parking) {
         const field = new T.PlaneGeometry(1600, 1600).rotateX(-Math.PI / 2);
-        this.add(field, outline || parking.some(r => inside(this.posts[0].at,r)) ? this.ground.grass : this.ground.road);
+        this.add(field, outline || !this.posts.length || parking.some(r => inside(this.posts[0].at,r)) ? this.ground.grass : this.ground.road);
         for (const ring of parking) {
             const shape = new T.Shape(ring.map(p => new T.Vector2(p.x,-p.y)));
             this.add(new T.ShapeGeometry(shape).rotateX(-Math.PI/2),this.ground.road);
@@ -498,6 +523,17 @@ export class SiteScene {
             // Canopies and overhanging storeys are generalised to one footprint. Keep the bays open.
             const over = kind === "roof" || [...posts.map(p => p.at), ...centres].some(p => inside(p, ring));
             const low = over ? Math.max(base, 4.2) : base, top = Math.max(height, low + (over ? 0.35 : 2.6));
+            if (over && low > 0) {
+                const middle = new T.Box2().setFromPoints(ring).getCenter(new T.Vector2());
+                const supports = [];
+                for (const vertex of ring) {
+                    const p = vertex.clone().lerp(middle,.08);
+                    if (!inside(p,ring) || supports.some(q=>q.distanceTo(p)<2.5)
+                        || posts.some(q=>q.at.distanceTo(p)<.8) || bays.some(b=>inside(p,b))) continue;
+                    this.detail.support(p,low);
+                    supports.push(p);
+                }
+            }
             const position = [], uv = [];
             const outward = T.ShapeUtils.area(ring) > 0 ? -1 : 1;
             ring.forEach((a, i) => {
@@ -539,11 +575,11 @@ export class SiteScene {
                     trees.push(p);
                 }
         }
-        const center = new T.Box2().setFromPoints(this.posts.map(p => p.at)).getCenter(new T.Vector2());
+        const center = new T.Box2().setFromPoints(this.posts.length ? this.posts.map(p => p.at) : this.area).getCenter(new T.Vector2());
         this.trees = [...mapped.filter(p => p.distanceTo(center)<180),
             ...trees.sort((a,b)=>a.distanceToSquared(center)-b.distanceToSquared(center))].slice(0,170);
         for (const p of this.trees)
-            this.detail.tree(p, mapped.includes(p) ? 4+this.rng()*4 : 6+this.rng()*9, this.rng);
+            this.detail.tree(p, mapped.includes(p) ? 4+this.rng()*4 : 6+this.rng()*9, this.rng, !mapped.includes(p));
     }
 
     // Put the charger row in front of a nearby facade. Prefer broad, close walls.
@@ -556,7 +592,7 @@ export class SiteScene {
             return {midpoint,score};
         }).sort((a,b) => b.score-a.score);
         const back = center.clone().sub(candidates[0].midpoint).normalize();
-        const radius = Math.max(...this.posts.map(p => p.at.distanceTo(center)));
+        const radius = Math.max(10,...this.posts.map(p => p.at.distanceTo(center)));
         const width = (innerWidth - this.inset.left) / innerHeight;
         const distance = Math.max(19,radius*2.25) * Math.max(1, Math.min(2,1.28/width));
         const ray = new T.Raycaster();
@@ -586,6 +622,7 @@ export class SiteScene {
 
     viewpoint(ground) {
         if (!this.site || !this.overview) return;
+        if (!this.posts.length) ground = false;
         if (!ground) {
             this.camera.position.copy(this.overview.eye);
             this.controls.target.copy(this.overview.aim);
@@ -615,6 +652,30 @@ export class SiteScene {
         this.paint();
     }
 
+    // Illustrative vehicles are restricted to full-size, mapped ordinary spaces.
+    parked(spaces, buildings) {
+        const occupied = [], matrices = [];
+        const focus = new T.Vector2(this.controls.target.x,this.controls.target.z);
+        for (const ring of spaces.sort((a,b)=>a[0].distanceToSquared(focus)-b[0].distanceToSquared(focus))) {
+            const edges = ring.map((a,i) => ring[(i+1)%4].clone().sub(a));
+            const long = edges[0].length() > edges[1].length() ? 0 : 1;
+            const length = edges[long].length(), width = edges[1-long].length();
+            if (length < 4.8 || length > 6.8 || width < 2.25 || width > 3.5) continue;
+            const p = ring.reduce((sum,q)=>sum.add(q),new T.Vector2()).multiplyScalar(.25);
+            if (p.distanceTo(focus)>60 || occupied.some(q=>q.distanceTo(p)<5)
+                || this.posts.some(q=>q.at.distanceTo(p)<3) || this.trees.some(q=>q.distanceTo(p)<2.7)
+                || buildings.some(b=>inside(p,b.ring)) || this.rng()>.48) continue;
+            const d = edges[long].normalize();
+            const footprint = this.rectangle(p,d,2.1,4.74);
+            if (footprint.some(q=>!inside(q,ring))) continue;
+            occupied.push(p);
+            const turn = Math.atan2(-d.x,-d.y) + (this.rng()<.5 ? Math.PI : 0);
+            matrices.push(new T.Matrix4().makeRotationY(turn).setPosition(p.x,.012,p.y));
+            if (matrices.length === 4) break;
+        }
+        return matrices;
+    }
+
     stand(site, posts) {
         const one = new T.Vector3(1, 1, 1);
         this.instances(this.models[site.v4 ? 'slab' : 'hoop'], posts.map(p =>
@@ -623,7 +684,7 @@ export class SiteScene {
 
     frame(bays) {
         const bases = this.posts.map(p => new T.Vector3(p.at.x, 0, p.at.y));
-        const points = [...bases, ...bases.map(p => p.clone().setY(2)),
+        const points = [...this.area.map(p => new T.Vector3(p.x, 0, p.y)), ...bases, ...bases.map(p => p.clone().setY(2)),
             ...bays.flat().map(p => new T.Vector3(p.x, 0, p.y)),
             ...(this.site.paint ?? []).flatMap(([line]) => line.map(([x,z]) => new T.Vector3(x,0,z)))];
         const bounds = new T.Box3().setFromPoints(points), focus = bounds.getCenter(new T.Vector3());
@@ -637,7 +698,7 @@ export class SiteScene {
             const back = new T.Vector3(d.x, rise, d.y).normalize();
             const right = new T.Vector3().crossVectors(UP, back).normalize();
             const up = new T.Vector3().crossVectors(back, right);
-            let distance = 9;
+            let distance = this.posts.length ? 9 : 56;
             for (const point of points) {
                 const delta = point.clone().sub(focus);
                 distance = Math.max(distance, delta.dot(back) +
@@ -661,7 +722,7 @@ export class SiteScene {
         }
         this.controls.target.copy(focus);
         this.controls.update();
-        const reach = Math.max(28, bounds.getSize(new T.Vector3()).length() / 2 + 10);
+        const reach = Math.max(44, bounds.getSize(new T.Vector3()).length() / 2 + 16);
         this.sun.target.position.copy(focus);
         this.sun.target.updateMatrixWorld();
         Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 220 });

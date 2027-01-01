@@ -20,6 +20,7 @@ await build({
     format: 'esm', target: 'es2022', bundle: true, minify: true, legalComments: 'inline',
 });
 for (const post of ['hoop', 'slab']) assert(existsSync(resolve(dest, `models/${post}.glb`)));
+cpSync(resolve(root, '../out/vehicles/model3.glb'),resolve(dest,'models/model3.glb'));
 await fetchAssets(resolve(root, '../out/cache/polyhaven'), resolve(dest, 'scans'));
 const maplibre = resolve(root, 'node_modules/maplibre-gl');
 for (const file of ['maplibre-gl.mjs', 'maplibre-gl-shared.mjs', 'maplibre-gl-worker.mjs', 'maplibre-gl.css'])

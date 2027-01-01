@@ -7,6 +7,10 @@ import { resolve } from 'node:path';
 const HOST = 'https://dl.polyhaven.org/file/ph-assets/';
 const texture = (name, map) => `Textures/jpg/1k/${name}/${name}_${map}_1k.jpg`;
 const FILES = {
+    'shrub-diff.jpg': ['Models/jpg/1k/shrub_03/shrub_03_diff_1k.jpg',
+        '3cadc7aba46d3aabbd7d6d2b1d04aa32e2a7da0bc87c2d38ef3cb1ee42cb03ec'],
+    'shrub-alpha.jpg': ['Models/jpg/1k/shrub_03/shrub_03_alpha_1k.jpg',
+        'a696908aa8144a2697eb528815acf103ac6c5e3511aace8383f771b2f9c4ade8'],
     'day.hdr': ['HDRIs/hdr/2k/kloofendal_48d_partly_cloudy_puresky_2k.hdr',
         '5244534e9cf5b606f2ff513aa00ddb161b0a4826ffd88a0d3bd03ac29247d198'],
     'dusk.hdr': ['HDRIs/hdr/2k/qwantani_dusk_2_puresky_2k.hdr',

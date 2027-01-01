@@ -382,6 +382,7 @@
     "url":"https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
     "related_urls":[
       "https://polyhaven.com/a/qwantani_dusk_2_puresky",
+      "https://polyhaven.com/a/shrub_03",
       "https://polyhaven.com/a/asphalt_04",
       "https://polyhaven.com/a/concrete_pavement",
       "https://polyhaven.com/a/sparse_grass",
@@ -391,7 +392,7 @@
     "attribution":"Skies and surface scans from Poly Haven",
     "redistribution":"unrestricted under CC0",
     "derivatives":"unrestricted under CC0",
-    "coverage":"generic skies, asphalt, paving and grass",
+    "coverage":"generic skies, asphalt, paving, grass and foliage",
     "frequency":"fixed captures",
     "use":"public site scenes, fetched at build time by studio/assets.mjs with pinned checksums"
   }
