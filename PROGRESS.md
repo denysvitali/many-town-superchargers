@@ -121,6 +121,14 @@ Fourteen sites have new approximate traces covering 190 posts. They are Nörten-
 
 Seventeen other sites have notes on why they cannot be traced yet, and 51 inventory records have conflict notes. GoingElectric agrees with the inventory at 46 compared sites but may share its sources. Engen and Oberhausen Bero Zentrum are confirmed by photos but need a Tesla link in OSM. TFF Forum and GoingElectric now refuse requests from this workspace, which limits further German ground evidence.
 
+#### Second round
+
+Four more sites have approximate traces covering 40 posts. They are Ursensollen (8 V4), Murr (12 V3), Eschborn (16 V3) and the temporary unit at Köln/Bonn airport (4 V4), which may have been rebuilt since 2024. Hirschberg, Wörrstadt, Hemsbach, Hattersheim and Alsfeld have measured posts and stay on hold because no photo settles their facing.
+
+All 19 mapped layouts now have notes. Eight are withheld because the aerial contradicts the mapped posts or headings. They are Jettingen, Dresden-Kaditz, Wustermark, Gensingen, Erlangen, Türkheim, Kaufering and Lindau. Bissendorf and Karlsruhe have corrected facings. Another 24 sites have notes on why they cannot be traced, mostly because the aerial predates the station.
+
+The official services of Hamburg, Schleswig-Holstein, Bremen and Saxony-Anhalt publish open orthophotos, but all four servers time out from this workspace. They are not registered until their capabilities can be read.
+
 ### Nordics and Baltics · 2027-01-01
 
 Nine sites have new approximate traces covering 144 posts. They are Næstved, Korsør, Struer, Vejle South, Högsbo, Kuopio South, Espoo East, Hartola and Kempele. Struer and Vejle South replace OSM layouts that disagree with the aerial. Headings at Korsør and Hartola could be reversed. Kolding has 40 measured posts but stays on hold because no photo shows which way 20 of them face.
@@ -151,6 +159,18 @@ Another 99 mapped sites have notes, including 25 Spanish candidates flown before
 Ten sites have new approximate traces covering 140 posts. They are Groningen, Roosendaal, Haarlem, Avallon, Morlaix, Villedieu, Val-de-Reuil, Aurillac, Dunkerque and Laval. Headings at Avallon and on Roosendaal’s north row could be reversed. Six posts at Dunkerque are interpolated behind parked cars, and a hedge hides the posts at Aurillac. Hengelo has 16 measured posts but stays on hold without a photo of the finished site.
 
 Another 30 mapped sites and 39 inventory records have notes. Dated evidence explains ten of the 13 register contradictions, where the register lags behind an expansion. Saint-Jean-de-Maurienne has 16 stalls against eight in the inventory. Two wrong OSM web tags (`way/1510482872` and `way/1497913323`) confuse four French records. Nine Dutch and 25 French conflicts are untouched.
+
+### Second round in France, Benelux and the south · 2027-01-01
+
+France and the Netherlands have 13 more approximate traces covering 186 posts. Saint-Gaudens and Val-de-Meuse are the first shown stations that combine V4 with older posts. The others are Montauban, Les Herbiers, Orléans, Aix-en-Provence, Bourges, Manissieux, Terville, Beauvais, Strasbourg Sud, Poulet de Bresse and Ridderkerk. Longvic has 16 measured posts on hold. All 34 open conflicts have notes, and the inventory count is supported at Eemnes, Nieuwerkerk, Bunnik, Limoges and Orgeval. Five mapped layouts are withheld: Saint-Julien, Saint-Louis, La Roche-sur-Yon, Bayonne and Le Mans.
+
+Italy, Spain and Switzerland have ten more shown sites covering 90 posts. They are Jaén, Antequera, Jerez, Fuenlabrada, Cúllar, Tarquinia, Vogogna, Conegliano, Busto Arsizio and Egerkingen, whose hold was lifted by dated photos. Antas has eight measured posts on hold because one row is not photographed. Sallent’s headings were corrected by 90 degrees. Every open record in these countries now has a review. Campi Bisenzio has 16 stalls in the inventory and eight in two other sources.
+
+### Derived headings
+
+Mapped posts have positions but no facing, so the map derives one that usually points at the aisle. In traced rows V4 posts face along the row at 215 of 252 posts, and older posts at 148 of 244. Some of those headings are inferred, and V4 panels also face along the row at several sites. No single default is safe, so the survey now flags each scene that has only a derived facing. There are 69 in the regional batches. They need a photo before their orientation counts as evidence.
+
+Across Europe 71 sites with 920 posts have an approximate trace, and 26 sites are on hold. No site is fully verified.
 
 ## Flight dates
 

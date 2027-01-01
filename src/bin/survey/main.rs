@@ -78,6 +78,7 @@ fn list(v: &V) -> &[V] {
 }
 // A stale review may contain a real conflict. Keep the scene on hold
 // until the evidence has been checked against the new map and image.
+const DERIVED: &str = "OSM posts, derived headings";
 const MESHES: [&str; 2] = ["hoop", "slab"];
 
 fn apply_review(
@@ -266,7 +267,7 @@ fn inspect(
     result["links"] = json!(links);
     let mut mixed = None;
     let mut model = usize::from(site["v4"] == true);
-    let mut evidence = json!({"positions":"OSM posts, derived headings","hardware":"illustrative",
+    let mut evidence = json!({"positions":DERIVED,"hardware":"illustrative",
         "osm":site["id"],"attribution":"© OpenStreetMap contributors, ODbL 1.0","review":[]});
     let trace = note.as_ref().map(|n| &n["trace"]).filter(|t| !t.is_null());
     let partial = audit.and_then(|row| hardware::partial_mesh(row, posts.len(), count));
@@ -414,6 +415,9 @@ fn inspect(
                     pose.2 = angle;
                 }
             }
+        }
+        if evidence["positions"] == DERIVED {
+            flags.push("facing derived from the map · no photo".into());
         }
         evidence["model"] = json!(MESHES[model]);
         let file = format!("scenes/{key}.gltf");
