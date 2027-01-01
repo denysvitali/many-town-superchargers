@@ -88,9 +88,11 @@ Append `--explorer` to reuse matching OSM scenery from `out/site` where a mapped
 
 For local aerial details, save `context/<slug>.json` in the batch with the current `id`, `fingerprint` and source attribution in `source` for external surveys. Use survey pixel coordinates with the first measured post as the common anchor. Use these optional fields.
 
-* `lot` is the main polygon. `parking`, `islands` and `woods` hold additional paved, raised and wooded polygons. `trees` and `lights` hold individual points. `pavers` enables grid paving.
-* Each building has a `ring`, metre `height`, optional `kind` and optional OSM way `id` to replace an existing footprint. Each rooflight in `rooflights` has a two-point `line` and roof `height`. Each curb in `edges` has a two-point `line` and optional boolean `fence`.
+* `lot` is the main polygon. `parking`, `islands` and `woods` hold additional paved, raised and wooded polygons. `trees` and `lights` hold individual points.
+* Each entry in `surfaces` has a polygon `ring` and a `material` of `redAsphalt`, `blockPaving`, `darkPaving` or `grassGrid`. Trace the row and aisle separately where the material changes. Use `pavers: true` alone only for a full grid with red inserts aligned to the posts.
+* Each building has a `ring`, metre `height`, optional `kind` and optional OSM way `id` to replace an existing footprint. Each rooflight in `rooflights` has a two-point `line` and roof `height`. Each boundary in `edges` has a two-point `line` and optional `kind` of `kerb`, `hedge`, `wall` or `fence`.
 * Each entry in `markings` has a two-point `line`, optional `color` (white, yellow or blue) and optional metre `width`. Trace all visible ordinary rows, crossings and hatching. This layer replaces automatic bay dividers for that scene and preserves the survey’s charging paint. It never creates a charger or changes capacity.
+* Each measured rubber stop in `wheelStops` has a two-point `line` along its centre and an optional reflector `color` of `white` or `yellow`. Omit obscured stops. Use the `power_cabinet` building kind for visible electrical enclosures.
 
 Keep the sketch local. Heights estimated from levels, window patterns, landscaping and lighting are illustrative. The neighbourhood importer omits complex multipolygon relations.
 
@@ -102,7 +104,11 @@ If the marker misses the charging row, first identify the correct parcel from in
 
 For batch work a review can include `trace` with `model` set to `slab` or `hoop` and a `rows` array. Each row contains `posts` as ordered [x,y] points and `edges` as one more [rear, aisle] point pair than posts, with optional `accessible` and `capMetres`. Use the image pixel frame from the index, with the origin at top left. Rust checks coverage, counts, spacing and direction, converts to metres relative to the first post and draws shared dividers once in the offline viewer. Without a complete valid trace, missing OSM positions still withhold 3D. Never copy traces into OSM or the public explorer.
 
-When photos show side-facing or reversed chargers, set **Post faces** for that row. Its `facingOffsetDegrees` is measured clockwise from the rear-to-aisle direction. Use `-90`, `0` (default), `90` or `180`. Split rows at a change in facing and reuse the common divider. Rotation leaves the paint and post positions fixed.
+When photos show side-facing or reversed chargers, set **Post faces** for that row. Its `facingOffsetDegrees` is measured clockwise from the rear-to-aisle direction. Use `-90`, `0` (default), `90` or `180`. Split rows at a change in facing and reuse the common divider. Rotation leaves the paint and post positions fixed. A side-facing charger can also stand along a measured long edge within 75 cm of that segment.
+
+If every post and facing is visible but the old paint no longer corresponds to the chargers, select **Posts only** before starting. Click each base and then a point in the direction it faces. In JSON use `trace.posts` in place of `trace.rows`. Each entry has a `point` in image pixels and a `bearing` measured clockwise from north in degrees from 0 up to, excluding, 360. This preview retains the incomplete bay geometry flag even when a sketch shows nearby markings.
+
+Choose the observed bay divider for each row. The optional `dividerStyle` accepts `paint` (default), `greyPavers` for a strip of grey blocks or `unpainted` for a measured edge without a stripe. Adjacent rows must agree on a shared edge. Only painted lines accept `capMetres` or undergo paint profile checks. Keep the endpoints of other edges for spacing and independent measurements.
 
 Use discussion links and browser-mcp to check dated ground photos. Save **Export review** to the batch’s `reviews/` directory under the suggested filename, then rerun without `--fetch`. The compiler withholds a preview on a conflicting reported count or a changed map record or image until reviewed again. The JSON index records sources, hashes, flags and results. The review is local to that batch.
 

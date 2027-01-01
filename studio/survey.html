@@ -40,8 +40,10 @@ canvas{width:100%;height:100%;display:block}label{cursor:pointer}label input{acc
 <p>Click the rear and aisle ends of the first divider, then the post and the next divider. Repeat in order. Use a new row after a gap. Only mark features supported by the image and ground photos.</p>
 <div class="controls">
 <select id="model" aria-label="Post style"><option value="">Select hardware</option><option value="slab">Slab</option><option value="hoop">Hoop</option></select>
+<label><input type="checkbox" id="individual"> Posts only</label>
 <label>Post faces <select id="facing"><option value="0">Aisle</option><option value="-90">90° left</option><option value="90">90° right</option><option value="180">Away from aisle</option></select></label>
 <label><input type="checkbox" id="access"> Accessible row</label>
+<label>Dividers <select id="divider"><option value="paint">Painted</option><option value="greyPavers">Grey paving strips</option><option value="unpainted">Unpainted edges</option></select></label>
 <label>Aisle cap (m) <input type="number" id="cap" min="0.2" max="1.5" step="0.05" placeholder="None" style="width:86px"></label>
 <button id="row">New row</button><button id="undo">Undo</button>
 </div><output id="step"></output>
@@ -61,28 +63,46 @@ const canvas = document.querySelector('canvas'), g = canvas.getContext('2d');
 const select = $('site'), drafts = new Map();
 let filtered, current, image, trace;
 const traces = new Map();
-function activeRow(){return trace?.rows.at(-1)}
+function activeRow(){return trace?.rows?.at(-1)}
+function tracedCount(){return trace?.posts?.length??trace?.rows?.reduce((v,r)=>v+r.posts.length,0)??0}
 function update(){
-    const row=activeRow(), n=row?.posts.length??0;
-    const stage=!row?'Start a row':row.edges.at(-1)?.length===1?'Mark aisle end':
+    const row=activeRow(), n=row?.posts.length??0, posts=trace?.posts;
+    const stage=posts?(posts.at(-1)?.bearing===null?'Click in the facing direction':'Mark a visible post base'):
+        !row?'Start a row':row.edges.at(-1)?.length===1?'Mark aisle end':
         row.edges.length===n?'Mark rear end':'Mark next post or start a new row';
-    $('step').textContent=stage+' · '+(trace?.rows.reduce((v,r)=>v+r.posts.length,0)??0)+' posts';
-    $('row').disabled=!!row&&(!n||row.edges.length!==n+1||row.edges.at(-1).length!==2);
-    $('undo').disabled=!row;
+    $('step').textContent=stage+' · '+tracedCount()+' posts';
+    $('individual').checked=!!posts;
+    $('individual').disabled=!!row||!!posts?.length;
+    $('row').disabled=!!posts||!!row&&(!n||row.edges.length!==n+1||row.edges.at(-1).length!==2);
+    $('undo').disabled=!row&&!posts?.length;
     $('facing').disabled=!row;
     $('facing').value=row?.facingOffsetDegrees??0;
-    $('cap').disabled=!row;
+    $('divider').disabled=!row;
+    $('divider').value=row?.dividerStyle??'paint';
+    $('cap').disabled=!row||$('divider').value!=='paint';
     $('cap').value=row?.capMetres??'';
     $('access').disabled=!row;
     $('access').checked=row?.accessible??false;
     $('model').value=trace?.model??'';
-    canvas.style.cursor=$('editor').open&&row?'crosshair':'default';
+    canvas.style.cursor=$('editor').open&&(row||posts)?'crosshair':'default';
     draw();
 }
 $('editor').ontoggle=update;
 $('model').onchange=()=>{trace.model=$('model').value};
+$('individual').onchange=()=>{
+    const mode=$('individual').checked?'posts':'rows';
+    trace={model:trace.model,[mode]:[]};
+    traces.set(current.id,trace);
+    update();
+};
 $('facing').onchange=()=>{activeRow().facingOffsetDegrees=Number($('facing').value);draw()};
 $('access').onchange=()=>{activeRow().accessible=$('access').checked;update()};
+$('divider').onchange=()=>{
+    const row=activeRow();
+    row.dividerStyle=$('divider').value;
+    if(row.dividerStyle!=='paint')delete row.capMetres;
+    update();
+};
 $('cap').onchange=()=>{
     if(!$('cap').reportValidity())return;
     if($('cap').value)activeRow().capMetres=$('cap').valueAsNumber;
@@ -94,6 +114,11 @@ $('row').onclick=()=>{
     $('trace').checked=true;update();
 };
 $('undo').onclick=()=>{
+    if(trace.posts){
+        if(trace.posts.at(-1).bearing===null)trace.posts.pop();
+        else trace.posts.at(-1).bearing=null;
+        update();return;
+    }
     const {edges,posts}=activeRow();
     if(!edges.length)trace.rows.pop();
     else if(edges.at(-1).length===1)edges.pop();
@@ -103,10 +128,17 @@ $('undo').onclick=()=>{
 };
 canvas.onclick=e=>{
     const row=activeRow();
-    if(!$('editor').open||!row||!$('photo').checked||!image?.naturalWidth)return;
+    if(!$('editor').open||(!row&&!trace?.posts)||!$('photo').checked||!image?.naturalWidth)return;
     const box=canvas.getBoundingClientRect();
     const p=[(e.clientX-box.left)*canvas.width/box.width,(e.clientY-box.top)*canvas.height/box.height];
-    if(row.edges.at(-1)?.length===1)row.edges.at(-1).push(p);
+    if(trace.posts){
+        const last=trace.posts.at(-1);
+        if(last?.bearing===null){
+            const [x,y]=last.point, dx=p[0]-x, dy=p[1]-y;
+            if(Math.hypot(dx,dy)<3)return;
+            last.bearing=(Math.atan2(dx,-dy)*180/Math.PI+360)%360;
+        }else if(trace.posts.length<current.count)trace.posts.push({point:p,bearing:null});
+    }else if(row.edges.at(-1)?.length===1)row.edges.at(-1).push(p);
     else if(row.edges.length===row.posts.length)row.edges.push([p]);
     else row.posts.push(p);
     $('trace').checked=true;update();
@@ -133,10 +165,16 @@ function draw(){
         }
     }
     if($('matches').checked)for(const line of current.matches)path(line,'#affc84',4);
+    if($('trace').checked)for(const {point:[x,y],bearing} of trace?.posts??[]){
+        const angle=bearing*Math.PI/180;
+        if(bearing!==null)path([[x,y],[x+12*Math.sin(angle),y-12*Math.cos(angle)]],'#ff99d8',2);
+        g.fillStyle=bearing===null?'#ffbc39':'#ff99d8';g.strokeStyle='#222';g.lineWidth=1.5;
+        g.beginPath();g.arc(x,y,4,0,Math.PI*2);g.fill();g.stroke();
+    }
     if($('trace').checked)for(const row of trace?.rows??[]){
         for(const line of row.edges){
             if(line.length===2){
-                const color=row.accessible?'#ffdb50':'#ff99d8';
+                const color=row.dividerStyle==='greyPavers'?'#bbd9ff':row.dividerStyle==='unpainted'?'#98ecda':row.accessible?'#ffdb50':'#ff99d8';
                 path(line,color,2.3);
                 if(row.capMetres){
                     const [[a,b],[x,y]]=line;
@@ -181,7 +219,8 @@ function show(){
     $('name').textContent=s.name;
     $('id').textContent=s.region+' · '+s.id;
     $('facts').textContent=(s.count||'Unknown')+' stalls · '+s.posts.length+' OSM posts · '+s.bays.length+' bay polygons';
-    if(s.trace)$('facts').textContent+=' · '+s.trace.rows.map(r=>r.posts.length+(r.accessible?' accessible':'')).join(' + ')+' traced';
+    if(s.trace?.posts)$('facts').textContent+=' · '+s.trace.posts.length+' traced posts, bay layout unresolved';
+    else if(s.trace)$('facts').textContent+=' · '+s.trace.rows.map(r=>r.posts.length+(r.accessible?' accessible':'')).join(' + ')+' traced';
     $('flags').textContent=[...s.flags, s.frame?.source].filter(Boolean).join(' · ');
     $('osm').href='https://www.openstreetmap.org/'+s.id;
     $('forum').href='https://forum.supercharge.info/search?q='+encodeURIComponent((s.name||'').replace(/tesla|supercharger/ig,'').trim()||s.region);
@@ -214,16 +253,17 @@ function review(){return {note:$('note').value,reported:$('reported').valueAsNum
 $('reported').oninput=$('note').oninput=()=>drafts.set(current.id,review());
 $('save').onclick=()=>{
     if(!$('reported').reportValidity())return;
-    if(trace?.rows.length && (!trace.model || $('row').disabled ||
-        trace.rows.reduce((n,r)=>n+r.posts.length,0)!==current.count)){
+    const started=trace?.rows?.length||trace?.posts?.length;
+    if(started && (!trace.model || tracedCount()!==current.count ||
+        (trace.posts?trace.posts.some(p=>!Number.isFinite(p.bearing)):$('row').disabled))){
         $('editor').open=true;
-        alert('Select hardware and complete one bay per reported stall before exporting.');
+        alert('Select hardware and complete every post and facing or every bay before exporting.');
         return;
     }
     const {id,slug,fingerprint,links}=current;
     const a=document.createElement('a');
     a.download=slug+'.json';
-    a.href=URL.createObjectURL(new Blob([JSON.stringify({id,fingerprint,links,trace:trace?.rows.length?trace:undefined,...review()},null,2)],{type:'application/json'}));
+    a.href=URL.createObjectURL(new Blob([JSON.stringify({id,fingerprint,links,trace:started?trace:undefined,...review()},null,2)],{type:'application/json'}));
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 filter(location.hash.slice(1));

@@ -119,6 +119,7 @@ export function finishes(canvas, random, leaf, mask) {
         lamp:block(lamp), shadowGlass:block(material('#182433',.23,.42)),
         metal:block(material('#81878a',.43,.6)), bronze:block(material('#876247',.48,.48)),
         ledge:block(material('#d5d0c6',.85)),
+        rubber:block(material('#28282a',.94)), reflector:block(material('#ecb225',.62)),
         trim:block(material('#adaea9',.55,.22)), footing:block(material('#8e8981')),
         reveal:block(material('#384144',.52,.33)), glass:block(glass),
         skirt:{geometry:new T.PlaneGeometry().rotateX(-Math.PI/2),
@@ -268,6 +269,18 @@ export class Detail {
     plinth(a,b) {
         const mid = a.clone().lerp(b,.5);
         this.put('ledge',box(mid.x,.016,mid.y,a.distanceTo(b)+.92,.032,.65,-Math.atan2(b.y-a.y,b.x-a.x)));
+    }
+
+    wheelStop(a,b,yellow) {
+        const length = a.distanceTo(b);
+        const angle = -Math.atan2(b.y-a.y,b.x-a.x);
+        const mid = a.clone().lerp(b,.5);
+        this.put('rubber',box(mid.x,.055,mid.y,length,.11,.16,angle));
+        this.put('rubber',box(mid.x,.125,mid.y,length-.04,.035,.115,angle));
+        for (const u of [.16,.5,.84]) {
+            const p = a.clone().lerp(b,u);
+            this.put(yellow ? 'reflector' : 'ledge',box(p.x,.082,p.y,length*.13,.066,.163,angle));
+        }
     }
 
     post(p, slab) {

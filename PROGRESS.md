@@ -8,7 +8,7 @@ The 2027-01-01 snapshot covers 1,857 open and 12 expanding sites. It uses the Su
 
 | Scope | Active sites | Matched to OSM | Single hardware type with matching count | Also has a mapped 3D layout | Fully verified |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Europe | 1,869 | 1,340 | 1,239 | 119 | 0 |
+| Europe | 1,869 | 1,354 | 1,253 | 119 | 0 |
 | Slovenia | 8 | 7 | 7 | 1 | 0 |
 | Italy | 113 | 72 | 62 | 1 | 0 |
 | Germany | 335 | 255 | 241 | 20 | 0 |
@@ -16,30 +16,34 @@ The 2027-01-01 snapshot covers 1,857 open and 12 expanding sites. It uses the Su
 | Switzerland | 40 | 33 | 32 | 22 | 0 |
 | Netherlands | 57 | 43 | 38 | 7 | 0 |
 | Spain | 109 | 90 | 80 | 0 | 0 |
-| France | 288 | 229 | 206 | 7 | 0 |
-| United Kingdom | 241 | 154 | 149 | 10 | 0 |
+| France | 288 | 230 | 207 | 7 | 0 |
+| Belgium | 27 | 18 | 13 | 1 | 0 |
+| Liechtenstein | 1 | 1 | 1 | 1 | 0 |
+| United Kingdom | 241 | 165 | 160 | 10 | 0 |
 
 The country rows show the initial priorities. The Europe total includes all countries in scope. The columns narrow from left to right. A match requires a unique inventory link with no audit issues. Hardware counts come from inventory records. The layout column additionally requires a scene accepted by the Rust survey. Neither check establishes photographic accuracy.
 
 ## 2027-01-01 survey
 
-The 15:10 UTC public OSM snapshot contains 6,068 map records worldwide against 9,389 active inventory records. It recovered six station pins and replaced two loose groups of charge points with four station relations. All 4,321 mapped post positions were preserved. Four more charging bays were mapped.
+The 15:50 UTC public OSM snapshot contains 6,087 map records worldwide against 9,389 active inventory records. Compared with 15:10 it adds 19 stations, including 12 UK partner sites and six more in continental Europe and Iceland. It preserves all 4,321 mapped post positions worldwide. The three perimeter rows at Nootdorp now face into the parking court.
 
-Reading additional Tesla URL formats and checking [station conversions](validation/hardware.md#checking-former-station-nodes) raised the European match total from the original 1,139 to 1,340. Of 224 candidate ways, 192 have conversion evidence and 190 could use it after checking competing claims. Other conflicts still apply. Count-matched OSM scenes increased from 57 to 119 with 1,484 posts. These counts measure linkage and consistency only.
+Reading additional Tesla URL formats and checking [station conversions](validation/hardware.md#checking-former-station-nodes) raised the European match total from the original 1,139 to 1,354. Of 224 candidate ways, 192 have conversion evidence and 190 could use it after checking competing claims. Other conflicts still apply. Count-matched OSM scenes increased from 57 to 119 with 1,484 posts. These counts measure linkage and consistency only.
 
-### Combined private review · 15:41 UTC
+### Combined private review · 16:23 UTC
 
-The third consolidated batch covers 1,812 OSM records, with all 1,869 active inventory IDs in the queue. It has 903 registered aerials, 289 current reviews and no stale reviews. The previous combined batch had 296 aerials and 171 reviews. Private aerial traces increased from 9 to 25, covering 300 approximate posts across the Netherlands (12 sites), Spain (7), Slovenia (3), France (2) and Italy (1). The Italian trace has mixed inventory hardware. The private atlas links 143 previews, including 24 of the traces.
+The fourth combined survey covers 1,830 OSM records and keeps all 1,869 active inventory IDs in the queue. There are 924 registered aerials, 872 current reviews and no stale reviews. The 15:41 batch had 903 aerials and 289 reviews. The private survey now has aerials for all 298 French, 113 Spanish, 69 Austrian, 57 Dutch and 28 Belgian OSM records. Some images predate construction.
 
-Of 171 preview scenes across all OSM records, 88 lack complete bay geometry and 83 await independent measurements. The total includes illustrative and unmatched scenes. No layout passed the 25 cm test. Langkampfen has 11 mapped posts against 19 listed. Akersloot has 8 in OSM, 16 in inventory and 20 listed by Tesla. At Aosta, Tesla and OSM agree on 16 stalls across three separate entrances but disagree on two of the individual capacities. Keep disputed previews on hold.
+There are 199 private previews including 53 approximate aerial traces of 651 posts. Three traces cover individual posts without matching bay edges. Of all traces, 52 link to active inventory sites and cover 635 posts across Germany (14 sites), the Netherlands (12), France (9), Spain (9), Austria (3), Slovenia (3), Belgium (1) and Italy (1). The remaining Austrian trace has no clean link. The private atlas links 170 previews, including 51 traces. It excludes mixed hardware and disputes from model assignments.
 
-### Follow-up work · 15:51 UTC
+Of the 199 previews, 91 lack complete bay geometry and 108 await independent measurements. No layout passed the 25 cm test. At Vegamót the operator and inventory give six stalls against twelve in OSM. At Zaventem the operator gives 24 against 16 in OSM. At Aosta the same 16 stalls appear across three separate entrances but the counts disagree at two entrances. Keep disputed previews on hold.
 
-The Spain and Netherlands batches now cover all 113 and 57 OSM records respectively. Spain has nine approximate private traces with 80 posts, including a separately centred aerial at Marmolejo. The original marker is 107 m from the reviewed forecourt centre. New German and French traces, Schaan and the remaining Belgian orthophotos await the next combined run. An offline OSM replay added 19 station markers worldwide, 18 in Europe. These updates are separate from the 15:41 counts.
+### Further field work
+
+Edegem has a separate 18-post approximation with visible wheel stops, equipment cabinets and tree islands. Check the angled units and uncertain bay ends against recent ground evidence. Include this and additional French and German traces in the next combined batch.
 
 ## Next work
 
-1. Reconcile 529 active sites without a clean OSM match. Of these, 200 have no identifier candidate, 19 are ambiguous and 310 need conflict review.
+1. Reconcile 515 active sites without a clean OSM match. Of these, 185 have no identifier candidate, 19 are ambiguous and 311 need conflict review.
 2. Rebuild the combined survey on the next public snapshot. Verify the traces against newer imagery, both ends of each row and independent measurements. Check additional aerials and resolve expansion conflicts before using their previews.
 3. Verify each site’s equipment, mounting, full parking layout and surroundings from overhead and eye level. Apply each reusable fix across Europe and rerun affected sites.
 4. Start the worldwide reconstruction campaign once Europe meets the completion criteria.

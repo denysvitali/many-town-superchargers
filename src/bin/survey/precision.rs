@@ -120,6 +120,15 @@ fn targets(site: &V, dir: &Path) -> Result<(Points, V)> {
         if site["image"]["sha256"] != hash(&bytes) {
             return Err("image changed during review".into());
         }
+        if let Some(posts) = site["trace"]["posts"].as_array() {
+            for (i, post) in posts.iter().enumerate() {
+                add(
+                    format!("post{i}"),
+                    serde_json::from_value(post["point"].clone())?,
+                );
+            }
+            return Ok((points, json!([])));
+        }
         let gray = image::load_from_memory(&bytes)?.into_luma8();
         let scale = view.metres / SIZE as f64;
         for (i, row) in list(&site["trace"]["rows"]).iter().enumerate() {
@@ -131,9 +140,13 @@ fn targets(site: &V, dir: &Path) -> Result<(Points, V)> {
                 let id = format!("r{i}.edge{j}");
                 add(format!("{id}.rear"), rear);
                 add(format!("{id}.aisle"), front);
-                let mut m = profile::measure(&gray, [rear, front], scale);
-                m["id"] = json!(id);
-                profiles.push(m);
+                // A physical paving boundary is still a survey target, but a
+                // bright-paint profile has no meaning there.
+                if row["dividerStyle"].is_null() || row["dividerStyle"] == "paint" {
+                    let mut m = profile::measure(&gray, [rear, front], scale);
+                    m["id"] = json!(id);
+                    profiles.push(m);
+                }
                 if let Some(cap) = row["capMetres"].as_f64() {
                     let [x, y] = front;
                     let (dx, dy) = (x - rear[0], y - rear[1]);
@@ -174,6 +187,7 @@ fn inspect(site: &V, dir: &Path, today: Date, limit: u32) -> Result<V> {
     record["file"] = json!(file);
     let path = dir.join(&file);
     if count == 0
+        || site["trace"]["posts"].is_array()
         || (site["trace"].is_null()
             && (bays.len() != count || bays.iter().any(|b| list(b).len() < 3)))
     {
@@ -305,6 +319,25 @@ mod tests {
             v["sources"][1][key] = value;
             assert!(compare(&v, &points, TODAY, 25).is_err(), "{key}");
         }
+    }
+
+    #[test]
+    fn individual_post_locations_never_qualify_as_a_complete_layout() {
+        let dir = std::env::temp_dir().join(format!(
+            "survey-points-{}",
+            OffsetDateTime::now_utc().unix_timestamp_nanos()
+        ));
+        fs::create_dir(&dir).unwrap();
+        fs::write(dir.join("aerial"), b"example").unwrap();
+        let s = json!({"id":"node/1","slug":"test","fingerprint":"test","at":[0.,0.],"metres":120.,
+            "count":1,"scene":"preview","image":{"file":"aerial","sha256":hash(b"example")},
+            "trace":{"model":"slab","posts":[{"point":[480.,480.],"bearing":0}]}});
+        let report = inspect(&s, &dir, TODAY, 25).unwrap();
+        assert_eq!(report["reason"], "incomplete bay geometry");
+        assert_eq!(report["passed"], false);
+        assert!(report["points"]["post0"].is_array());
+        assert!(report["form"].is_null());
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

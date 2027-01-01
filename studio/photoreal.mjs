@@ -35,7 +35,7 @@ for (const s of index.sites) {
         [x, z, -360 * Math.atan2(sin, cos) / Math.PI]);
     const site = { id:s.id, slug:s.slug, region:s.region, name:s.name, posts, metric:true, v4:s.evidence.model === 'slab',
         paint:s.evidence.paint, source:s.evidence.attribution ?? 'OpenStreetMap' };
-    const origin = s.trace?.rows[0].posts[0] ?? s.posts[0];
+    const origin = s.trace?.rows?.[0].posts[0] ?? s.trace?.posts?.[0].point ?? s.posts[0];
     const local = point => point.map((v,i) => (v-origin[i])*s.metres/s.size);
     const mapped = !s.trace && explorer.get(s.id);
     let g = s.surroundings ?? {}, project = local;
@@ -76,6 +76,16 @@ for (const s of index.sites) {
         assert(s.trace || s.image?.sha256 || sketch.source, 'Context sketches require aerial evidence');
         if (sketch.source) site.source = sketch.source;
         if (sketch.pavers) site.pavers = true;
+        const inImage = p => Array.isArray(p) && p.length === 2
+            && p.every(x => Number.isFinite(x) && x >= 0 && x <= s.size);
+        if (sketch.surfaces) {
+            assert(!sketch.pavers, 'Use separate surface polygons or one grid for the lot');
+            context.surfaces = sketch.surfaces.map(({ring,material}) => {
+                assert(['redAsphalt','blockPaving','darkPaving','grassGrid'].includes(material));
+                assert(Array.isArray(ring) && ring.length >= 3 && ring.every(inImage));
+                return {ring:ring.map(local),material};
+            });
+        }
         for (const ring of sketch.parking ?? []) context.parking.push(ring.map(local));
         if (sketch.lot) site.outline = sketch.lot.map(local);
         for (const {ring,height,kind,id} of sketch.buildings ?? []) {
@@ -83,6 +93,14 @@ for (const s of index.sites) {
             context.buildings.push({ring:ring.map(local),height,kind,base:0});
         }
         if (sketch.markings?.length) context.parkingSpaces = [];
+        context.wheelStops = (sketch.wheelStops ?? []).map(({line,color='white'}) => {
+            assert(['white','yellow'].includes(color));
+            assert(Array.isArray(line) && line.length === 2 && line.every(inImage));
+            const [a,b] = line.map(local);
+            const length = Math.hypot(a[0]-b[0],a[1]-b[1]);
+            assert(length >= .35 && length <= 3);
+            return {line:[a,b],color};
+        });
         for (const {line,color='white',width=.105} of sketch.markings ?? []) {
             assert.equal(line.length,2);
             assert(['yellow','white','blue'].includes(color));
@@ -95,9 +113,10 @@ for (const s of index.sites) {
         for (const point of sketch.trees ?? []) context.trees.push(local(point));
         for (const point of sketch.lights ?? []) context.lights.push(local(point));
         for (const ring of sketch.woods ?? []) context.woods.push(ring.map(local));
-        for (const {line,fence} of sketch.edges ?? []) {
+        for (const {line,fence,kind} of sketch.edges ?? []) {
             assert.equal(line.length,2);
-            context.edges.push({line:line.map(local),fence});
+            assert([undefined,'hedge','wall','fence','kerb'].includes(kind));
+            context.edges.push({line:line.map(local),fence,kind});
         }
     }
     sites.push({site,context});

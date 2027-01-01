@@ -282,6 +282,7 @@ export class SiteScene {
             base: new T.MeshStandardMaterial({ color: '#c1bfb8', roughness: 1 }),
             grass: ground({ map: grass, color: new T.Color(1.5, 2.1, 1.15), roughness: 1 }, 3.2, 0),
             road: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#b9babb', roughness: 0.9 }, 3, 2),
+            redAsphalt: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#c47160', roughness: 0.9 }, 3, 4),
             path: ground({ map: concrete, normalMap: joints, normalScale: bump, color: new T.Color(1.15, 1.2, 1.3), roughness: 0.85 }, 1.8, 1),
             lot: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#878b91', roughness: 0.71 }, 3, 3),
         };
@@ -303,6 +304,9 @@ export class SiteScene {
         this.blue.color.set('#3a72ac');
         this.accessible = this.paintwork.clone();
         this.accessible.color.set('#edc24b');
+        this.dividerBlocks = new T.MeshStandardMaterial({
+            color:'#adaeab', roughness:.94, polygonOffset:true, polygonOffsetFactor:-5, polygonOffsetUnits:-24,
+        });
         this.roof = this.finishes.roof;
         const trees = canvas(4096, 256, (g, w, h) => {
             const r = random('trees');
@@ -427,9 +431,10 @@ export class SiteScene {
             if (o.isInstancedMesh) o.dispose();
             else if (o.isMesh) o.geometry.dispose();
         });
-        this.grid?.map.dispose();
-        this.grid?.dispose();
-        this.grid = null;
+        for (const material of this.paving) {
+            material.map.dispose();
+            material.dispose();
+        }
         this.scene.remove(this.group);
     }
 
@@ -439,6 +444,7 @@ export class SiteScene {
         if (request !== this.request) return false;
         this.clear();
         this.site = site;
+        this.paving = [];
         this.group = new T.Group();
         this.scene.add(this.group);
         // Centre the landscape on the mapped footprint, independent of ring order.
@@ -465,6 +471,7 @@ export class SiteScene {
         }
         const parking = (site.parkingLots ?? surroundings.parking ?? []).map(r => r.map(local));
         this.lay(site.outline?.map(local), bays, surroundings.roads.map(r => ({ ...r, line: r.line.map(local) })), parking);
+        this.surfacePatches(surroundings.surfaces,local);
         this.parkingMarks(surroundings,local);
         const lamps = (surroundings.lights ?? []).map(local);
         for (const point of lamps) this.detail.light(point);
@@ -481,6 +488,8 @@ export class SiteScene {
         if (posts.length) this.stand(site, posts);
         for (const { line, fence, kind } of surroundings.edges ?? [])
             this.detail.edge(...line.map(local), fence || kind === 'fence', kind);
+        for (const {line,color} of surroundings.wheelStops ?? [])
+            this.detail.wheelStop(...line.map(local),color === 'yellow');
         for (const [i,j] of site.pairs ?? []) this.detail.plinth(posts[i].at,posts[j].at);
         for (const post of posts) this.detail.post(post, site.v4);
         this.woods((surroundings.woods ?? []).map(r => r.map(local)), buildings, bays,
@@ -539,11 +548,41 @@ export class SiteScene {
         if (outline) {
             const shape = new T.Shape(outline.map(p => new T.Vector2(p.x, -p.y)));
             const surface = new T.ShapeGeometry(shape).rotateX(-Math.PI / 2);
-            if (this.site.blockPaving) this.grid = blockPaving(surface,this.facing);
-            else if (this.site.pavers) this.grid = parkingGrid(surface, this.posts, this.facing);
-            this.add(surface, this.grid ?? this.ground.lot);
+            let grid;
+            if (this.site.blockPaving) grid = blockPaving(surface,this.facing);
+            else if (this.site.pavers) grid = parkingGrid(surface, this.posts, this.facing);
+            if (grid) this.paving.push(grid);
+            this.add(surface, grid ?? this.ground.lot);
         } else {
             for (const bay of bays) this.quads([bay], 0, this.ground.lot);
+        }
+    }
+
+    // Batch disconnected patches of the same finish into one texture and draw.
+    // A reviewed grass grid has no automatic red inserts beneath the chargers.
+    surfacePatches(patches,local) {
+        const groups = new Map();
+        for (const {ring,material} of patches ?? []) {
+            if (!groups.has(material)) groups.set(material,[]);
+            groups.get(material).push(new T.Shape(ring.map(local).map(p => new T.Vector2(p.x,-p.y))));
+        }
+        for (const [finish,shapes] of groups) {
+            const geometry = new T.ShapeGeometry(shapes).rotateX(-Math.PI/2);
+            if (finish === 'redAsphalt') {
+                this.add(geometry,this.ground.redAsphalt);
+                continue;
+            }
+            const mat = finish === 'grassGrid' ? parkingGrid(geometry,[],this.facing)
+                : blockPaving(geometry,this.facing);
+            if (!mat) {
+                geometry.dispose();
+                continue;
+            }
+            if (finish === 'darkPaving') mat.color.set('#8b8d91');
+            mat.polygonOffsetFactor = -4;
+            mat.polygonOffsetUnits = -18;
+            this.paving.push(mat);
+            this.add(geometry,mat);
         }
     }
 
@@ -551,6 +590,8 @@ export class SiteScene {
     parkingMarks(surroundings,local) {
         const groups = new Map();
         this.markEnds = this.site.blockPaving || this.site.pavers ? (this.site.outline ?? []).map(local) : [];
+        for (const {ring} of surroundings.surfaces ?? []) this.markEnds.push(...ring.map(local));
+        for (const {line} of surroundings.wheelStops ?? []) this.markEnds.push(...line.map(local));
         const dividers = new Map();
         const ordinary = this.site.parkingSpaces ?? surroundings.parkingSpaces ?? [];
         const charging = this.site.blockPaving || this.site.pavers || this.site.paint?.length || surroundings.markings?.length ? [] : this.site.bays ?? [];
@@ -594,8 +635,24 @@ export class SiteScene {
             if (!groups.has(material)) groups.set(material,[]);
             groups.get(material).push(this.rectangle(a.clone().lerp(b,.5),direction.normalize(),width,length));
         };
-        for (const [line, accessible] of this.site.paint ?? [])
-            stripe(line, accessible ? this.accessible : this.paintwork,.105);
+        const blocks = [];
+        for (const [line, accessible, style = 'paint'] of this.site.paint ?? []) {
+            if (style === 'paint') {
+                stripe(line, accessible ? this.accessible : this.paintwork,.105);
+                continue;
+            }
+            const [a,b] = line.map(local);
+            this.markEnds.push(a,b);
+            if (style !== 'greyPavers') continue;
+            const axis = b.clone().sub(a), length = axis.length();
+            const count = Math.max(1, Math.round(length/.2)), pitch = length/count;
+            axis.normalize();
+            for (let i=0; i<count; i++) {
+                const mid = a.clone().addScaledVector(axis,(i+.5)*pitch);
+                blocks.push(this.rectangle(mid,axis,.11,pitch-.007));
+            }
+        }
+        if (blocks.length) groups.set(this.dividerBlocks,blocks);
         const colors = {white:this.paintwork, yellow:this.accessible, blue:this.blue};
         for (const {line,color,width} of surroundings.markings ?? []) stripe(line,colors[color],width);
         for (const [material,quads] of groups) this.quads(quads,.008,material);

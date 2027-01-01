@@ -277,6 +277,9 @@ fn inspect(
         if let Some(layout) = layout {
             result["trace"] = t.clone();
             flags.push("Approximate aerial trace · local only".into());
+            if t["posts"].is_array() {
+                flags.push("individual posts only · bay layout unresolved".into());
+            }
             model = layout.model;
             evidence["positions"] = json!("Approximate aerial trace · local only");
             evidence["attribution"] = image["attribution"].clone();
