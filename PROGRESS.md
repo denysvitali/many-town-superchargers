@@ -96,6 +96,14 @@ Of the 178 records with no identifier candidate, 45 have one [probable OSM objec
 
 Viby J has an approximate trace of all 20 V4 posts. An aerial and a photo posted on 2024-12-19 agree on 11 posts to the south and nine to the north. The overhead and eye-level views were inspected. Hatching, lamps and the access road are missing. Kerb height and the colour of the accessible bay lines are wrong.
 
+### UK and Ireland evidence · 2027-01-01
+
+All 31 conflicts, three probable leads and 44 missing stations now have dated inventory notes. Nothing was traced, because no aerial source is registered for either country. The match counts are unchanged.
+
+Most conflicts look like old OSM capacities, duplicate objects or swapped motorway sides. Twelve of those rest mainly on Zapmap counts, which may share the operator’s data. Dundee, Dorking, Michaelwood Southbound, Gretna Green and Knowsley Earlsfield stay unresolved. Newport is V4 in the inventory and V3 in a forum report.
+
+The search for open orthophotos found one useful source. The [Channel Coastal Observatory](https://coastalmonitoring.org/CCO_OGL.pdf) WMS covers four stations with frames from the opening year or later. These are Exeter services, Exeter, Darts Farm and Dover. It serves EPSG:27700 only, so the survey needs that projection with the OSTN15 grid shift before the source can be registered. Environment Agency and Northern Irish open imagery predates the stations it covers. No usable open source was found for Scotland, Wales or Ireland.
+
 ## Next work
 
 1. Reconcile 505 active sites without a clean OSM match. Of these, 178 have no identifier candidate, 18 are ambiguous and 309 need conflict review. Check specific station references, historical moves and disagreements between the OSM and inventory counts.
