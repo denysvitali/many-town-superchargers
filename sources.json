@@ -116,6 +116,18 @@
     "survey":{"country":"Sweden","bounds":[11.85,57.62,12.06,57.8],"kind":"wms","version":"1.3.0","layer":"orto_2025"}
   },
   {
+    "provider":"Karlstads kommun · Ortofoto 2025",
+    "url":"https://gi.karlstad.se/geoserver/oppnadata/ows",
+    "license":"CC0 for the open-data WMS, whose catalogue text does not name the 2025 layer",
+    "attribution":"Karlstads kommun, Ortofoto 2025, CC0",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only",
+    "coverage":"Karlstad urban area","frequency":"2025",
+    "use":"local orthophoto comparison",
+    "terms":"https://datakatalog.karlstad.se/store/10/resource/6",
+    "product":"https://datakatalog.karlstad.se/store/10/resource/7",
+    "survey":{"country":"Sweden","bounds":[13.3881,59.3408,13.6884,59.4544],"kind":"wms","version":"1.3.0","layer":"ortofoto2025"}
+  },
+  {
     "provider":"Administration du cadastre et de la topographie · BD-L-ORTHO",
     "url":"https://wmts1.geoportail.lu/opendata/service",
     "license":"CC0 1.0","attribution":"ACT Luxembourg, BD-L-ORTHO 2026",
