@@ -129,6 +129,17 @@ Another 63 sites have notes, and 33 inventory records have evidence notes. Haver
 
 Lantmäteriet has 16 cm orthophotos of Sweden. Its public flight catalogue dates 89 of the 105 active stations after their listed opening. The official service needs an account and approval. Its Min karta web map proxies the same images without a login, but using that from the survey would bypass the access control, so it is not a source. Without an account, Sweden depends on municipal imagery that is openly offered without a login. Gothenburg and Karlstad are registered so far, and Karlstad covers one station.
 
+#### Second round
+
+All 114 open Nordic and Baltic records now have a note, and 104 have a settled count. They cover 62 conflicts, 49 stations with no identifier candidate and three probable leads. Dated connector lists from Elton, laddtorsk.se and hledslukort.is and the Finnish register support the inventory over OSM wherever a count was settled. These lists show capacity only and can lag. Elton shows nine connectors at Beitostølen against 25 in the inventory.
+
+- Still open: conflicts at Lyngdal, Alvdal, Eidsvoll Verk, Skei and Ullevaal, and missing stations at Bollnäs, Tallinn, Stjørdal North, Gol and the second Lyngdal record.
+- New disagreements between Elton and the inventory: Hellerudsletta, Hokksund, Porsgrunn Downtown, Seljord, Gjennestad and Hafslo.
+- Kliplev has all 48 posts measured, 24 V3 and 24 V4, and the overlay fits. It stays on hold because no photo shows which way 19 of them face.
+- The 2025 Karlstad aerial shows six posts, while two current lists give 12. It probably predates the rebuild, so nothing was traced.
+- Ten more Swedish stations have photo notes. Kalmar, Trollhättan and Sundsvall Birsta show construction only.
+- Iceland’s open frames of 2025-08-20 cover one station after it opened, Egilsstaðir Kaupvangur. They are GeoTIFF files, which the survey cannot fetch yet.
+
 ### Italy, Iberia and the Alps · 2027-01-01
 
 Six sites have new approximate traces covering 80 posts. They are Dalmine, Mérida, Xinzo de Limia, Torija, Sallent and Caldes de Malavella. Headings at Xinzo and Sallent could be reversed, the eastern bank at Dalmine is not photographed, and Caldes has photos of one bank only. Kemptthal, Egerkingen and Pratteln have 40 measured posts but stay on hold because no ground photo shows which way the posts face. Sources also disagree on the models at Pratteln.
