@@ -90,6 +90,22 @@ class ExplorerTest(unittest.TestCase):
                       heads(notch=True), heads(allow_pairs=False)):
             self.assertEqual(turns, [0] * 6)
 
+    def test_station_contact_needs_an_uncontested_tesla_location(self):
+        url = "https://tesla.com/de_DE/findus/location/supercharger/Town_X-1"
+
+        def entry(contact, **other):
+            tags = {"contact:website": contact, "name": "Tesla Supercharger", **other}
+            return sites([extract("test", [station("way/1", 0, **tags)])])[0].get("web")
+
+        self.assertEqual(entry(url, **{"ref:tesla": "town_x-1"}), url)
+        self.assertEqual(entry(url, website="https://example.org/parking"), url)
+        self.assertIsNone(entry(url, **{"ref:tesla": "other"}))
+        self.assertIsNone(entry(url, website=url + "2"))
+        for invalid in (url.replace("tesla.com", "tesla.com.example.org"),
+                        url.replace("https:", "http:"), url + "?location=other",
+                        url.replace("supercharger", "charger"), "https://tesla.com/"):
+            self.assertIsNone(entry(invalid))
+
     def test_merges_and_attaches(self):
         doc = extract(
             "austria",

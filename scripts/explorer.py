@@ -12,7 +12,7 @@ from shapely import LineString, MultiPoint, Point, Polygon
 
 from hardware import apply_hardware, outputs
 from layout import assignment, bay_ends
-from regional import destination_only, tesla_id, write, xy
+from regional import destination_only, tesla_id, tesla_website, write, xy
 
 # Geofabrik extract names that differ from the lower case country name.
 REGIONS = {"ireland-and-northern-ireland": "Ireland & Northern Ireland"}
@@ -444,7 +444,7 @@ def describe(site):
     headings, bays = layout(site["lat_lon"], places, site.get("bays", []), area,
                             allow_pairs=len(levels) == 1 and (not stalls or stalls == len(places)))
     kw = max((kw for t in station_tags + post_tags for kw in outputs(t)), default=None)
-    link = tags.get("website", "")
+    link = tesla_website(tags)
     item = {
         "id": site["id"],
         "at": [round(v, 6) for v in site["lat_lon"]],

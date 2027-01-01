@@ -62,6 +62,10 @@ Seven sets of individually traced posts remain in dispute because the OSM post l
 
 No layout passed the 25 cm test. Of the 273 previews, 125 lack complete bay geometry and 148 await independent measurements. Forty traces have post positions only.
 
+### OSM refresh · 19:18 UTC
+
+The newer OSM export still has 6,082 stations worldwide and 4,321 post positions. Charging bays rose to 2,146. Colmar changed from a node to an area. The European counts above still use the 18:31 snapshot until the affected reviews are checked. Poitiers Sud moved its Tesla link to `contact:website`. Two OSM stations in Göttingen and Kassel reference the same location ID. Keep both in review.
+
 ## Next work
 
 1. Reconcile 505 active sites without a clean OSM match. Of these, 178 have no identifier candidate, 18 are ambiguous and 309 need conflict review. Check specific station references, historical moves and disagreements between the OSM and inventory counts.

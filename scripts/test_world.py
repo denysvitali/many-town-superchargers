@@ -28,6 +28,21 @@ class WorldTest(unittest.TestCase):
         data = snapshot(station(1, 1, **pair), station(2, 2, **pair))
         self.assertEqual(merge(doc, data, {"features": []})["sites"], [pins[1]])
 
+    def test_retain_omitted_contact_on_the_same_regional_station_only(self):
+        url = "https://www.tesla.com/findus/location/supercharger/town"
+        pin = dict(id="node/1", at=[-1, 0], region="A", stalls=8)
+        doc = dict(license="ODbL-1.0", attribution="OpenStreetMap contributors",
+                   updated="2026-12-31", sites=[pin])
+
+        def result(key=1, **other):
+            raw = {"capacity": "8", "contact:website": url, **other}
+            return merge(doc, snapshot(station(key, 0, **raw)), {"features": []})["sites"]
+
+        self.assertEqual(result(), [dict(pin, web=url)])
+        self.assertEqual(result(key=2), [pin])
+        self.assertEqual(result(capacity="12"), [pin])
+        self.assertEqual(result(**{"ref:tesla": "rival"}), [pin])
+
     def test_renamed_station_needs_all_old_posts_inside_one_area(self):
         base = "https://www.tesla.com/findus/location/supercharger/"
         old, new = base + "townsupercharger", base + "Town-SelfServeDemoDrive"

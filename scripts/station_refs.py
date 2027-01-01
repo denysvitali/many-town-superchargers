@@ -6,9 +6,9 @@ import json
 import re
 from collections import Counter, defaultdict
 from datetime import date, datetime
-from urllib.parse import urlsplit
 
 from explorer import distance, genuine
+from regional import references
 
 DATASET = "62ea8cd6af9f2e745fa84023"
 
@@ -58,23 +58,6 @@ def irve(payload, metadata):
     if not result:
         raise ValueError("no consistent stations in operator release")
     return result, provenance
-
-
-def references(tags):
-    """Check all Tesla location claims in an edit, including old Find Us queries."""
-    ids = {tags["ref:tesla"].lower()} if tags.get("ref:tesla") else set()
-    try:
-        url = urlsplit(tags.get("website", ""))
-    except ValueError:
-        return ids
-    if url.hostname not in ("tesla.com", "www.tesla.com"):
-        return ids
-    parts = url.path.rstrip("/").split("/")
-    if len(parts) >= 4 and parts[-3:-1] in (["location", "supercharger"], ["guest", "site"]):
-        ids.add(parts[-1].lower())
-    if "findus" in parts:
-        ids.update(arg[9:].lower() for arg in url.query.split("&") if arg.startswith("location="))
-    return ids
 
 
 def station(tags, name, capacity):

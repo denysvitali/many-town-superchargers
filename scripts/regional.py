@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 from collections import defaultdict
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -19,6 +20,7 @@ FIELDS = HARDWARE + (
     "ref:supercharge_info",
     "ref:EU:EVSE",
     "website",
+    "contact:website",
     "brand",
     "brand:wikidata",
     "operator",
@@ -50,9 +52,50 @@ PLACE = (
 ACTIVE = {"OPEN", "EXPANDING", "CLOSED_TEMP"}
 
 
+def references(tags):
+    """Check all Tesla location claims in an edit, including old Find Us queries."""
+    ids = {tags["ref:tesla"].lower()} if tags.get("ref:tesla") else set()
+    for key in ("website", "contact:website"):
+        try:
+            url = urlsplit(tags.get(key, ""))
+        except ValueError:
+            continue
+        if url.hostname not in ("tesla.com", "www.tesla.com"):
+            continue
+        parts = url.path.rstrip("/").split("/")
+        if len(parts) >= 4 and parts[-3:-1] in (["location", "supercharger"], ["guest", "site"]):
+            ids.add(parts[-1].lower())
+        if "findus" in parts:
+            ids.update(arg[9:].lower() for arg in url.query.split("&") if arg.startswith("location="))
+    return ids
+
+
+def tesla_contact(tags):
+    """Contact URLs can belong to the host. Only use explicit station links."""
+    contact = tags.get("contact:website", "")
+    if not re.fullmatch(
+        r"https://(?:www\.)?tesla\.com/(?:[a-zA-Z_]+/)?findus/location/supercharger/[a-zA-Z0-9_-]+/?",
+        contact,
+    ):
+        return ""
+    return contact
+
+
+def tesla_website(tags):
+    primary = tags.get("website", "")
+    contact = tesla_contact(tags)
+    if not contact:
+        return primary
+    if len(references(tags)) != 1:
+        return ""
+    return primary if primary.startswith(("https://www.tesla.com/", "https://tesla.com/")) else contact
+
+
 def tesla_id(t):
+    if t.get("contact:website") and len(references(t)) > 1:
+        return None
     try:
-        url = urlsplit(t.get("website", ""))
+        url = urlsplit(tesla_website(t))
     except ValueError:
         return t.get("ref:tesla")
     if url.hostname in {"www.tesla.com", "tesla.com"} and "/supercharger/" in url.path:
@@ -311,7 +354,7 @@ def reconcile(stations, points):
         explicit = tesla_id(tags)
         sci = tags.get("ref:supercharge_info")
         reason = None
-        if tags.get("ref:tesla", explicit) != explicit:
+        if tags.get("ref:tesla", explicit) != explicit or len(references(tags)) > 1:
             reason = "conflicting Tesla references"
         elif tags.get("capacity", "1") != "1":
             reason = "capacity is not one"

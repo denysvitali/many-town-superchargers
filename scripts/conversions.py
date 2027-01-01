@@ -12,7 +12,8 @@ from pathlib import Path
 from shapely import Point, Polygon
 
 from explorer import distance, genuine, power
-from station_refs import irve, references, station_refs
+from regional import references
+from station_refs import irve, station_refs
 
 ROOT = Path("out/surveys/worldwide")
 API = "https://api.openstreetmap.org/api/0.6"

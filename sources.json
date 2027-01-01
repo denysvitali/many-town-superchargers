@@ -483,6 +483,13 @@
     "redistribution":"with attribution","derivatives":"with attribution","coverage":"Switzerland","frequency":"by acquisition year","use":"candidate only, local LiDAR tile from 2020 predates installation"
   },
   {
+    "provider":"Wikimedia Commons site photographs","url":"https://commons.wikimedia.org/wiki/File:Tesla_Supercharger_Kosice.jpg",
+    "license":"individual file licences, only inspect confirmed CC BY-SA 4.0 station photographs",
+    "terms":"https://creativecommons.org/licenses/by-sa/4.0/","attribution":"record author, date, file page and licence for each photo, including RickRichards for Košice",
+    "redistribution":"blocked in survey workflow","derivatives":"no image derivatives","coverage":"world","frequency":"contributor uploads",
+    "use":"individual external visual checks against private scenes, retain no media"
+  },
+  {
     "provider":"Panoramax","url":"https://api.panoramax.xyz/","photoPrefix":"https://api.panoramax.xyz/","photoFragment":"#focus=pic&pic=",
     "license":"instance and picture specific, only inspect records explicitly licensed CC BY-SA 4.0 in their metadata",
     "terms":"https://creativecommons.org/licenses/by-sa/4.0/","attribution":"record individual author, date, picture permalink and licence",

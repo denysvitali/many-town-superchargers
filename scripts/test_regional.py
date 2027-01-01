@@ -77,6 +77,13 @@ class RegionalTest(unittest.TestCase):
         )
         self.assertFalse(reconcile([SITE], {1: post})[0])
 
+    def test_contact_conflict_blocks_proximity_fallback(self):
+        url = "https://www.tesla.com/findus/location/supercharger/"
+        post = point(1, 0, 0, website=url + "foo", **{"contact:website": url + "other"})
+        joined, rejected = reconcile([SITE], {1: post})
+        self.assertFalse(joined)
+        self.assertIn("conflicting Tesla references", str(rejected))
+
     def test_no_proximity_guess_between_sites(self):
         other = SITE | {"id": "sci:2", "locationId": "bar", "lat_lon_e7": [1000, 0]}
         posts = {1: point(1, 0, 2)}

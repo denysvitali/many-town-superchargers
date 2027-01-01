@@ -10,7 +10,7 @@ from shapely import Point, Polygon, STRtree
 from shapely.geometry import shape
 
 from explorer import distance, genuine, layout, number, power, sites
-from regional import bay_corners, destination_only, is_tesla, tesla_id, write
+from regional import bay_corners, destination_only, is_tesla, tesla_contact, tesla_id, tesla_website, write
 
 API = "https://overpass-api.de/api/interpreter"
 INDEX = "https://download.geofabrik.de/index-v1.json"
@@ -361,6 +361,11 @@ def merge(regional, data, index):
         if not s.get("stalls") and not raw.get("capacity"):
             if count := number(raw.get("capacity:motorcar")):
                 s = dict(s, stalls=count)
+        # Earlier regional extracts did not retain contact:website.
+        if (not s.get("web") and (contact := tesla_contact(raw))
+                and genuine(raw) and tesla_website(raw) == contact
+                and s.get("stalls") and s["stalls"] == number(raw.get("capacity"))):
+            s = dict(s, web=contact)
         ids[s["id"]] = s
     # A station outline and a POI can represent the same location. Keep the
     # regional feature (including its links, surveyed bays and individual posts).
