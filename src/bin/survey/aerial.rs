@@ -116,11 +116,12 @@ impl View {
                 )
             }
             "wmts" => {
+                let suffix = s["tileSuffix"].as_str().unwrap_or(".jpeg");
                 let (u, v, scale) = self.tile();
                 let mut urls = vec![];
                 for j in v.floor() as i32..=(v + scale * SIZE as f64).floor() as i32 {
                     for i in u.floor() as i32..=(u + scale * SIZE as f64).floor() as i32 {
-                        urls.push((format!("{base}/18/{j}/{i}.jpeg"), Some((i, j))));
+                        urls.push((format!("{base}/18/{j}/{i}{suffix}"), Some((i, j))));
                     }
                 }
                 return urls;
@@ -203,10 +204,11 @@ impl View {
                     ])
                     .output()?;
                 if !r.status.success() {
-                    if String::from_utf8_lossy(&r.stderr).contains("429") {
+                    let message = String::from_utf8_lossy(&r.stderr);
+                    if message.contains("429") || message.contains("403") {
                         *budget = 0;
                     }
-                    return Err(String::from_utf8_lossy(&r.stderr).trim().to_string().into());
+                    return Err(message.trim().to_string().into());
                 }
                 if let Some((i, j)) = tile {
                     let t = decode(&r.stdout, 256)?;
@@ -240,11 +242,21 @@ impl View {
     }
 }
 fn decode(bytes: &[u8], size: u32) -> Result<RgbImage> {
-    let reader = image::ImageReader::with_format(std::io::Cursor::new(bytes), ImageFormat::Jpeg);
+    // Some municipal WMS servers return PNG even for image/jpeg. Reject
+    // transparent gaps before compositing or caching any aerial tile.
+    let format = image::guess_format(bytes)?;
+    if !matches!(format, ImageFormat::Jpeg | ImageFormat::Png) {
+        return Err("unsupported aerial image type".into());
+    }
+    let reader = image::ImageReader::with_format(std::io::Cursor::new(bytes), format);
     if reader.into_dimensions()? != (size, size) {
         return Err("unexpected raster size".into());
     }
-    let img = image::load_from_memory_with_format(bytes, ImageFormat::Jpeg)?.to_rgb8();
+    let source = image::load_from_memory_with_format(bytes, format)?;
+    if source.color().has_alpha() && source.to_rgba8().pixels().any(|p| p[3] != 255) {
+        return Err("incomplete aerial coverage".into());
+    }
+    let img = source.into_rgb8();
     if img.pixels().all(|p| p == img.get_pixel(0, 0)) {
         return Err("blank raster".into());
     }
@@ -263,6 +275,11 @@ pub fn provider<'a>(
         }
         if let Some(state) = state {
             return super::list(&s["states"]).iter().any(|v| v == state);
+        }
+        // A region-only service must never spill across its bounding box
+        // when the administrative index is unavailable or out of date.
+        if s["bounds"].is_null() {
+            return false;
         }
         let b = &s["bounds"];
         b[0].as_f64().unwrap() <= x
@@ -348,6 +365,45 @@ mod tests {
             assert_eq!(view.metres, expected);
             assert_eq!(view.pixel(&json!(at)).unwrap(), [480., 480.]);
         }
+    }
+
+    #[test]
+    fn png_requires_an_opaque_nonempty_frame() {
+        let mut frame = image::RgbaImage::from_pixel(3, 3, image::Rgba([60, 70, 80, 255]));
+        let encode = |frame: &image::RgbaImage| {
+            let mut out = std::io::Cursor::new(Vec::new());
+            frame.write_to(&mut out, ImageFormat::Png).unwrap();
+            out.into_inner()
+        };
+        assert!(decode(&encode(&frame), 3).is_err());
+        frame[(0, 0)][0] = 180;
+        assert_eq!(decode(&encode(&frame), 3).unwrap()[(0, 0)][0], 180);
+        assert!(decode(&encode(&frame), 4).is_err());
+        frame[(2, 2)][3] = 0;
+        assert!(decode(&encode(&frame), 3).is_err());
+    }
+
+    #[test]
+    fn wmts_accepts_extensionless_resources_without_reordering_axes() {
+        let view = View::new([0., 0.], 120.);
+        let mut p = json!({"url":"https://example.org","survey":{"kind":"wmts"}});
+        let legacy = view.requests(&p);
+        assert_eq!(legacy.len(), 4);
+        assert_eq!(legacy[0].0, "https://example.org/18/131071/131071.jpeg");
+        p["survey"]["tileSuffix"] = json!("");
+        let plain = view.requests(&p);
+        assert_eq!(plain.len(), 4);
+        assert_eq!(plain[0].0, "https://example.org/18/131071/131071");
+        assert_eq!(plain[3].1, Some((131072, 131072)));
+    }
+
+    #[test]
+    fn region_only_coverage_requires_a_matching_index() {
+        let sources = [json!({"survey":{"country":"A","states":["A-1"]}})];
+        assert!(provider(&sources, "A", [4., 3.], None).is_none());
+        assert!(provider(&sources, "A", [4., 3.], Some("")).is_none());
+        assert!(provider(&sources, "A", [4., 3.], Some("A-2")).is_none());
+        assert!(provider(&sources, "A", [4., 3.], Some("A-1")).is_some());
     }
 
     #[test]

@@ -8,6 +8,14 @@
     "terms":"https://gdz.bkg.bund.de/index.php/default/open-data/wfs-verwaltungsgebiete-1-250-000-stand-01-01-wfs-vg250.html"
   },
   {
+    "provider":"ISTAT via GeoJSON Italy",
+    "url":"https://raw.githubusercontent.com/guglielmo/geojson-italy/main/geojson/limits_IT_provinces.geojson",
+    "license":"CC BY 4.0","attribution":"Administrative boundaries © ISTAT, 2026 edition, converted by GeoJSON Italy contributors",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"Italy","frequency":"annual",
+    "use":"private aerial service selection only","regions":"IT_UTS",
+    "terms":"https://github.com/guglielmo/geojson-italy"
+  },
+  {
     "provider":"Mestna občina Ljubljana","url":"https://gis2.ljubljana.si/arcgis/rest/services/Podloge/DOF_2025/MapServer",
     "license":"check regional terms before reuse","attribution":"Ljubljana DOF 2025",
     "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"Mestna občina Ljubljana","frequency":"2025","use":"local orthophoto comparison",
@@ -17,7 +25,105 @@
     "provider":"Autonomous Province of Bolzano – South Tyrol","url":"https://geoservices.buergernetz.bz.it/mapproxy/ows",
     "license":"check regional terms before reuse","attribution":"Autonome Provinz Bozen – Südtirol, Orthofoto 2023",
     "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"Autonomous Province of Bolzano – South Tyrol","frequency":"2023","use":"local orthophoto comparison",
-    "survey":{"country":"Italy","bounds":[10.35,46.175,12.525,47.142],"kind":"wms","layer":"p_bz-Orthoimagery:Aerial-2023-RGB"}
+    "survey":{"country":"Italy","states":["IT-BZ"],"bounds":[10.35,46.175,12.525,47.142],"kind":"wms","layer":"p_bz-Orthoimagery:Aerial-2023-RGB"}
+  },
+  {
+    "provider":"Regione Emilia-Romagna, Archivio Cartografico",
+    "url":"https://servizigis.regione.emilia-romagna.it/wms/rer2023_24_rgb",
+    "license":"CC BY 4.0","attribution":"Regione Emilia-Romagna, Ortofoto RER 2023-24 RGB, CC BY 4.0",
+    "terms":"https://geoportale.regione.emilia-romagna.it/catalogo/dati-cartografici/cartografia-di-base/immagini/layer-14",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only",
+    "coverage":"Emilia-Romagna","frequency":"2023–2024","use":"local orthophoto comparison",
+    "survey":{"country":"Italy","states":["IT-45"],"kind":"wms","layer":"RER2023_24_RGB"}
+  },
+  {
+    "provider":"Regione del Veneto · Ortofoto AGEA 2024",
+    "url":"https://idt2-geoserver.regione.veneto.it/geoserver/ows",
+    "license":"CC BY 4.0","attribution":"Ortofoto AgEA volo 2024 © AGEA, CC BY 4.0, via Regione del Veneto",
+    "terms":"https://geodati.gov.it/geoportale/visualizzazione-metadati/scheda-metadati?metadataid=agea%3AOI%3AORTOIMMAGINI%3Am005+-++-+2026-09-25+13%3A30%3A51",
+    "metadata":"https://idt2.regione.veneto.it/ortofoto-agea-2024/",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only",
+    "coverage":"Veneto","frequency":"2024","use":"local orthophoto comparison",
+    "survey":{"country":"Italy","states":["IT-34"],"kind":"wms","crs":"EPSG:4326","layer":"rv:ortofoto_agea_2024"}
+  },
+  {
+    "provider":"Regione Lombardia · Ortofoto AGEA 2024",
+    "url":"https://www.cartografia.servizirl.it/arcgis5/services/BaseMap/Ortofoto2024/ImageServer/WMSServer",
+    "license":"CC BY 4.0","attribution":"Ortofoto AgEA volo 2024 © AGEA, CC BY 4.0, via Regione Lombardia",
+    "terms":"https://geodati.gov.it/geoportale/visualizzazione-metadati/scheda-metadati?metadataid=agea%3AOI%3AORTOIMMAGINI%3Am005+-++-+2026-09-25+13%3A30%3A51",
+    "metadata":"https://www.geoportale.regione.lombardia.it/",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only",
+    "coverage":"Lombardia","frequency":"2024","use":"local orthophoto comparison",
+    "survey":{"country":"Italy","states":["IT-25"],"kind":"wms","version":"1.3.0","crs":"EPSG:4326","layer":"0"}
+  },
+  {
+    "provider":"Regione Lazio · Ortofoto AGEA 2023",
+    "url":"https://geoportale.regione.lazio.it/geoserver/ows",
+    "license":"CC BY 4.0","attribution":"Ortofoto AgEA volo 2023 © AGEA, CC BY 4.0, via Regione Lazio",
+    "terms":"https://geodati.gov.it/geoportale/visualizzazione-metadati/scheda-metadati?metadataid=agea%3AOI%3AORTOIMMAGINI%3Am004+-++-+2026-09-25+13%3A18%3A27",
+    "metadata":"https://geoportale.regione.lazio.it/faq/servizi-wms-wfs-wcs-come-accedere-da-remoto-ai-livelli-del-geoportale/",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only",
+    "coverage":"Lazio","frequency":"2023","use":"local orthophoto comparison",
+    "survey":{"country":"Italy","states":["IT-62"],"kind":"wms","version":"1.3.0","layer":"geonode:2023_AGEA_25833_COG"}
+  },
+  {
+    "provider":"AgEA · Ortofoto 2024",
+    "url":"https://geoportale.agea.gov.it/image/rest/services/AgEA/Ortofoto_AgEA_2024/ImageServer/WMTS/tile/1.0.0/AgEA_Ortofoto_AgEA_2024/default/GoogleMapsCompatible",
+    "license":"CC BY 4.0","attribution":"Ortofoto AgEA volo 2024 © AGEA, CC BY 4.0",
+    "terms":"https://geodati.gov.it/geoportale/visualizzazione-metadati/scheda-metadati?metadataid=agea%3AOI%3AORTOIMMAGINI%3Am005+-++-+2026-09-25+13%3A30%3A51",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only",
+    "coverage":"Piemonte, Valle d’Aosta, Molise","frequency":"2024","use":"local orthophoto comparison",
+    "survey":{"country":"Italy","states":["IT-21","IT-23","IT-67"],"kind":"wmts","tileSuffix":""}
+  },
+  {
+    "provider":"AgEA · Ortofoto 2023",
+    "url":"https://geoportale.agea.gov.it/image/rest/services/AgEA/Ortofoto_AgEA_2023/ImageServer/WMTS/tile/1.0.0/AgEA_Ortofoto_AgEA_2023/default/GoogleMapsCompatible",
+    "license":"CC BY 4.0","attribution":"Ortofoto AgEA volo 2023 © AGEA, CC BY 4.0",
+    "terms":"https://geodati.gov.it/geoportale/visualizzazione-metadati/scheda-metadati?metadataid=agea%3AOI%3AORTOIMMAGINI%3Am004+-++-+2026-09-25+13%3A18%3A27",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only",
+    "coverage":"Trento, Friuli-Venezia Giulia, Umbria, Campania, Basilicata","frequency":"2023","use":"local orthophoto comparison",
+    "survey":{"country":"Italy","states":["IT-TN","IT-36","IT-55","IT-72","IT-77"],"kind":"wmts","tileSuffix":""}
+  },
+  {
+    "provider":"AgEA · Ortofoto 2022",
+    "url":"https://geoportale.agea.gov.it/image/rest/services/AgEA/Ortofoto_AgEA_2022/ImageServer/WMTS/tile/1.0.0/AgEA_Ortofoto_AgEA_2022/default/GoogleMapsCompatible",
+    "license":"CC BY 4.0","attribution":"Ortofoto AgEA volo 2022 © AGEA, CC BY 4.0",
+    "terms":"https://geodati.gov.it/geoportale/visualizzazione-metadati/scheda-metadati?metadataid=agea%3AOI%3ADATEVOLO%3Am001+-++-+2026-09-25+12%3A42%3A55",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only",
+    "coverage":"Liguria, Toscana, Marche, Abruzzo, Puglia, Sicilia, Sardegna","frequency":"2022","use":"local orthophoto comparison",
+    "survey":{"country":"Italy","states":["IT-42","IT-52","IT-57","IT-65","IT-75","IT-82","IT-88"],"kind":"wmts","tileSuffix":""}
+  },
+  {
+    "provider":"Göteborgs Stad · Ortofoto 2025",
+    "url":"https://opengeodata.goteborg.se/services/ortofoto/wms/v1",
+    "license":"CC0",
+    "attribution":"Göteborgs Stad, Ortofoto 2025, CC0",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only",
+    "coverage":"Gothenburg urban area, 25 cm RGB","frequency":"2025",
+    "use":"local orthophoto comparison",
+    "terms":"https://opengeodata.goteborg.se/services/ortofoto/wms/v1?SERVICE=WMS&REQUEST=GetCapabilities&VERSION=1.3.0",
+    "product":"https://catalog.goteborg.se/catalog/6/datasets/892",
+    "survey":{"country":"Sweden","bounds":[11.85,57.62,12.06,57.8],"kind":"wms","version":"1.3.0","layer":"orto_2025"}
+  },
+  {
+    "provider":"Espoon kaupunki · Ortokartta",
+    "url":"https://kartat.espoo.fi/teklaogcweb/wms.ashx",
+    "license":"Municipal open data, check terms before reuse","attribution":"Espoon kaupunki, Ortokartta, 30 cm",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only",
+    "coverage":"Espoo","frequency":"2026-04-11 to 2026-04-14 (latest layer, recheck before refresh)",
+    "terms":"https://www.espoo.fi/fi/paikkatiedon-avoin-data",
+    "metadata":"https://kartat.espoo.fi/teklaogcweb/wms.ashx?service=WMS&request=GetCapabilities&version=1.3.0",
+    "use":"local orthophoto comparison",
+    "survey":{"country":"Finland","bounds":[24.5,60.1,24.83,60.29],"kind":"wms","version":"1.3.0","layer":"Ortokartta"}
+  },
+  {
+    "provider":"Jyväskylän kaupunki · Ortokuva 2022",
+    "url":"https://jyvaskyla.asiointi.fi/TeklaOGCWeb/WMS.ashx",
+    "license":"CC BY 4.0","attribution":"Jyväskylän kaupunki, Ortokuva 2022, CC BY 4.0",
+    "terms":"https://www.jyvaskyla.fi/asuminen-rakentaminen-ja-liikenne/kartat-ja-paikkatiedot/rajapintapalvelut",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only",
+    "coverage":"Jyväskylä urban area","frequency":"2022","use":"local orthophoto comparison",
+    "survey":{"country":"Finland","bounds":[25.6,62.15,25.9,62.34],"kind":"wms","version":"1.3.0","layer":"Ortokuva2022"}
   },
   {
     "provider":"Senatsverwaltung für Stadtentwicklung, Bauen und Wohnen Berlin","url":"https://gdi.berlin.de/services/wms/dop_2025_fruehjahr",

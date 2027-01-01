@@ -11,6 +11,22 @@ def area(code, west, east, kind=4):
 
 
 class AerialRegions(unittest.TestCase):
+    def test_italian_province_services_take_precedence_in_trentino_alto_adige(self):
+        features = [
+            dict(properties=dict(reg_iso_3166_2=region, prov_iso_3166_2=province),
+                 geometry=mapping(box(i, 45, i + 1, 46)))
+            for i, (region, province) in enumerate([
+                ("IT-32", "IT-BZ"), ("IT-32", "IT-TN"), ("IT-45", "IT-BO")])
+        ]
+        sites = [dict(id=str(i), region="Italy", at=[45.5, x])
+                 for i, x in enumerate([0.5, 1, 1.5, 2.5])]
+        sites.append(dict(id="other", region="Germany", at=[45.5, 1.5]))
+        self.assertEqual(assign(sites, dict(features=features), "Italy"),
+                         {"0": "IT-BZ", "1": "", "2": "IT-TN", "3": "IT-45"})
+        features[0]["properties"]["prov_iso_3166_2"] = "IT-XX"
+        with self.assertRaises(ValueError):
+            assign(sites, dict(features=features), "Italy")
+
     def test_only_unambiguous_land_interior_selects_a_provider(self):
         data = dict(features=[area("BW", 8, 10), area("HE", 9, 11), area("BB", 7, 12, 6)])
         sites = [dict(id=str(i), region="Germany", at=[50.5, x])
