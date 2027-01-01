@@ -96,6 +96,29 @@ function canvas(w, h, draw) {
     return t;
 }
 
+function aggregate() {
+    // Coarse tan gravel, a few millimetres per texel. Avoid repeated seams
+    // by wrapping the small stones at both edges of the texture.
+    const texture = canvas(384,384,(g,w,h) => {
+        const r = random('gravel');
+        g.fillStyle = '#887969';
+        g.fillRect(0,0,w,h);
+        const shades = ['#b5a18a','#c8bda9','#928677','#ac9d89','#d4c9b6','#a59b8a'];
+        for (let i=0;i<22000;i++) {
+            const x = r()*w, y = r()*h, radius = .8+2.4*r(), angle = Math.PI*r();
+            g.fillStyle = shades[Math.floor(r()*shades.length)];
+            for (const u of [x,x+(x<w/2?w:-w)]) for (const v of [y,y+(y<h/2?h:-h)]) {
+                if (u < -4 || u > w+4 || v < -4 || v > h+4) continue;
+                g.beginPath();
+                g.ellipse(u,v,radius,radius*.65,angle,0,2*Math.PI);
+                g.fill();
+            }
+        }
+    });
+    texture.colorSpace = T.SRGBColorSpace;
+    return texture;
+}
+
 // The traced span locates each individual marking. Lettering and icons
 // approximate the paint appearance without embedding reference photographs.
 function stencilTexture(kind) {
@@ -316,9 +339,15 @@ export class SiteScene {
             return m;
         };
         const bump = new T.Vector2(0.8, 0.8);
+        this.makeGravel = () => ground({map:aggregate(),normalMap:bumps,
+            normalScale:new T.Vector2(1.4,1.4),roughness:1},1.9,4);
+        const lawn = { map:grass, color:new T.Color(1.5,2.1,1.15), roughness:1 };
         this.ground = {
             base: new T.MeshStandardMaterial({ color: '#c1bfb8', roughness: 1 }),
-            grass: ground({ map: grass, color: new T.Color(1.5, 2.1, 1.15), roughness: 1 }, 3.2, 0),
+            grass: ground(lawn,3.2,0),
+            // At shallow angles the asphalt slope bias can exceed the curb
+            // height. Raised islands belong above the lot in the same layers.
+            island: ground(lawn,3.2,4),
             road: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#b9babb', roughness: 0.9 }, 3, 2),
             redAsphalt: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#c47160', roughness: 0.9 }, 3, 4),
             greenAsphalt: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#58a87e', roughness: 0.9 }, 3, 4),
@@ -533,8 +562,8 @@ export class SiteScene {
             this.detail.roof(local(line[0]), local(line[1]), height);
         this.build(buildings, posts, bays);
         if (posts.length) this.stand(site, posts);
-        for (const { line, fence, kind } of surroundings.edges ?? [])
-            this.detail.edge(...line.map(local), fence || kind === 'fence', kind);
+        for (const { line, fence, kind, height } of surroundings.edges ?? [])
+            this.detail.edge(...line.map(local), fence || kind === 'fence', kind, height);
         for (const {line,color} of surroundings.wheelStops ?? [])
             this.detail.wheelStop(...line.map(local),color === 'yellow');
         for (const [i,j] of site.pairs ?? [])
@@ -619,7 +648,8 @@ export class SiteScene {
         }
         for (const [finish,shapes] of groups) {
             const geometry = new T.ShapeGeometry(shapes).rotateX(-Math.PI/2);
-            if (['redAsphalt','greenAsphalt','blueAsphalt'].includes(finish)) {
+            if (finish === 'gravel') this.ground.gravel ??= this.makeGravel();
+            if (['redAsphalt','greenAsphalt','blueAsphalt','gravel'].includes(finish)) {
                 this.add(geometry,this.ground[finish]);
                 continue;
             }
@@ -727,7 +757,7 @@ export class SiteScene {
         for (const points of surroundings.islands ?? []) {
             const ring = points.map(local);
             const shape = new T.Shape(ring.map(p => new T.Vector2(p.x,-p.y)));
-            this.add(new T.ShapeGeometry(shape).rotateX(-Math.PI/2),this.ground.grass).position.y = .13;
+            this.add(new T.ShapeGeometry(shape).rotateX(-Math.PI/2),this.ground.island).position.y = .13;
             ring.forEach((a,i) => this.detail.edge(a,ring[(i+1)%ring.length],false));
         }
     }

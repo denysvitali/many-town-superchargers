@@ -121,6 +121,7 @@ export function finishes(canvas, random, leaf, mask) {
         ledge:block(material('#d5d0c6',.85)),
         rubber:block(material('#28282a',.94)), reflector:block(material('#ecb225',.62)),
         trim:block(material('#adaea9',.55,.22)), footing:block(material('#8e8981')),
+        timber:block(material('#926847')), stained:block(material('#504036')),
         reveal:block(material('#384144',.52,.33)), glass:block(glass),
         skirt:{geometry:new T.PlaneGeometry().rotateX(-Math.PI/2),
             material:new T.MeshBasicMaterial({map:wallShade,transparent:true,depthWrite:false})},
@@ -240,7 +241,7 @@ export class Detail {
         return radius;
     }
 
-    edge(a, b, fence, kind) {
+    edge(a, b, fence, kind, height) {
         const length = a.distanceTo(b);
         if (length < .1 || length > 200) return;
         const angle = -Math.atan2(b.y-a.y, b.x-a.x);
@@ -249,14 +250,26 @@ export class Detail {
             const p = a.clone().lerp(b,t);
             this.put(name, box(p.x,y,p.y,w,h,d,angle));
         };
+        if (kind === 'timberRail' || kind === 'timberScreen') {
+            const screen = kind === 'timberScreen', h = screen ? 1.92 : .9;
+            const finish = screen ? 'stained' : 'timber';
+            for (let i=0; i<=n; i++) part(finish,i/n,h/2,.12,h,.12);
+            if (screen) {
+                for (let i=0; i<13; i++) part(finish,.5,.107+i*.144,length,.139,.04);
+            } else {
+                for (const y of [.36,.765]) part(finish,.5,y,length,.125,.066);
+            }
+            return;
+        }
         if (kind === 'hedge') {
             const count = Math.ceil(length/.55);
             for (let i=0; i<count; i++) part('leaves', (i+.5)/count,.55,1.5,1.8,1);
             return;
         }
         if (kind === 'wall') {
-            part('footing',.5,.52,length,1.04,.26);
-            part('trim',.5,1.06,length,.055,.32);
+            const h = height ?? 1.095;
+            part('footing',.5,(h-.055)/2,length,h-.055,.26);
+            part('trim',.5,h-.0275,length,.055,.32);
             return;
         }
         for (let i=0; i<n; i++)

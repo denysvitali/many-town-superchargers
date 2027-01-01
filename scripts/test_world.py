@@ -37,6 +37,10 @@ class WorldTest(unittest.TestCase):
         self.assertEqual(set(joined), {"way/7"})
         self.assertNotIn("axis", joined["way/7"])
         self.assertEqual([p[:2] for p in joined["way/7"]["posts"]], [p[:2] for p in points])
+        enriched = dict(joined["way/7"], scenery="scenery/way-7.json")
+        self.assertEqual(run(enriched), {"way/7": enriched})
+        self.assertEqual(len(run(dict(enriched, posts=points[:1]))), 2)
+        self.assertEqual(len(run(dict(enriched, posts=[points[0], points[0]]))), 2)
         for obj, key, value in [
             (elements[0]["tags"], "website", base + "suburbsupercharger"),
             (elements[1]["tags"], "man_made", "utility_pole"),
@@ -186,6 +190,34 @@ class WorldTest(unittest.TestCase):
         self.assertFalse(extract(snapshot(station(1, 0, **tags)))[0])
         tags["brand"] = "Tesla"
         self.assertEqual(len(extract(snapshot(station(1, 0, **tags)))[0]), 1)
+
+    def test_unbranded_operator_requires_a_specific_dc_bank(self):
+        direct = {"operator": "Tesla, Inc.", "capacity": "6", "socket:type2_combo:output": "250 kW"}
+        evse = {"operator": "Tesla", "network": "Tesla", "ref:EU:EVSE": "FR*TSL*P12345",
+                "socket:type2_combo": "13"}
+
+        def rows(tags):
+            item = station(4, 3)
+            item["tags"] = {"amenity": "charging_station", **tags}
+            return extract(snapshot(item))[0]
+
+        for tags, count in ((direct, 6), (evse, 13)):
+            (site,) = rows(tags)
+            self.assertEqual(site["stalls"], count)
+            self.assertNotIn("posts", site)
+            self.assertNotIn("bays", site)
+            for key in tags:
+                self.assertFalse(rows({k: v for k, v in tags.items() if k != key}), key)
+            for change in ({"brand": "Other"}, {"network": "Other"}, {"socket:type2": "2"},
+                           {"socket:tesla_destination": "2"}, {"socket:type2_combo:output": "50 kW"},
+                           {"name": "Destination Charger"}, {"capacity:motorcar": "5"}):
+                self.assertFalse(rows(tags | change), change)
+        for ref in ("FR*TSL*E12345", "FR*OTR*P12345", "FR*TSL*P123xx"):
+            self.assertFalse(rows(evse | {"ref:EU:EVSE": ref}))
+        self.assertFalse(rows(direct | {"socket:type2_combo": "no"}))
+        self.assertFalse(rows(direct | {"capacity": "1"}))
+        self.assertFalse(rows(evse | {"socket:type2_combo": "1"}))
+        self.assertFalse(rows(evse | {"capacity": "6"}))
 
     def test_stale_destination_label_with_original_findus_query(self):
         tags = {"name": "Tesla Destination Charger", "brand": "Tesla", "operator": "Tesla",

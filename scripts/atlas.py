@@ -73,7 +73,8 @@ def link_previews(atlas, queue, audit, preview):
             or queue.get("auditSha256") != hashlib.sha256(audit).hexdigest()
             or queue.get("previewSha256") != hashlib.sha256(preview).hexdigest()):
         raise ValueError("rebuild the survey on this audit and preview")
-    matches = {row["id"]: row["candidates"] for row in json.loads(audit)["sites"]
+    objects = {row["id"]: row for row in json.loads(audit)["sites"]}
+    matches = {row["id"]: row["candidates"] for row in objects.values()
                if row["result"] == "confirmed" and not row.get("issues")}
     pins = {s["id"]: s for s in atlas["sites"]}
     for row in queue["sites"]:
@@ -83,6 +84,15 @@ def link_previews(atlas, queue, audit, preview):
                 pin[field] = review
                 if review["status"] != "current":
                     pin["reviewHold"] = True
+        if candidates := row.get("candidateReviews"):
+            for review in candidates:
+                source = objects.get(review["osm"])
+                if (not source or source["result"] not in ("review", "ambiguous")
+                        or row["id"] not in source["candidates"] or review["osm"] not in row["candidates"]
+                        or review["issues"] != source.get("issues", [])):
+                    raise ValueError("changed disputed OSM candidate")
+            pin["candidateReviews"] = candidates
+            pin["reviewHold"] = True
         if pin.get("reviewHold"):
             continue
         if row.get("layout") not in ("count-matched OSM", "approximate aerial trace"):

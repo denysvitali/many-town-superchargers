@@ -76,17 +76,34 @@ def tesla_dc_station(tags):
         return False
     capacity = tags.get("capacity", "")
     ccs = tags.get("socket:type2_combo", "")
-    if not ccs.isdecimal() or int(ccs) < 2 or capacity != ccs:
-        return False
     brand = tags.get("brand", "").casefold()
     operator = tags.get("operator", "").casefold()
     operated = operator in ("tesla", "tesla, inc.")
+    output = tags.get("socket:type2_combo:output")
+    if not capacity or not ccs:
+        # Some operators supply only a CCS rating or an EVSE station reference.
+        # Do not interpret a Tesla hotel charger or a mixed hub as a DC bank.
+        network = tags.get("network", "").casefold()
+        if (not operated or brand not in ("", "tesla") or network not in ("", "tesla")
+                or tags.get("brand:wikidata", "Q478214") != "Q478214"
+                or tags.get("capacity:motorcar") not in (None, capacity or ccs)
+                or "destination" in tags.get("description", "").casefold()
+                or any(key.startswith("socket:") and key.split(":")[1] != "type2_combo"
+                       and value not in ("no", "0") for key, value in tags.items())):
+            return False
+        if capacity:
+            return ((number(capacity) or 0) >= 2 and "socket:type2_combo" not in tags
+                    and (power({"socket:type2_combo:output": output or ""}) or 0) >= 100)
+        return (network == "tesla" and "capacity" not in tags and (number(ccs) or 0) >= 2
+                and re.fullmatch(r"FR\*TSL\*P[1-9][0-9]*", tags.get("ref:EU:EVSE", "")) is not None
+                and (output is None or (power({"socket:type2_combo:output": output}) or 0) >= 100))
+    if not ccs.isdecimal() or int(ccs) < 2 or capacity != ccs:
+        return False
     own = brand == "tesla" and (operated or (
         not operator and tags.get("brand:wikidata") == "Q478214"))
     partner = operated and brand in ("ev on the move", "ev point")
     if not (own or partner):
         return False
-    output = tags.get("socket:type2_combo:output")
     if output is None:
         # An unlabelled CCS row needs explicit Tesla operation and branding.
         return own and operated and not power(tags)
@@ -133,7 +150,7 @@ def extract(data):
             if not tesla_dc_station(tags):
                 continue
             if not tags.get("name"):
-                tags["name"] = tags["brand"] + " Supercharger"
+                tags["name"] = (tags.get("brand") or "Tesla") + " Supercharger"
         if not genuine(tags):
             continue
         outline = None
@@ -274,7 +291,7 @@ def rejoin_posts(rows, elements):
             continue
         area, count = choices[0]
         ring = area.get("outline", [])
-        if (len(ring) < 4 or ring[0] != ring[-1] or area.get("posts")
+        if (len(ring) < 4 or ring[0] != ring[-1]
                 or count != len(points) or area.get("stalls") != count or group.get("stalls") != count
                 or group.get("region") != area.get("region")):
             continue
@@ -284,6 +301,14 @@ def rejoin_posts(rows, elements):
         if any(len(posts.get(p, [])) != 1 or posts[p][0][1] != old for p in points):
             continue
         if key not in {f"node/{posts[p][0][0]}" for p in points}:
+            continue
+        if area.get("posts"):
+            # A previously enriched regional snapshot can already contain this
+            # exact join. Retain its bays, headings and scenery on replay.
+            mapped = [tuple(p[:2]) for p in area["posts"]]
+            if (len(mapped) == count and set(mapped) == set(points)
+                    and not any(group.get(k) for k in ("bays", "parkingSpaces", "parkingLots"))):
+                del rows[key]
             continue
         bays = area.get("bays", []) + group.get("bays", [])
         turns, spaces = layout(area["at"], points, bays, shape)

@@ -93,16 +93,19 @@ for (const s of index.sites) {
         if (sketch.surfaces) {
             assert(!sketch.pavers, 'Use separate surface polygons or one grid for the lot');
             context.surfaces = sketch.surfaces.map(({ring,material}) => {
-                assert(['redAsphalt','greenAsphalt','blueAsphalt','blockPaving','darkPaving','grassGrid'].includes(material));
+                assert(['redAsphalt','greenAsphalt','blueAsphalt','gravel','blockPaving','darkPaving','grassGrid'].includes(material));
                 assert(Array.isArray(ring) && ring.length >= 3 && ring.every(inImage));
                 return {ring:ring.map(local),material};
             });
         }
         for (const ring of sketch.parking ?? []) context.parking.push(ring.map(local));
         if (sketch.lot) site.outline = sketch.lot.map(local);
-        for (const {ring,height,kind,id} of sketch.buildings ?? []) {
+        for (const {ring,height,kind,id,wallColour,roofColour} of sketch.buildings ?? []) {
+            for (const colour of [wallColour,roofColour]) {
+                if (colour !== undefined) assert.match(colour,/^#[0-9a-f]{6}$/i);
+            }
             if (id) context.buildings = context.buildings.filter(b => b.id !== id);
-            context.buildings.push({ring:ring.map(local),height,kind,base:0});
+            context.buildings.push({ring:ring.map(local),height,kind,wallColour,roofColour,base:0});
         }
         if (sketch.markings?.length) context.parkingSpaces = [];
         const measuredSpan = line => {
@@ -145,10 +148,12 @@ for (const s of index.sites) {
         for (const point of sketch.trees ?? []) context.trees.push(local(point));
         for (const point of sketch.lights ?? []) context.lights.push(local(point));
         for (const ring of sketch.woods ?? []) context.woods.push(ring.map(local));
-        for (const {line,fence,kind} of sketch.edges ?? []) {
+        for (const {line,fence,kind,height} of sketch.edges ?? []) {
             assert.equal(line.length,2);
-            assert([undefined,'hedge','wall','fence','kerb'].includes(kind));
-            context.edges.push({line:line.map(local),fence,kind});
+            assert([undefined,'hedge','wall','fence','kerb','timberRail','timberScreen'].includes(kind));
+            if (height !== undefined)
+                assert(kind === 'wall' && Number.isFinite(height) && height >= .1 && height <= 10);
+            context.edges.push({line:line.map(local),fence,kind,height});
         }
     }
     sites.push({site,context});

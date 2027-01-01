@@ -58,6 +58,25 @@ class Atlas(unittest.TestCase):
         self.assertEqual(pin["at"], [0, 0])
         self.assertFalse({"posts", "scenery", "preview", "v4"} & pin.keys())
 
+    def test_unresolved_candidates_show_only_their_own_observations(self):
+        self.row.update(result="review", issues=["capacity disagreement"])
+        audit = json.dumps(dict(sites=[self.row])).encode()
+        preview = b"offline"
+        candidate = dict(osm="way/1", status="current", issues=self.row["issues"], note="Recheck")
+        item = dict(id=9, match="review", candidates=["way/1"], candidateReviews=[candidate])
+        queue = dict(distribution="local only", sites=[item],
+                     auditSha256=hashlib.sha256(audit).hexdigest(),
+                     previewSha256=hashlib.sha256(preview).hexdigest())
+        atlas = dict(sites=[self.pin])
+        link_previews(atlas, queue, audit, preview)
+        pin = self.build()
+        self.assertEqual(pin["candidateReviews"], [candidate])
+        self.assertFalse({"posts", "preview", "v4", "surveyReview"} & pin.keys())
+        for changed in [dict(candidate, osm="way/2"), dict(candidate, issues=[])]:
+            item["candidateReviews"] = [changed]
+            with self.assertRaises(ValueError):
+                link_previews(atlas, queue, audit, preview)
+
     def test_private_preview_is_a_snapshot_bound_link_only(self):
         atlas = dict(sites=[self.pin])
         audit = json.dumps(dict(sites=[self.row])).encode()

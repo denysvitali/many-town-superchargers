@@ -53,6 +53,27 @@ def inventory_review(path, record, feed_hash):
     return review
 
 
+def survey_review(site, stalls):
+    """Summarize observations without copying private coordinates or assets."""
+    if "stale review" in site.get("flags", []):
+        return dict(status="stale")
+    if not site.get("note") and not site.get("layoutHold"):
+        return None
+    links = list(site.get("links", []))
+    for key in ("photoHardware", "photoFacing"):
+        source = site.get("evidence", {}).get(key, {}).get("source")
+        if source and source not in links:
+            links.append(source)
+    review = dict(status="current", note=site.get("note", ""), links=links)
+    if site.get("layoutHold"):
+        review.update(status="layout on hold", reason=site["layoutHold"])
+    if site.get("reported"):
+        review["reported"] = site["reported"]
+        if review["reported"] != stalls:
+            review["status"] = "count conflict"
+    return review
+
+
 def inventory_queue(records, audit, survey, reviews=None):
     claims = defaultdict(list)
     for row in audit["sites"]:
@@ -72,17 +93,8 @@ def inventory_queue(records, audit, survey, reviews=None):
             item["inventoryReview"] = reviews[key]
         if status in ("confirmed", "mixed", "inventoryOnly"):
             site = survey[candidates[0]["id"]]
-            if site.get("note") or site.get("layoutHold"):
-                review = dict(status="current", note=site.get("note", ""), links=site.get("links", []))
-                if site.get("layoutHold"):
-                    review.update(status="layout on hold", reason=site["layoutHold"])
-                if site.get("reported"):
-                    review["reported"] = site["reported"]
-                    if review["reported"] != item["stalls"]:
-                        review["status"] = "count conflict"
+            if review := survey_review(site, item["stalls"]):
                 item["surveyReview"] = review
-            elif "stale review" in site["flags"]:
-                item["surveyReview"] = dict(status="stale")
             if site.get("scene") and all(item[k]["status"] == "current"
                                          for k in ("inventoryReview", "surveyReview") if k in item):
                 if site.get("trace"):
@@ -96,6 +108,13 @@ def inventory_queue(records, audit, survey, reviews=None):
             item["review"] = bool(site.get("note"))
         else:
             item["issues"] = sorted({i for r in candidates for i in r.get("issues", [])})
+            # Keep each disputed object's observations separate. They are not
+            # observations of the inventory pin and cannot confer a layout.
+            for source in candidates:
+                osm = source["id"]
+                if review := survey_review(survey.get(osm, {}), item["stalls"]):
+                    item.setdefault("candidateReviews", []).append(
+                        dict(osm=osm, issues=source.get("issues", []), **review))
         queue.append(item)
     return queue
 

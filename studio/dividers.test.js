@@ -37,3 +37,27 @@ test('an observed raised pad follows its post and interrupts the paint',()=>{
     assert.equal(Math.abs(e[2]),1.4);
     assert.equal(Math.abs(e[8]),.6);
 });
+
+test('wooden boundaries follow the surveyed segment without an automatic kerb',()=>{
+    const detail = new Detail();
+    detail.edge(a,b,false,'timberRail');
+    detail.edge(b,a,false,'timberScreen');
+    assert.deepEqual([...detail.parts.keys()],['timber','stained']);
+    const rails = detail.parts.get('timber');
+    assert.equal(rails.length,5);
+    assert.deepEqual(rails.map(m=>m.elements[12]),[0,2.5,5,2.5,2.5]);
+    const screen = detail.parts.get('stained');
+    assert.equal(screen.length,16);
+    assert.equal(screen[0].elements[12],5);
+    assert.equal(screen.at(-1).elements[12],2.5);
+});
+
+test('the wall cap ends at the observed height and the base meets the ground',()=>{
+    const detail = new Detail();
+    detail.edge(a,b,false,'wall',3.2);
+    const base = detail.parts.get('footing')[0].elements;
+    const cap = detail.parts.get('trim')[0].elements;
+    assert.equal(base[13]-base[5]/2,0);
+    assert.ok(Math.abs(base[13]+base[5]/2-cap[13]+cap[5]/2)<1e-9);
+    assert.equal(cap[13]+cap[5]/2,3.2);
+});

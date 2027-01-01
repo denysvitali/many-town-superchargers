@@ -87,6 +87,20 @@ class Europe(unittest.TestCase):
         del site["scene"]
         self.assertNotIn("layout", queue()[0])
 
+    def test_ambiguous_reviews_remain_separate_from_the_inventory_pin(self):
+        records = {3: dict(name="Test", status="OPEN", stallCount=2, address=dict(country="France"))}
+        audit = dict(sites=[dict(id=k, candidates=[3], result="ambiguous")
+                            for k in ("node/1", "way/2")])
+        url = "https://example.org/photo"
+        observed = dict(note="New row", reported=3, scene="not eligible", image=True,
+                        evidence=dict(photoFacing=dict(source=url), photoHardware=dict(source=url)))
+        stale = dict(flags=["stale review"], note="Discard this", reported=1)
+        item, = inventory_queue(records, audit, {"node/1": observed, "way/2": stale})
+        self.assertEqual(item["candidateReviews"], [
+            dict(osm="node/1", issues=[], status="count conflict", reported=3, note="New row", links=[url]),
+            dict(osm="way/2", issues=[], status="stale")])
+        self.assertFalse({"surveyReview", "layout", "aerial"} & item.keys())
+
     def test_never_overwrite_conflicting_notes_or_copy_generated_scenes(self):
         with tempfile.TemporaryDirectory() as tmp, patch("europe.ROOT", Path(tmp)):
             source, dest = Path(tmp) / "one", Path(tmp) / "two"
