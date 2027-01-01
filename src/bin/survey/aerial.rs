@@ -42,6 +42,13 @@ impl View {
         let [x, y] = project(coord(point)?);
         Ok([(x - self.left) / self.step, (self.top - y) / self.step])
     }
+    /// Return WGS84 coordinates in GeoJSON order.
+    pub fn lon_lat(&self, [u, v]: [f64; 2]) -> [f64; 2] {
+        [
+            ((self.left + u * self.step) / R).to_degrees(),
+            ((self.top - v * self.step) / R).sinh().atan().to_degrees(),
+        ]
+    }
     fn requests(&self, p: &V) -> Vec<(String, Option<(i32, i32)>)> {
         let base = p["url"].as_str().unwrap();
         let span = self.step * SIZE as f64;
@@ -183,6 +190,10 @@ mod tests {
         assert_eq!(view.pixel(&json!([0, 0])).unwrap(), [480., 480.]);
         let [x, y] = view.pixel(&json!([0.0001, 0.0001])).unwrap();
         assert!(x > 480. && y < 480.);
+        let round_trip = View::new([45., 10.], 120.);
+        let p = round_trip.pixel(&json!([45.00001, 10.00002])).unwrap();
+        let [lon, lat] = round_trip.lon_lat(p);
+        assert!((lon - 10.00002).abs() < 1e-10 && (lat - 45.00001).abs() < 1e-10);
         let p = json!({"url":"https://example.org","survey":{"layer":"a","kind":"wms"}});
         assert!(
             view.requests(&p)[0]
