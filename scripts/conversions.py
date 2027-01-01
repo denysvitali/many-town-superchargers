@@ -3,14 +3,15 @@
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from shapely import Point, Polygon
 
-from explorer import distance, genuine
-from regional import tesla_id
+from explorer import distance, genuine, power
 
 ROOT = Path("out/surveys/worldwide")
 API = "https://api.openstreetmap.org/api/0.6"
@@ -52,40 +53,63 @@ def fetch(kind, keys, cache, online):
     return data
 
 
+def references(tags):
+    """Check all Tesla location claims in an edit, including old Find Us queries."""
+    ids = {tags["ref:tesla"].lower()} if tags.get("ref:tesla") else set()
+    try:
+        url = urlsplit(tags.get("website", ""))
+    except ValueError:
+        return ids
+    if url.hostname not in ("tesla.com", "www.tesla.com"):
+        return ids
+    parts = url.path.rstrip("/").split("/")
+    if len(parts) >= 4 and parts[-3:-1] in (["location", "supercharger"], ["guest", "site"]):
+        ids.add(parts[-1].lower())
+    if "findus" in parts:
+        ids.update(arg[9:].lower() for arg in url.query.split("&") if arg.startswith("location="))
+    return ids
+
+
 def conversion(site, previous, node, edit, current):
     """Require a common edit, a nearby former Tesla station and an explicit link."""
     before = previous.get("tags", {})
     now = node.get("tags", {})
-    ref = tesla_id({"website": site["web"]})
-    if not ref:
+    refs = references({"website": site.get("web", "")})
+    if len(refs) != 1:
         return None
-    ref = ref.lower()
+    ref, = refs
+    if not re.fullmatch(r"[a-z0-9_-]+", ref):
+        return None
+    # Some older DC posts carried a generic Destination Charger name. Only
+    # consider them when the explicit Supercharger ID and output agree.
+    legacy = (before.get("name") == "Tesla Destination Charger"
+              and "/location/supercharger/" in before.get("website", "")
+              and references({"website": before["website"]}) == refs
+              and (power(before) or 0) >= 100)
     if not (
         previous["id"] == node["id"]
         and previous["version"] + 1 == node["version"]
         and node["changeset"] == edit["changeset"]
         and site["id"] == f"way/{edit['id']}" == f"way/{current['id']}"
         and before.get("amenity") == "charging_station"
-        and genuine(before)
+        and (genuine(before) or legacy)
         and now.get("amenity") != "charging_station"
         and distance(site["at"], [previous["lat"], previous["lon"]]) <= 50
     ):
         return None
     for tags in (before, now, edit.get("tags", {}), current.get("tags", {})):
-        for key in ("ref:tesla", "website"):
-            value = tesla_id({key: tags.get(key, "")})
-            if value and value.lower() != ref:
-                return None
+        if references(tags) - refs:
+            return None
     for way in (edit, current):
         tags = way.get("tags", {})
         if tags.get("amenity") != "charging_station" or not genuine(tags):
             return None
-    if (tesla_id(current["tags"]) or "").lower() != ref:
+    if references(current["tags"]) != refs:
         return None
     # Shared edits can cover several stations. Require a matching original ID
     # or a direct physical link to this way in the current OSM snapshot.
     if node.get("visible") is False:
-        if (tesla_id(before) or "").lower() == ref:
+        if references(before) == refs:
             link = "deleted"
         else:
             # The station POI was replaced by an enclosing station polygon
@@ -118,23 +142,32 @@ def resolve(pairs, sites, load):
     ways = load("way", [(w, 0) for w in pairs])
     previous = load("node", [(n["id"], n["version"] - 1)
                              for n in nodes.values() if n["version"] > 1])
-    # A converted charge point can have been retagged since conversion.
-    # Find the transition itself, retaining the latest post as a cross-check.
+    # Walk back across unchanged charge points and untagged boundary nodes
+    # only. Do not skip a later station, a moved post or a conflicting ID.
     transitions = {}
+    history = {}
+    boundaries = {n for w, n in pairs.items() if n in ways[w, 0]["nodes"]}
     for n, _ in nodes:
         node = nodes[n, 0]
         if node["version"] > 1:
             transitions[n] = (previous[n, node["version"] - 1], node)
-    for _ in range(3):
-        earlier = load("node", [
-            (n, old["version"] - 1) for n, (old, _) in transitions.items()
-            if old["version"] > 1 and old.get("tags", {}).get("man_made") == "charge_point"
-            and nodes[n, 0].get("tags", {}).get("man_made") == "charge_point"
-            and old["lat"] == nodes[n, 0]["lat"] and old["lon"] == nodes[n, 0]["lon"]
-        ])
+            history[n] = references(node.get("tags", {}))
+    for _ in range(15):
+        keys = []
+        for n, (old, node) in transitions.items():
+            a, b = old.get("tags", {}), node.get("tags", {})
+            if (old["version"] <= 1 or old.get("visible") is False
+                    or node.get("visible") is False or a.get("amenity") == "charging_station"):
+                continue
+            post = (a.get("man_made") == b.get("man_made") == "charge_point"
+                    and old["lat"] == node["lat"] and old["lon"] == node["lon"])
+            if post or (n in boundaries and not a and not b):
+                keys.append((n, old["version"] - 1))
+        earlier = load("node", keys)
         if not earlier:
             break
         for (n, _), old in earlier.items():
+            history[n].update(references(transitions[n][0].get("tags", {})))
             transitions[n] = (old, transitions[n][0])
     first = load("way", [(w, 1) for w in pairs])
     more = []
@@ -156,10 +189,7 @@ def resolve(pairs, sites, load):
             continue
         key = f"way/{w}"
         proof = conversion(sites[key], old, node, edit, ways[w, 0])
-        latest = tesla_id(nodes[n, 0].get("tags", {}))
-        if proof and latest and latest.lower() != proof["locationId"]:
-            continue
-        if proof:
+        if proof and not history[n] - {proof["locationId"]}:
             result[key] = proof
     return result
 

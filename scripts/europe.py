@@ -67,7 +67,7 @@ def copy_evidence(batch, dest, selected):
         slug = hashlib.sha256(row["id"].encode()).hexdigest()
         if slug != row["slug"]:
             raise ValueError("survey slug does not match OSM ID")
-        paths = [f"{folder}/{slug}.json" for folder in ("reviews", "context", "osm", "checks")]
+        paths = [f"{folder}/{slug}.json" for folder in ("reviews", "context", "osm", "checks", "frames")]
         if image := row.get("image"):
             if not re.fullmatch(r"images/[a-f0-9]{64}\.jpg", image["file"]):
                 raise ValueError("invalid aerial path")
@@ -93,7 +93,8 @@ def main():
     args = parser.parse_args()
     if not all(re.fullmatch(r"[A-Za-z0-9-]+", name) for name in [args.batch, *args.sources]):
         raise ValueError("invalid survey batch")
-    report = json.loads(AUDIT.read_bytes())
+    audit = AUDIT.read_bytes()
+    report = json.loads(audit)
     osm, feed = OSM.read_bytes(), FEED.read_bytes()
     if (report["distribution"] != "local only" or report["mapSha256"] != hashlib.sha256(osm).hexdigest()
             or report["feedSha256"] != hashlib.sha256(feed).hexdigest()):
@@ -109,13 +110,15 @@ def main():
     dest.mkdir()
     for batch in args.sources:
         copy_evidence(batch, dest, selected)
-    subprocess.run(["cargo", "run", "--release", "--locked", "--bin", "survey", "--",
+    subprocess.run(["cargo", "run", "--quiet", "--release", "--locked", "--bin", "survey", "--",
                     OSM, args.batch, ",".join(sorted(selected)), "--hardware-audit", AUDIT], check=True)
     survey = json.loads((dest / "index.json").read_bytes())
     rows = {r["id"]: r for r in survey["sites"]}
+    if survey["mapSha256"] != report["mapSha256"] or rows.keys() != selected:
+        raise ValueError("survey does not cover the expected OSM snapshot")
     queue = inventory_queue(records, report, rows)
     document = {k: report[k] for k in ("distribution", "mapSha256", "feedSha256", "attribution")}
-    document.update(sites=queue, batches=args.sources, auditSha256=hashlib.sha256(AUDIT.read_bytes()).hexdigest())
+    document.update(sites=queue, batches=args.sources, auditSha256=hashlib.sha256(audit).hexdigest())
     print(len(queue), "active European sites", dict(Counter(s["match"] for s in queue)))
     print(dict(Counter(s.get("layout", "unresolved") for s in queue)))
     print(sum(bool(s.get("note")) for s in rows.values()), "current reviews",
@@ -123,6 +126,8 @@ def main():
     if any(r.get("scene") for r in rows.values()):
         subprocess.run(["node", "studio/photoreal.mjs", dest, "--explorer"], check=True)
         document["previewSha256"] = hashlib.sha256((dest / "photoreal.html").read_bytes()).hexdigest()
+    if AUDIT.read_bytes() != audit or OSM.read_bytes() != osm or FEED.read_bytes() != feed:
+        raise ValueError("survey inputs changed during the build")
     (dest / "queue.json").write_text(json.dumps(document, indent=2) + "\n")
 
 

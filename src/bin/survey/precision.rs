@@ -1,6 +1,6 @@
 //! Absolute, point-by-point checks. Never shift or rotate a candidate to fit
 //! its check data. Source independence and uncertainty are surveyor declarations.
-use super::{Path, Result, SIZE, V, View, coord, fs, hash, json, list, profile, read};
+use super::{Path, Result, SIZE, V, View, fs, hash, json, list, profile, read};
 use std::collections::BTreeMap;
 use time::{Date, OffsetDateTime, macros::format_description};
 
@@ -107,7 +107,7 @@ fn compare(check: &V, points: &Points, today: Date, limit: u32) -> Result<V> {
 
 fn targets(site: &V, dir: &Path) -> Result<(Points, V)> {
     let view = View::new(
-        coord(&site["at"])?,
+        View::centre(site)?,
         site["metres"].as_f64().ok_or("missing span")?,
     );
     let mut points = Points::new();

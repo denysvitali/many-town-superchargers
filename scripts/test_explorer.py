@@ -53,6 +53,23 @@ class ExplorerTest(unittest.TestCase):
         notch = south[:3] + [(4, -5), (4, -2), (2, -2), (2, -5)] + south[3:]
         self.assertEqual(headings(notch), [0] * 3)
 
+    def test_rows_on_distinct_station_edges_face_the_aisle(self):
+        def point(x, y):
+            return [y / 111132, x / 111320]
+
+        ring = [point(x, y) for x, y in [(0, 0), (10, 0), (10, 14), (0, 14)]]
+        posts = [point(x, y) for x in (2, 5, 8) for y in (13.6, .4)]
+        for order in (ring, ring[::-1]):
+            turns, spaces = layout([0, 0], posts, [], Polygon(order))
+            self.assertEqual(turns, [180, 0] * 3)
+            self.assertFalse(spaces)
+        # Reject an unsupported edge, a post on a corner and an incomplete inventory.
+        for row in (posts[:-1], posts[1:] + [point(.4, 13.6)], posts[1:] + [point(2, 12)]):
+            turns, _ = layout([0, 0], row, [], Polygon(ring))
+            self.assertNotIn(180, turns)
+        turns, _ = layout([0, 0], posts, [], Polygon(ring), allow_pairs=False)
+        self.assertEqual(turns, [0] * 6)
+
     def test_merges_and_attaches(self):
         doc = extract(
             "austria",

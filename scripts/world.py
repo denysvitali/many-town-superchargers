@@ -70,6 +70,48 @@ class Regions:
         return self.names[i], country if country in codes else codes[0] if len(codes) == 1 else None
 
 
+def tesla_dc_station(tags):
+    """Tesla-operated CCS hubs can carry a partner's name instead of the network."""
+    if tags.get("amenity") != "charging_station":
+        return False
+    capacity = tags.get("capacity", "")
+    ccs = tags.get("socket:type2_combo", "")
+    if not ccs.isdecimal() or int(ccs) < 2 or capacity != ccs:
+        return False
+    brand = tags.get("brand", "").casefold()
+    operator = tags.get("operator", "").casefold()
+    operated = operator in ("tesla", "tesla, inc.")
+    own = brand == "tesla" and (operated or (
+        not operator and tags.get("brand:wikidata") == "Q478214"))
+    partner = operated and brand in ("ev on the move", "ev point")
+    if not (own or partner):
+        return False
+    output = tags.get("socket:type2_combo:output")
+    if output is None:
+        # An unlabelled CCS row needs explicit Tesla operation and branding.
+        return own and operated and not power(tags)
+    return (power({"socket:type2_combo:output": output}) or 0) >= 100
+
+
+def legacy_name(tags):
+    """Require independent operator, station identifier and DC evidence."""
+    if (tags.get("name") != "Tesla Destination Charger"
+            or tags.get("operator") != "Tesla"
+            or tags.get("amenity") != "charging_station"
+            or not tags.get("capacity", "").isdecimal()
+            or tags.get("socket:type2_combo") != tags["capacity"]
+            or (power({"socket:type2_combo:output": tags.get("socket:type2_combo:output", "")}) or 0) < 100):
+        return False
+    web = tags.get("website", "")
+    if tags.get("brand") == "Tesla Supercharger":
+        return (tags.get("brand:wikidata") == "Q17089620" and tags.get("ref:tesla")
+                and tesla_id({"website": web}) == tags["ref:tesla"])
+    return (tags.get("brand") == "Tesla" and tags.get("brand:wikidata") == "Q478214"
+            and tags.get("operator:wikidata") == "Q478214" and not tags.get("ref:tesla")
+            and re.fullmatch(r"https://(?:www\.)?tesla\.com/(?:[a-zA-Z_]+/)?findus\?location=[1-9][0-9]*",
+                             web) is not None)
+
+
 def extract(data):
     if data.get("remark") or "openstreetmap.org" not in data["osm3s"]["copyright"]:
         raise ValueError("incomplete or unattributed Overpass snapshot")
@@ -77,19 +119,8 @@ def extract(data):
     countries = {}
     for e in data["elements"]:
         tags = e.get("tags", {}).copy()
-        # A legacy generic POI name can survive a retag. Require independent
-        # station, Tesla location and high-power DC evidence before ignoring it.
-        if (tags.get("name") == "Tesla Destination Charger"
-                and tags.get("amenity") == "charging_station"
-                and tags.get("brand:wikidata") == "Q17089620"
-                and tags.get("brand") == "Tesla Supercharger"
-                and tags.get("operator") == "Tesla"
-                and tags.get("ref:tesla")
-                and tesla_id({"website": tags.get("website", "")}) == tags["ref:tesla"]
-                and tags.get("capacity", "").isdecimal()
-                and tags.get("socket:type2_combo") == tags["capacity"]
-                and (power({"socket:type2_combo:output": tags.get("socket:type2_combo:output", "")}) or 0) >= 100):
-            tags["name"] = tags["brand"]
+        if legacy_name(tags):
+            tags["name"] = "Tesla Supercharger"
         names = " ".join(tags.get(k, "") for k in ("name", "brand", "operator", "network"))
         if re.search("目的地|destination", names, re.I):
             continue
@@ -98,7 +129,12 @@ def extract(data):
             tags["name"] = tags.get("name", "") + " · Tesla Supercharger"
         if tags.get("network:wikidata") == "Q17089620":
             tags["network"] = "Tesla Supercharger"
-        if not is_tesla(tags) or not genuine(tags):
+        if not is_tesla(tags):
+            if not tesla_dc_station(tags):
+                continue
+            if not tags.get("name"):
+                tags["name"] = tags["brand"] + " Supercharger"
+        if not genuine(tags):
             continue
         outline = None
         geom = e.get("geometry", [])

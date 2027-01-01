@@ -201,8 +201,19 @@ export class SiteScene {
             if (!this.site) return;
             // Stay above the paving while panning.
             this.controls.target.y = Math.max(0.3, Math.min(6, this.controls.target.y));
-            this.renderer.render(this.scene, this.camera);
+            this.render();
         });
+    }
+
+    render() {
+        // An eye-level near plane loses depth precision high above a large lot.
+        // Preserve centimetre-scale separation between asphalt, paint and islands.
+        const near = T.MathUtils.clamp((this.camera.position.y - 10) / 15, .1, 10);
+        if (this.camera.near !== near) {
+            this.camera.near = near;
+            this.camera.updateProjectionMatrix();
+        }
+        this.renderer.render(this.scene, this.camera);
     }
 
     resize() {
@@ -494,12 +505,14 @@ export class SiteScene {
         this.resize();
         await this.light(this.time);
         // Compile before the fade, so that the first frame does not stall it.
-        this.renderer.render(this.scene, this.camera);
+        this.render();
         return request === this.request;
     }
 
     lay(outline, bays, roads, parking) {
-        const field = new T.PlaneGeometry(1600, 1600).rotateX(-Math.PI / 2);
+        // Huge coplanar triangles clipped against the frustum can cut across
+        // an entire parking row. Keep the background in smaller ground panels.
+        const field = new T.PlaneGeometry(1600, 1600, 50, 50).rotateX(-Math.PI / 2);
         this.add(field, outline || !this.posts.length || parking.some(r => inside(this.posts[0].at,r)) ? this.ground.grass : this.ground.road);
         for (const ring of parking) {
             const shape = new T.Shape(ring.map(p => new T.Vector2(p.x,-p.y)));

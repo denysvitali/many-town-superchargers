@@ -42,6 +42,41 @@ class Conversions(unittest.TestCase):
         self.node["tags"] = self.tags
         self.assertIsNone(self.proof())
 
+    def test_find_us_query_must_agree_across_every_revision(self):
+        self.site["web"] = "https://tesla.com/en_GB/findus?bounds=1&location=Test"
+        self.old["tags"].pop("ref:tesla")
+        self.old["tags"]["website"] = "https://www.tesla.com/findus?location=test"
+        self.assertEqual(self.proof()["link"], "deleted")
+        self.old["tags"]["website"] += "&location=other"
+        self.assertIsNone(self.proof())
+        self.old["tags"]["website"] = "https://tesla.com/charging/guest/site/other"
+        self.assertIsNone(self.proof())
+
+    def test_destination_name_requires_matched_high_power_supercharger(self):
+        self.old["tags"].update(name="Tesla Destination Charger", website=self.site["web"])
+        self.assertIsNone(self.proof())
+        self.old["tags"]["socket:type2_combo:output"] = "150 kW"
+        self.assertEqual(self.proof()["link"], "deleted")
+        self.old["tags"]["website"] = self.site["web"] + "other"
+        self.assertIsNone(self.proof())
+
+    def test_untagged_boundary_node_must_remain_a_member(self):
+        self.way["nodes"][1] = 1
+        self.node.update(visible=True, lat=1, lon=2)
+        latest = dict(self.node, version=7, changeset=8)
+        current = dict(self.way, version=2, changeset=8)
+        data = {"node": {0: latest, 6: self.node, 5: self.old}, "way": {0: current, 1: self.way}}
+
+        def lookup(kind, keys):
+            return {(n, v): data[kind][v] for n, v in keys}
+
+        def run():
+            return resolve({2: 1}, {"way/2": self.site}, lookup)
+
+        self.assertEqual(run()["way/2"]["link"], "boundary")
+        current["nodes"] = [3, 4, 5, 3]
+        self.assertEqual(run(), {})
+
     def test_follow_a_retagged_point_only_at_the_same_position(self):
         self.node.update(visible=True, lat=1, lon=2, tags={"man_made": "charge_point"})
         self.site["posts"] = [[1, 2, 90]]

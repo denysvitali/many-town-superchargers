@@ -1,5 +1,13 @@
 [
   {
+    "provider":"Bundesamt für Kartographie und Geodäsie · VG250",
+    "url":"https://sgx.geodatenzentrum.de/wfs_vg250?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=vg250_lan&OUTPUTFORMAT=application%2Fjson&SRSNAME=EPSG%3A4326",
+    "license":"dl-de/by-2-0","attribution":"© BKG (2027) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg_nuts.pdf · Bundeslandzuordnung",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"Germany","frequency":"annual",
+    "use":"private aerial service selection only","regions":"VG250_LAN",
+    "terms":"https://gdz.bkg.bund.de/index.php/default/open-data/wfs-verwaltungsgebiete-1-250-000-stand-01-01-wfs-vg250.html"
+  },
+  {
     "provider":"Mestna občina Ljubljana","url":"https://gis2.ljubljana.si/arcgis/rest/services/Podloge/DOF_2025/MapServer",
     "license":"check regional terms before reuse","attribution":"Ljubljana DOF 2025",
     "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"Mestna občina Ljubljana","frequency":"2025","use":"local orthophoto comparison",
@@ -12,10 +20,45 @@
     "survey":{"country":"Italy","bounds":[10.35,46.175,12.525,47.142],"kind":"wms","layer":"p_bz-Orthoimagery:Aerial-2023-RGB"}
   },
   {
+    "provider":"Senatsverwaltung für Stadtentwicklung, Bauen und Wohnen Berlin","url":"https://gdi.berlin.de/services/wms/dop_2025_fruehjahr",
+    "license":"Datenlizenz Deutschland – Zero – Version 2.0","attribution":"Geoportal Berlin, Digitale farbige Orthophotos 2025 (DOP20RGBI)",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"Berlin","frequency":"spring 2025","use":"local orthophoto comparison",
+    "terms":"https://www.govdata.de/dl-de/zero-2-0","product":"https://daten.berlin.de/datensaetze/digitale-farbige-orthophotos-2025-dop20rgbi-wms-6529de5a",
+    "survey":{"country":"Germany","states":["DE-BE"],"bounds":[13.25,52.44,13.52,52.59],"kind":"wms","layer":"dop_2025"}
+  },
+  {
+    "provider":"Thüringer Landesamt für Bodenmanagement und Geoinformation","url":"https://www.geoproxy.geoportal-th.de/geoproxy/services/DOP20",
+    "license":"CC BY 4.0","attribution":"© GDI-Th, DOP20, CC BY 4.0",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"Thüringen","frequency":"rolling","use":"local orthophoto comparison",
+    "terms":"https://creativecommons.org/licenses/by/4.0/deed.de","product":"https://www.geoproxy.geoportal-th.de/geoproxy/services/DOP20?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities",
+    "survey":{"country":"Germany","states":["DE-TH"],"bounds":[10.5,50.7,11.9,51.1],"kind":"wms","layer":"th_dop"}
+  },
+  {
+    "provider":"Landesamt für innere Verwaltung Mecklenburg-Vorpommern","url":"https://www.geodaten-mv.de/dienste/adv_dop",
+    "license":"CC BY 4.0, credit year of latest data delivery","attribution":"© GeoBasis-DE/M-V 2027, CC BY 4.0",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"Mecklenburg-Vorpommern","frequency":"rolling","use":"local orthophoto comparison, update credit year on new delivery",
+    "terms":"https://creativecommons.org/licenses/by/4.0/deed.de","product":"https://www.geodaten-mv.de/dienste/adv_dop?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities",
+    "survey":{"country":"Germany","states":["DE-MV"],"bounds":[11.15,53.52,13.85,54.14],"kind":"wms","layer":"mv_dop"}
+  },
+  {
+    "provider":"Landesamt für Geoinformation und Landesvermessung Niedersachsen","url":"https://opendata.lgln.niedersachsen.de/doorman/noauth/dop_wms",
+    "license":"CC BY 4.0, credit year of data retrieval","attribution":"LGLN (2027) Creative Commons Namensnennung – 4.0 International (CC BY 4.0)",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"Niedersachsen","frequency":"rolling","use":"local orthophoto comparison, update credit year on new delivery",
+    "terms":"https://creativecommons.org/licenses/by/4.0/deed.de","product":"https://opendata.lgln.niedersachsen.de/doorman/noauth/dop_wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities",
+    "survey":{"country":"Germany","states":["DE-NI"],"bounds":[8.95,52.18,10.7,53.05],"kind":"wms","layer":"ni_dop20","version":"1.3.0"}
+  },
+  {
+    "provider":"Landesamt für Vermessung, Geoinformation und Landentwicklung Saarland","url":"https://geoportal.saarland.de/freewms/dop2025",
+    "license":"Datenlizenz Deutschland – Namensnennung – Version 2.0","attribution":"© GeoBasis DE/LVGL-SL (2025), DOP20 RGB, dl-de/by-2-0",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"Saarland","frequency":"2025","use":"local orthophoto comparison",
+    "terms":"https://www.govdata.de/dl-de/by-2-0","product":"https://geoportal.saarland.de/freewms/dop2025?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetCapabilities",
+    "survey":{"country":"Germany","states":["DE-SL"],"bounds":[6.97,49.205,7.16,49.41],"kind":"wms","layer":"sl_dop20_rgb"}
+  },
+  {
     "provider":"Bayerische Vermessungsverwaltung","url":"https://geoservices.bayern.de/od/wms/dop/v1/dop40",
     "license":"CC BY 4.0","attribution":"Datenquelle: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de",
     "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"Bayerische Vermessungsverwaltung","frequency":"rolling","use":"local orthophoto comparison",
-    "survey":{"country":"Germany","bounds":[10.2,47.75,12.8,49.7],"kind":"wms","layer":"by_dop40c"}
+    "survey":{"country":"Germany","states":["DE-BY"],"bounds":[10.2,47.75,12.8,49.7],"kind":"wms","layer":"by_dop40c"}
   },
   {
     "provider":"basemap.at","url":"https://maps.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857",
@@ -71,10 +114,10 @@
     "attribution":"LGL-BW (2027), dl-de/by-2-0, www.lgl-bw.de, Daten bearbeitet",
     "redistribution":"blocked in survey workflow",
     "derivatives":"local review only",
-    "coverage":"Baden-Württemberg DOP20, Karlsruhe to Stuttgart and Rhine-Neckar",
+    "coverage":"Baden-Württemberg DOP20",
     "frequency":"rolling",
     "use":"local orthophoto comparison",
-    "survey":{"country":"Germany","bounds":[8.42,48.52,9.45,49.43],"kind":"wms","layer":"IMAGES_DOP_20_RGB"}
+    "survey":{"country":"Germany","states":["DE-BW"],"bounds":[8.42,48.52,9.45,49.43],"kind":"wms","layer":"IMAGES_DOP_20_RGB"}
   },
   {
     "provider":"Geobasis NRW",
@@ -83,10 +126,10 @@
     "attribution":"Land NRW, Geobasis NRW, dl-de/zero-2-0",
     "redistribution":"blocked in survey workflow",
     "derivatives":"local review only",
-    "coverage":"North Rhine-Westphalia DOP, Lower Rhine to Münsterland",
+    "coverage":"North Rhine-Westphalia DOP",
     "frequency":"rolling",
     "use":"local orthophoto comparison",
-    "survey":{"country":"Germany","bounds":[6.49,50.94,8.14,51.98],"kind":"wms","layer":"nw_dop_rgb"}
+    "survey":{"country":"Germany","states":["DE-NW"],"bounds":[6.49,50.94,8.14,51.98],"kind":"wms","layer":"nw_dop_rgb"}
   },
   {
     "provider":"Landesamt für Vermessung und Geobasisinformation Rheinland-Pfalz",
@@ -95,10 +138,10 @@
     "attribution":"©GeoBasis-DE / LVermGeoRP (2027), dl-de/by-2-0, http://www.lvermgeo.rlp.de [Daten bearbeitet]",
     "redistribution":"blocked in survey workflow",
     "derivatives":"local review only",
-    "coverage":"Rhineland-Palatinate DOP20, Moselle to Nahe",
+    "coverage":"Rhineland-Palatinate DOP20",
     "frequency":"rolling",
     "use":"local orthophoto comparison",
-    "survey":{"country":"Germany","bounds":[6.62,49.78,8.01,50.1],"kind":"wms","layer":"rp_dop20"}
+    "survey":{"country":"Germany","states":["DE-RP"],"bounds":[6.62,49.78,8.01,50.1],"kind":"wms","layer":"rp_dop20"}
   },
   {
     "provider":"Hessische Verwaltung für Bodenmanagement und Geoinformation",
@@ -107,10 +150,10 @@
     "attribution":"© Hessische Verwaltung für Bodenmanagement und Geoinformation, Daten bearbeitet",
     "redistribution":"blocked in survey workflow",
     "derivatives":"local review only",
-    "coverage":"Hesse DOP20, Bergstraße to Frankfurt",
+    "coverage":"Hesse DOP20",
     "frequency":"rolling",
     "use":"local orthophoto comparison",
-    "survey":{"country":"Germany","bounds":[8.48,49.61,8.71,50.48],"kind":"wms","layer":"he_dop20_rgb"}
+    "survey":{"country":"Germany","states":["DE-HE"],"bounds":[8.48,49.61,8.71,50.48],"kind":"wms","layer":"he_dop20_rgb"}
   },
   {
     "provider":"Landesvermessung und Geobasisinformation Brandenburg",
@@ -119,10 +162,10 @@
     "attribution":"© GeoBasis-DE/LGB, dl-de/by-2-0, © Geoportal Berlin, dl-de/by-2-0 (Daten geändert)",
     "redistribution":"blocked in survey workflow",
     "derivatives":"local review only",
-    "coverage":"Brandenburg and Berlin DOP20, central region",
+    "coverage":"Brandenburg and Berlin DOP20",
     "frequency":"rolling",
     "use":"local orthophoto comparison",
-    "survey":{"country":"Germany","bounds":[12.25,52.06,14.27,52.95],"kind":"wms","layer":"bebb_dop20c"}
+    "survey":{"country":"Germany","states":["DE-BB"],"bounds":[12.25,52.06,14.27,52.95],"kind":"wms","layer":"bebb_dop20c"}
   },
   {
     "provider":"Landesamt für Geobasisinformation Sachsen",
@@ -131,10 +174,10 @@
     "attribution":"© GeoSN, dl-de/by-2-0 (Daten geändert)",
     "redistribution":"blocked in survey workflow",
     "derivatives":"local review only",
-    "coverage":"Saxony DOP20, Chemnitz to Dresden",
+    "coverage":"Saxony DOP20",
     "frequency":"rolling",
     "use":"local orthophoto comparison",
-    "survey":{"country":"Germany","bounds":[12.57,50.79,14.2,51.24],"kind":"wms","layer":"sn_dop_020","version":"1.3.0"}
+    "survey":{"country":"Germany","states":["DE-SN"],"bounds":[12.57,50.79,14.2,51.24],"kind":"wms","layer":"sn_dop_020","version":"1.3.0"}
   },
   {
     "provider":"Direção-Geral do Território",
@@ -177,6 +220,27 @@
     "survey":{"country":"Belgium","bounds":[2.53,50.95,5.75,51.51],"kind":"wms","layer":"OMWRGB26VL"}
   },
   {
+    "provider":"Institut géographique national de Belgique · INSPIRE",
+    "url":"https://wms.ngi.be/inspire/ortho/service",
+    "license":"CC BY 4.0","attribution":"© IGN / NGI Belgium, regional orthophotography, CC BY 4.0",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"Belgium",
+    "frequency":"2023","use":"historical local comparison where newer regional imagery is unavailable",
+    "terms":"https://creativecommons.org/licenses/by/4.0/",
+    "product":"https://publish.geo.be/geonetwork/srv/api/records/29238f19-ac79-4a4a-a797-5490226381ec",
+    "survey":{"country":"Belgium","bounds":[2.54,49.50,6.41,51.51],"kind":"wms","version":"1.3.0","layer":"orthoimage_coverage"}
+  },
+  {
+    "provider":"Amt für Tiefbau und Geoinformation Liechtenstein",
+    "url":"https://service.geo.llv.li/service/wms",
+    "license":"Public WMS terms, non-commercial comparison, no sale or sublicensing, no heavy robot traffic",
+    "attribution":"Plangrundlage: © Liechtensteinische Landesverwaltung · SwissImage 2025",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"Liechtenstein",
+    "frequency":"2025","use":"individual visual comparison only, no bulk requests",
+    "terms":"https://www.llv.li/serviceportal2/amtsstellen/amt-fuer-tiefbau-und-geoinformation/wmslizenzenatg.pdf",
+    "product":"https://service.geo.llv.li/service/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetCapabilities",
+    "survey":{"country":"Liechtenstein","bounds":[9.48,47.05,9.63,47.27],"kind":"wms","version":"1.3.0","layer":"li.atg.orthophoto2025","visualOnly":true}
+  },
+  {
     "provider":"Maa- ja Ruumiamet","url":"https://tiles.maaamet.ee/tm/wmts/1.0.0/foto/default/GMC",
     "license":"Free map services with attribution to product, agency and extraction date or data age","attribution":"Maa- ja Ruumiameti ortofoto",
     "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"Estonia","frequency":"rolling",
@@ -192,6 +256,15 @@
     "use":"individual local visual comparisons only, mixed aerial and satellite mosaic, no tracing or redistribution",
     "terms":"https://www.geoportal.lt/geoportal/lt/perziuros-paslaugos","product":"https://data.gov.lt/datasets/3188/",
     "survey":{"country":"Lithuania","bounds":[20.93,53.89,26.84,56.46],"kind":"export","visualOnly":true}
+  },
+  {
+    "provider":"Državna geodetska uprava","url":"https://geoportal.dgu.hr/services/inspire/orthophoto_2023_2024/wms",
+    "license":"Otvorena dozvola, retain credit, source and licence links and indicate changes",
+    "attribution":"Državna geodetska uprava, DOF5 2023/2024 https://geoportal.dgu.hr/services/inspire/orthophoto_2023_2024/wms · Sadrži informacije tijela javne vlasti u skladu s Otvorenom dozvolom https://data.gov.hr/otvorena-dozvola/ · izrez i reprojekcija",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"Croatia","frequency":"2023–2024",
+    "use":"individual local visual comparisons only, central watermark, 2023 east and south, 2024 west",
+    "terms":"https://data.gov.hr/otvorena-dozvola/","product":"https://geoportal.dgu.hr/cms/en/data-and-services/",
+    "survey":{"country":"Croatia","bounds":[13.4141,42.3315,19.1958,46.5075],"kind":"wms","layer":"OI.OrthoimageCoverage","version":"1.1.1","crs":"EPSG:4326","visualOnly":true}
   },
   {
     "provider":"Tesla Find Us","url":"https://www.tesla.com/findus",

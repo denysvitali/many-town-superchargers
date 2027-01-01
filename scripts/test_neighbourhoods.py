@@ -90,6 +90,21 @@ class Neighbourhoods(unittest.TestCase):
             with self.assertRaises(ValueError):
                 process([self.site], dict(data, remark="timeout"), Path(tmp))
 
+    def test_late_outline_revisits_unpaired_perimeter_rows_only(self):
+        outline = [[0, 0], [0, .00012], [.00014, .00012], [.00014, 0]]
+        positions = [[lat, .00003 * i] for lat in (.000135, .000005) for i in (1, 2, 3)]
+        nodes = [dict(point(i), lat=y, lon=x) for i, (y, x) in enumerate(positions)]
+        original = [p + [0] for p in positions]
+        site = dict(self.site, stalls=6, outline=outline, posts=original)
+        updated = dict(site)
+        charging_layout(updated, nodes, [], [])
+        self.assertEqual([p[2] for p in updated["posts"]], [180] * 3 + [0] * 3)
+        self.assertEqual([p[:2] for p in updated["posts"]], positions)
+        for changes, evidence in [({"pairs": [[0, 1]]}, nodes), ({}, nodes[:-1])]:
+            unchanged = site | changes
+            charging_layout(unchanged, evidence, [], [])
+            self.assertEqual(unchanged["posts"], original)
+
     def test_complete_only_exact_mapped_bay_supersets(self):
         def space(i):
             x = i * 30

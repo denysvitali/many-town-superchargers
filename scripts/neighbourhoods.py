@@ -171,8 +171,8 @@ def completed_bays(existing, spaces, count, area):
 def charging_layout(site, nodes, bays, station_tags):
     """Improve only with physical evidence, keeping regional matches and reviews."""
     from shapely import Point, Polygon
-    from explorer import appearance, distance, genuine, layout
-    from regional import is_tesla, tesla_id
+    from explorer import appearance, distance, genuine, layout, perimeter_headings
+    from regional import is_tesla, tesla_id, xy
     from hardware import apply_hardware, explicit_v4
 
     area = Polygon(site["outline"]) if site.get("outline") else None
@@ -238,9 +238,8 @@ def charging_layout(site, nodes, bays, station_tags):
     existing = site.get("bays", [])
     # Revisit partial layouts only if this extract has the same post set.
     # Paired orientations come from a separate appearance review.
-    extend = (
-        0 < len(existing) < len(current)
-        and not site.get("pairs")
+    same_layout = (
+        not site.get("pairs")
         and area is not None
         and area.is_valid
         and complete
@@ -248,6 +247,7 @@ def charging_layout(site, nodes, bays, station_tags):
         and len(old) == len(current) == len(candidates)
         and all(len(evidence[tuple(p)]) == 1 for p in points)
     )
+    extend = same_layout and 0 < len(existing) < len(current)
     if not existing or len(points) > len(current) or extend:
         levels = {t.get("level", "0") for t in tags}
         headings, spaces = layout(
@@ -267,6 +267,11 @@ def charging_layout(site, nodes, bays, station_tags):
             len(points) > len(current) or (spaces and not site.get("pairs"))
         ):
             site["posts"] = [p + [angle] for p, angle in zip(points, headings)]
+        elif same_layout and not existing and not spaces:
+            # The neighbourhood may supply an outline missing from the first pass.
+            turns = perimeter_headings(site["at"], [xy(site["at"], p) for p in points], area)
+            if turns:
+                site["posts"] = [p + [angle] for p, angle in zip(points, turns)]
     if points:
         # A 250 kW socket on its own cannot overturn a reviewed or explicitly
         # tagged V4 station in the upstream regional data.

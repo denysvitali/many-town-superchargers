@@ -182,7 +182,7 @@ function show(){
     $('id').textContent=s.region+' · '+s.id;
     $('facts').textContent=(s.count||'Unknown')+' stalls · '+s.posts.length+' OSM posts · '+s.bays.length+' bay polygons';
     if(s.trace)$('facts').textContent+=' · '+s.trace.rows.map(r=>r.posts.length+(r.accessible?' accessible':'')).join(' + ')+' traced';
-    $('flags').textContent=s.flags.join(' · ');
+    $('flags').textContent=[...s.flags, s.frame?.source].filter(Boolean).join(' · ');
     $('osm').href='https://www.openstreetmap.org/'+s.id;
     $('forum').href='https://forum.supercharge.info/search?q='+encodeURIComponent((s.name||'').replace(/tesla|supercharger/ig,'').trim()||s.region);
     $('scene').hidden=!s.scene;$('scene').href='review.html#'+s.slug;

@@ -8,31 +8,39 @@ The 2027-01-01 snapshot covers 1,857 open and 12 expanding sites. It uses the Su
 
 | Scope | Active sites | Matched to OSM | Single hardware type with matching count | Also has a mapped 3D layout | Fully verified |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Europe | 1,869 | 1,318 | 1,217 | 115 | 0 |
+| Europe | 1,869 | 1,340 | 1,239 | 119 | 0 |
 | Slovenia | 8 | 7 | 7 | 1 | 0 |
 | Italy | 113 | 72 | 62 | 1 | 0 |
-| Germany | 335 | 251 | 237 | 18 | 0 |
-| Austria | 56 | 38 | 38 | 5 | 0 |
-| Switzerland | 40 | 32 | 31 | 22 | 0 |
+| Germany | 335 | 255 | 241 | 20 | 0 |
+| Austria | 56 | 39 | 39 | 5 | 0 |
+| Switzerland | 40 | 33 | 32 | 22 | 0 |
+| Netherlands | 57 | 43 | 38 | 7 | 0 |
+| Spain | 109 | 90 | 80 | 0 | 0 |
+| France | 288 | 229 | 206 | 7 | 0 |
+| United Kingdom | 241 | 154 | 149 | 10 | 0 |
 
 The country rows show the initial priorities. The Europe total includes all countries in scope. The columns narrow from left to right. A match requires a unique inventory link with no audit issues. Hardware counts come from inventory records. The layout column additionally requires a scene accepted by the Rust survey. Neither check establishes photographic accuracy.
 
 ## 2027-01-01 survey
 
-The 14:13 UTC worldwide OSM snapshot contains 6,060 sites against 9,389 active inventory records. Reading more Tesla URL formats and checking [station conversions](validation/hardware.md#checking-former-station-nodes) raised European matches from 1,139 to 1,318. Of 224 candidate ways, 173 have evidence of a conversion. Other conflicts still apply. Count-matched OSM scenes increased from 57 to 115 with 1,464 mapped posts. These are newly linked layouts, not new measurements.
+The 15:10 UTC public OSM snapshot contains 6,068 map records worldwide against 9,389 active inventory records. It recovered six station pins and replaced two loose groups of charge points with four station relations. All 4,321 mapped post positions were preserved. Four more charging bays were mapped.
 
-### Combined private review · 15:07 UTC
+Reading additional Tesla URL formats and checking [station conversions](validation/hardware.md#checking-former-station-nodes) raised the European match total from the original 1,139 to 1,340. Of 224 candidate ways, 192 have conversion evidence and 190 could use it after checking competing claims. Other conflicts still apply. Count-matched OSM scenes increased from 57 to 119 with 1,484 posts. These counts measure linkage and consistency only.
 
-The first two consolidated batches cover 1,804 OSM records and retain all 1,869 active inventory IDs in the queue. The second has 296 registered aerials, 171 current reviews and no stale reviews. Nine additional private traces cover 108 approximate post positions at Ljubljana, Maribor, Kozina, Brennero, Harderwijk, Heerlen, Emmen, Xinzo de Limia and Algeciras. These are separate from the OSM layouts above. One trace has mixed inventory hardware. None has independent position verification.
+### Combined private review · 15:41 UTC
 
-Of 156 preview scenes across all OSM records, 93 lack complete bay geometry and 63 await independent measurements. The total includes illustrative and unmatched scenes. Private reviews found 11 mapped posts against 19 listed at Langkampfen. Akersloot has 8 in OSM, 16 in inventory and 20 listed by Tesla. Both stay on hold.
+The third consolidated batch covers 1,812 OSM records, with all 1,869 active inventory IDs in the queue. It has 903 registered aerials, 289 current reviews and no stale reviews. The previous combined batch had 296 aerials and 171 reviews. Private aerial traces increased from 9 to 25, covering 300 approximate posts across the Netherlands (12 sites), Spain (7), Slovenia (3), France (2) and Italy (1). The Italian trace has mixed inventory hardware. The private atlas links 143 previews, including 24 of the traces.
 
-An OSM-only replay recovered six previously filtered station pins and replaced two loose post clusters with four station relations. The replay reached 6,068 map records. It remains separate from the baseline above. Only 19 of 32 scenery batches were available locally before Overpass throttled the refresh.
+Of 171 preview scenes across all OSM records, 88 lack complete bay geometry and 83 await independent measurements. The total includes illustrative and unmatched scenes. No layout passed the 25 cm test. Langkampfen has 11 mapped posts against 19 listed. Akersloot has 8 in OSM, 16 in inventory and 20 listed by Tesla. At Aosta, Tesla and OSM agree on 16 stalls across three separate entrances but disagree on two of the individual capacities. Keep disputed previews on hold.
+
+### Follow-up work · 15:51 UTC
+
+The Spain and Netherlands batches now cover all 113 and 57 OSM records respectively. Spain has nine approximate private traces with 80 posts, including a separately centred aerial at Marmolejo. The original marker is 107 m from the reviewed forecourt centre. New German and French traces, Schaan and the remaining Belgian orthophotos await the next combined run. An offline OSM replay added 19 station markers worldwide, 18 in Europe. These updates are separate from the 15:41 counts.
 
 ## Next work
 
-1. Reconcile 551 active sites without a clean OSM match. Of these, 210 have no identifier candidate. Check the remaining 341 for conflicting, ambiguous or incomplete evidence.
-2. Verify the nine traces against newer imagery, both ends of each row and independent measurements. Check additional aerials and resolve expansion conflicts before using their previews.
+1. Reconcile 529 active sites without a clean OSM match. Of these, 200 have no identifier candidate, 19 are ambiguous and 310 need conflict review.
+2. Rebuild the combined survey on the next public snapshot. Verify the traces against newer imagery, both ends of each row and independent measurements. Check additional aerials and resolve expansion conflicts before using their previews.
 3. Verify each site’s equipment, mounting, full parking layout and surroundings from overhead and eye level. Apply each reusable fix across Europe and rerun affected sites.
 4. Start the worldwide reconstruction campaign once Europe meets the completion criteria.
 

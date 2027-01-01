@@ -49,9 +49,12 @@ class Europe(unittest.TestCase):
             }))
             note = source / "reviews" / (slug + ".json")
             note.write_text("{}")
+            (source / "frames").mkdir()
+            (source / "frames" / note.name).write_text('{"id":"node/123"}')
             (source / "example").touch()
             copy_evidence("one", dest, {key})
             self.assertFalse((dest / "example").exists())
+            self.assertEqual((dest / "frames" / note.name).read_text(), '{"id":"node/123"}')
             note.write_text('{"reported": 3}')
             with self.assertRaises(ValueError):
                 copy_evidence("one", dest, {key})

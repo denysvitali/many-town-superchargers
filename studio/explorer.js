@@ -10,7 +10,7 @@ const LISTED = 80;
 const plain = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const lngLat = site => [site.at[1], site.at[0]];
 const title = site => site.name ?? 'Supercharger';
-const facts = site => [site.posts?.length && '3D', site.stalls && `${site.stalls} ${site.stalls === 1 ? 'stall' : 'stalls'}`, site.kw && `${site.kw} kW`]
+const facts = site => [site.closed ? 'Check access' : site.posts?.length && '3D', site.stalls && `${site.stalls} ${site.stalls === 1 ? 'stall' : 'stalls'}`, site.kw && `${site.kw} kW`]
     .filter(Boolean).join(' · ');
 
 function el(tag, text, props = {}) {
@@ -223,10 +223,14 @@ function show() {
         // The camera padding already reserves the panel and map controls.
         map.fitBounds(bounds, { padding: 30, maxZoom: 20, animate: false });
     }
-    if (!posts && !site.scenery) {
+    if (site.closed || (!posts && !site.scenery)) {
         scene?.close();
         delete document.body.dataset.scene;
         showMap();
+        if (site.closed) {
+            $('note').textContent = 'OpenStreetMap lists this station as closed to the public. Check access before travelling.';
+            return;
+        }
         const area = el('button', '3D area', { type:'button' });
         panel.querySelector('.links').prepend(area);
         area.onclick = () => {
@@ -367,6 +371,11 @@ async function start() {
     ]);
     sites = data.sites;
     for (const s of sites) {
+        if (!localFeed && /^(?:(?:Mo-Su|24\/7) )?(?:off|closed)$/i.test(s.hours?.trim())) {
+            // Keep the station marker. Some private installations still operate.
+            s.closed = true;
+            delete s.posts;
+        }
         s.text = plain([s.name, s.address, s.region, s.countryCode, s.countryCode === 'US' && 'USA'].filter(Boolean).join(' '));
         byId.set(s.id, s);
     }

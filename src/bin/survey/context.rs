@@ -1,5 +1,5 @@
 //! Small, private neighbourhood extracts. Never derive charger locations here.
-use super::{Result, V, View, coord, json, list, read};
+use super::{Result, V, View, json, list, read};
 use std::{collections::HashMap, fs, path::Path, process::Command, thread, time::Duration};
 
 fn metres(v: &V) -> Option<f64> {
@@ -114,7 +114,7 @@ pub fn add(site: &mut V, dir: &Path, budget: &mut usize, sources: &[V]) -> Resul
         "{}.json",
         site["slug"].as_str().ok_or("missing slug")?
     ));
-    let [lat, lon] = coord(&site["at"])?;
+    let [lat, lon] = View::centre(site)?;
     let view = View::new([lat, lon], site["metres"].as_f64().ok_or("missing scale")?);
     let doc = if file.exists() {
         read(&file)?

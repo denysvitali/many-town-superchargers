@@ -113,6 +113,27 @@ fn apply_review(
     }
     false
 }
+/// A station marker may lie on an access road. Keep it for identity and
+/// choose a separate aerial window only after reviewing the parcel.
+fn frame_centre(site: &V, frame: &V) -> Result<[f64; 2]> {
+    let [lat, lon] = coord(&site["at"])?;
+    if frame["id"] != site["id"]
+        || frame["osmAt"] != site["at"]
+        || frame["source"].as_str().is_none_or(|s| s.trim().is_empty())
+        || !["posts", "bays", "outline"]
+            .iter()
+            .all(|k| list(&site[*k]).is_empty())
+        || list(&frame["centre"]).len() != 2
+    {
+        return Err("review the aerial frame against this OSM marker".into());
+    }
+    let [y, x] = coord(&frame["centre"])?;
+    if precision::cm([lon, lat], [x, y]) > 30_000. {
+        return Err("aerial centre more than 300 m from station".into());
+    }
+    Ok([y, x])
+}
+
 fn inspect(
     site: &V,
     sources: &[V],
@@ -120,8 +141,18 @@ fn inspect(
     budget: &mut usize,
     models: &[Template; 2],
     audit: Option<&V>,
+    state: Option<&str>,
 ) -> Result<V> {
-    let at = coord(&site["at"])?;
+    let key = hash(site["id"].as_str().unwrap());
+    let frame_path = dir.join("frames").join(format!("{key}.json"));
+    let frame = frame_path
+        .try_exists()?
+        .then(|| read(&frame_path))
+        .transpose()?;
+    let at = match &frame {
+        Some(f) => frame_centre(site, f)?,
+        None => coord(&site["at"])?,
+    };
     let country = site["region"].as_str().ok_or("missing region")?;
     let posts = list(&site["posts"]);
     let bays = list(&site["bays"]);
@@ -159,7 +190,7 @@ fn inspect(
         flags.push("bay count differs".into())
     }
     let mut image = V::Null;
-    if let Some(p) = aerial::provider(sources, country, at) {
+    if let Some(p) = aerial::provider(sources, country, at, state) {
         match view.obtain(p, dir, budget) {
             Ok(v) => image = v,
             Err(e) => flags.push(format!("{}: {e}", p["provider"])),
@@ -186,11 +217,20 @@ fn inspect(
     let (matches, lines): (Vec<_>, Vec<_>) = lines
         .into_iter()
         .partition(|&line| markings::near_edge(line, &spaces, SIZE as f64 / view.metres));
-    let key = hash(site["id"].as_str().unwrap());
-    let fingerprint = hash(json!([site, image["sha256"], view.metres, SIZE]).to_string());
+    let mut inputs = json!([site, image["sha256"], view.metres, SIZE]);
+    if let Some(frame) = &frame {
+        inputs.as_array_mut().unwrap().push(frame.clone());
+    }
+    let fingerprint = hash(inputs.to_string());
     let mut result = json!({"name":site["name"].as_str().unwrap_or(site["id"].as_str().unwrap()),"id":site["id"],"region":country,
         "count":count,"slug":key,"image":image,"metres":view.metres,"size":SIZE,
-        "parkingEvidence":parking,"matches":matches,"lines":lines,"posts":dots,"bays":spaces,"outline":outline,"fingerprint":fingerprint,"at":at});
+        "parkingEvidence":parking,"matches":matches,"lines":lines,"posts":dots,"bays":spaces,"outline":outline,"fingerprint":fingerprint,"at":site["at"]});
+    if let Some(frame) = frame {
+        let [lat, lon] = coord(&site["at"])?;
+        let distance = precision::cm([lon, lat], [at[1], at[0]]) / 100.;
+        flags.push(format!("Aerial centred {distance:.0} m from OSM marker"));
+        result["frame"] = frame;
+    }
     let id = site["id"].as_str().unwrap();
     let mut links: Vec<_> = sources
         .iter()
@@ -206,7 +246,10 @@ fn inspect(
         "osm":site["id"],"attribution":"© OpenStreetMap contributors, ODbL 1.0","review":[]});
     let trace = note.as_ref().map(|n| &n["trace"]).filter(|t| !t.is_null());
     let mut hold = conflict;
-    if let Some(row) = audit {
+    if hardware::closed(site) {
+        flags.push("OSM marks site closed".into());
+        hold = true;
+    } else if let Some(row) = audit {
         if hardware::conflict(row) {
             flags.push(format!("inventory review: {}", row["issues"]));
             hold = true;
@@ -322,11 +365,28 @@ fn main() -> Result<()> {
         }
     }
     let raw = fs::read(&args[0])?;
+    let map_hash = hash(&raw);
+    let boundaries = Path::new("out/surveys/coverage").join(format!("{map_hash}.json"));
+    let states = if boundaries.try_exists()? {
+        let mut coverage = read(&boundaries)?;
+        if coverage["mapSha256"] != map_hash
+            || coverage["distribution"] != "local only"
+            || coverage["source"]["regions"] != "VG250_LAN"
+            || !coverage["states"].is_object()
+        {
+            return Err("invalid aerial provider coverage index".into());
+        }
+        coverage["states"].take()
+    } else {
+        V::Null
+    };
     let doc: V = serde_json::from_slice(&raw)?;
     let audit = audit.map(|path| hardware::index(path, &raw)).transpose()?;
     let selection = select(&doc, &args[2])?;
     let sources: Vec<V> = serde_json::from_str(include_str!("../../../sources.json"))?;
-    for sub in ["scenes", "images", "reviews", "checks", "forms", "osm"] {
+    for sub in [
+        "scenes", "images", "reviews", "checks", "forms", "osm", "frames",
+    ] {
         fs::create_dir_all(dir.join(sub))?
     }
     let scenes = dir.join("scenes");
@@ -364,7 +424,8 @@ fn main() -> Result<()> {
                     .ok_or("incomplete hardware audit")
             })
             .transpose()?;
-        let mut item = inspect(site, &sources, &dir, &mut budget, &models, row)?;
+        let state = states[site["id"].as_str().unwrap()].as_str();
+        let mut item = inspect(site, &sources, &dir, &mut budget, &models, row, state)?;
         context::add(&mut item, &dir, &mut remaining, &sources)?;
         eprintln!(
             "{} {} · {} posts · {} · {}",
@@ -380,7 +441,7 @@ fn main() -> Result<()> {
         );
         rows.push(item)
     }
-    let index = json!({"version":1,"source":"OSM survey","distribution":"local only","mapSha256":hash(&raw),"attribution":doc["attribution"],"updated":doc["updated"],"sites":rows});
+    let index = json!({"version":1,"source":"OSM survey","distribution":"local only","mapSha256":map_hash,"attribution":doc["attribution"],"updated":doc["updated"],"sites":rows});
     fs::write(dir.join("index.json"), serde_json::to_vec_pretty(&index)?)?;
     let viewer = dir.join("review.html");
     if viewer.exists() {
@@ -417,6 +478,33 @@ fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn aerial_frame_keeps_marker_and_reprojects_measurements() {
+        let mut site = json!({"id":"node/1","at":[45., 5.]});
+        let frame =
+            json!({"id":"node/1","osmAt":site["at"],"centre":[45.001,5.],"source":"Parcel review"});
+        let centre = frame_centre(&site, &frame).unwrap();
+        site["frame"] = frame.clone();
+        let view = View::new(View::centre(&site).unwrap(), 120.);
+        assert_eq!(centre, [45.001, 5.]);
+        assert!(view.pixel(&site["at"]).unwrap()[1] > SIZE as f64);
+        let p = view.lon_lat([SIZE as f64 / 2.; 2]);
+        assert!(precision::cm(p, [5., 45.001]) < 0.001);
+        for (key, value) in [
+            ("id", json!("node/2")),
+            ("osmAt", json!([45.0001, 5.])),
+            ("centre", json!([45.1, 5.])),
+            ("centre", json!([45., 5., 0])),
+            ("source", json!(" ")),
+        ] {
+            let mut changed = frame.clone();
+            changed[key] = value;
+            assert!(frame_centre(&site, &changed).is_err());
+        }
+        site["posts"] = json!([[45., 5., 90]]);
+        assert!(frame_centre(&site, &frame).is_err());
+    }
+
     #[test]
     fn reviews_cannot_override_geometry_or_inject_links() {
         let mut row = json!({"id":"node/1","fingerprint":"a","count":2});

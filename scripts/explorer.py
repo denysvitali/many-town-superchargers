@@ -141,6 +141,46 @@ def inward_heading(origin, points, area):
     return None
 
 
+def perimeter_headings(origin, points, area):
+    """Face complete rows on distinct station edges into the parking area."""
+    if len(points) < 6 or area is None or not area.is_valid or area.interiors:
+        return None
+    outline = Polygon([xy(origin, p) for p in area.exterior.coords])
+    edges = list(itertools.pairwise(outline.exterior.coords))
+    groups = {}
+    for i, p in enumerate(points):
+        close = [k for k, segment in enumerate(edges)
+                 if LineString(segment).distance(Point(p)) <= 1]
+        if len(close) != 1:
+            return None
+        groups.setdefault(close[0], []).append(i)
+    if len(groups) < 2:
+        return None
+    headings = [None] * len(points)
+    for k, indices in groups.items():
+        a, b = edges[k]
+        length = math.dist(a, b)
+        if len(indices) < 3 or length < 4.4:
+            return None
+        dx, dy = ((y - x) / length for x, y in zip(a, b))
+        east, north = (-dy, dx) if outline.exterior.is_ccw else (dy, -dx)
+        along = sorted((points[i][0] - a[0]) * dx + (points[i][1] - a[1]) * dy
+                       for i in indices)
+        if (along[0] < .5 or along[-1] > length - .5
+                or any(not 2.2 <= v - u <= 4.5 for u, v in itertools.pairwise(along))):
+            return None
+        offsets = [points[i][0] * east + points[i][1] * north for i in indices]
+        if max(offsets) - min(offsets) > .5:
+            return None
+        for i in indices:
+            x, y = points[i]
+            bay = LineString([(x, y), (x + 3.5 * east, y + 3.5 * north)])
+            if not outline.covers(bay) or outline.covers(Point(x - east, y - north)):
+                return None
+            headings[i] = round(math.degrees(math.atan2(east, north)) % 360, 3) % 360
+    return headings
+
+
 def reverse_gap(origin, points, area, headings, i):
     """Require two aligned, bay-supported neighbours and space on just one side."""
     x, y = points[i]
@@ -192,6 +232,9 @@ def layout(origin, posts, bays, area, *, allow_pairs=True, require_complete=Fals
         heading = inward_heading(origin, points, area)
         if heading is not None:
             return [heading] * len(posts), spaces
+        headings = perimeter_headings(origin, points, area)
+        if headings:
+            return headings, spaces
     paired = pair_headings(posts) if allow_pairs and len(matches) < len(posts) else {}
     # A mapped bay across the inferred axis contradicts the row interpretation.
     if paired:

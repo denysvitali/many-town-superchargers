@@ -50,6 +50,15 @@ fn gap(site: &V, record: &V) -> Option<f64> {
     Some(precision::cm([b, a], [y, x]) / 100.)
 }
 
+pub(super) fn closed(site: &V) -> bool {
+    site["hours"].as_str().is_some_and(|hours| {
+        matches!(
+            hours.trim().to_ascii_lowercase().as_str(),
+            "closed" | "off" | "mo-su closed" | "mo-su off" | "24/7 closed" | "24/7 off"
+        )
+    })
+}
+
 fn assess(row: &mut V, site: &V, record: &V, number: u64, web: Option<&str>, conversion: &V) {
     let mut issues = Vec::new();
     let mut evidence = Vec::new();
@@ -84,6 +93,9 @@ fn assess(row: &mut V, site: &V, record: &V, number: u64, web: Option<&str>, con
     }
     if record["status"] != "OPEN" {
         issues.push("not open")
+    }
+    if closed(site) {
+        issues.push("OSM marks site closed")
     }
     let capacity = record["stallCount"].as_u64().filter(|n| *n > 0);
     let posts = list(&site["posts"]).len() as u64;
@@ -363,7 +375,12 @@ pub(super) fn conflict(row: &V) -> bool {
         && list(&row["issues"]).iter().any(|issue| {
             matches!(
                 issue.as_str(),
-                Some("capacity disagreement" | "post count disagreement" | "not open")
+                Some(
+                    "capacity disagreement"
+                        | "post count disagreement"
+                        | "not open"
+                        | "OSM marks site closed"
+                )
             )
         })
 }
@@ -384,6 +401,21 @@ mod tests {
             "gps":{"latitude":1,"longitude":2},"stallCount":3,
             "stalls":{"urban":0,"v4":3,"accessible":1,"trailerFriendly":2}}]);
         (map, feed)
+    }
+
+    #[test]
+    fn indefinite_closure_is_a_conflict_even_with_matching_capacity() {
+        let (mut map, feed) = inputs();
+        for hours in ["closed", " OFF ", "Mo-Su off", "24/7 closed"] {
+            map["sites"][0]["hours"] = json!(hours);
+            let report = reconcile(&map, &feed).unwrap();
+            let row = &report["sites"][0];
+            assert!(conflict(row));
+            assert_eq!(row["issues"], json!(["OSM marks site closed"]));
+        }
+        for hours in ["Mo-Fr 09:00-22:00; Su off", "PH closed", "24/7"] {
+            assert!(!closed(&json!({"hours":hours})));
+        }
     }
 
     #[test]

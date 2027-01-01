@@ -94,6 +94,34 @@ class WorldTest(unittest.TestCase):
         tags["socket:type2_combo:output"] = "22 kW"
         self.assertFalse(extract(snapshot(station(1, 0, **tags)))[0])
 
+    def test_ccs_hubs_need_tesla_evidence_even_at_high_power(self):
+        tags = {"brand": "EV On The Move", "operator": "Tesla", "capacity": "6",
+                "socket:type2_combo": "6", "socket:type2_combo:output": "250 kW"}
+        for brand in ("Tesla", "EV Point", "EV On the Move"):
+            (site,), _ = extract(snapshot(station(1, 0, **(tags | {"brand": brand}))))
+            self.assertEqual(site["name"], brand + " Supercharger")
+            self.assertNotIn("posts", site)
+        for change in ({"brand": "Elsewhere"}, {"operator": "Other"}, {"capacity": "7"},
+                       {"socket:type2_combo:output": "22 kW"}, {"socket:type2_combo": "no"},
+                       {"name": "Tesla Destination Charger"}):
+            self.assertFalse(extract(snapshot(station(1, 0, **(tags | change))))[0])
+        del tags["socket:type2_combo:output"]
+        self.assertFalse(extract(snapshot(station(1, 0, **tags)))[0])
+        tags["brand"] = "Tesla"
+        self.assertEqual(len(extract(snapshot(station(1, 0, **tags)))[0]), 1)
+
+    def test_stale_destination_label_with_original_findus_query(self):
+        tags = {"name": "Tesla Destination Charger", "brand": "Tesla", "operator": "Tesla",
+                "brand:wikidata": "Q478214", "operator:wikidata": "Q478214",
+                "website": "https://www.tesla.com/en_eu/findus?location=1234",
+                "capacity": "4", "socket:type2_combo": "4", "socket:type2_combo:output": "250 kW"}
+        (site,), _ = extract(snapshot(station(1, 0, **tags)))
+        self.assertEqual(site["web"], tags["website"])
+        for change in ({"website": tags["website"] + "&location=5678"},
+                       {"website": "https://www.tesla.com/findus"}, {"ref:tesla": "5678"},
+                       {"operator:wikidata": "Q1"}, {"socket:type2_combo:output": "11 kW"}):
+            self.assertFalse(extract(snapshot(station(1, 0, **(tags | change))))[0])
+
     def test_station_relations_must_partition_the_whole_loose_group(self):
         from world import replace_groups
 

@@ -28,6 +28,13 @@ pub struct View {
     pub metres: f64,
 }
 impl View {
+    pub fn centre(row: &V) -> Result<[f64; 2]> {
+        match row.get("frame") {
+            Some(frame) => coord(&frame["centre"]),
+            None => coord(&row["at"]),
+        }
+    }
+
     pub fn new(at: [f64; 2], metres: f64) -> Self {
         let [x, y] = project(at);
         let d = metres / 2. / at[0].to_radians().cos();
@@ -83,14 +90,28 @@ impl View {
                 "{base}/export?bbox={bbox}&bboxSR=3857&imageSR=3857&size={SIZE},{SIZE}&format=jpg&f=image"
             ),
             "wms" => {
-                // Web Mercator uses easting, northing in both versions.
-                let (version, crs) = if s["version"] == "1.3.0" {
+                let modern = s["version"] == "1.3.0";
+                let (version, parameter) = if modern {
                     ("1.3.0", "CRS")
                 } else {
                     ("1.1.1", "SRS")
                 };
+                let crs = s["crs"].as_str().unwrap_or("EPSG:3857");
+                // WMS 1.3.0 honours EPSG latitude-first ordering for 4326.
+                // Web Mercator uses easting, northing in both versions.
+                let bbox = if crs == "EPSG:4326" {
+                    let [west, north] = self.lon_lat([0., 0.]);
+                    let [east, south] = self.lon_lat([SIZE as f64; 2]);
+                    if modern {
+                        format!("{south:.10},{west:.10},{north:.10},{east:.10}")
+                    } else {
+                        format!("{west:.10},{south:.10},{east:.10},{north:.10}")
+                    }
+                } else {
+                    bbox
+                };
                 format!(
-                    "{base}?SERVICE=WMS&VERSION={version}&REQUEST=GetMap&LAYERS={}&STYLES=&{crs}=EPSG:3857&BBOX={bbox}&WIDTH={SIZE}&HEIGHT={SIZE}&FORMAT=image/jpeg",
+                    "{base}?SERVICE=WMS&VERSION={version}&REQUEST=GetMap&LAYERS={}&STYLES=&{parameter}={crs}&BBOX={bbox}&WIDTH={SIZE}&HEIGHT={SIZE}&FORMAT=image/jpeg",
                     s["layer"].as_str().unwrap()
                 )
             }
@@ -108,6 +129,31 @@ impl View {
         };
         vec![(url, None)]
     }
+    // Resample geographic pixel centres onto the survey's Web Mercator
+    // grid. Longitude is linear in both grids, only the row index differs.
+    fn geographic_row(&self, y: u32) -> f64 {
+        let north = self.lon_lat([0., 0.])[1];
+        let south = self.lon_lat([0., SIZE as f64])[1];
+        let latitude = self.lon_lat([0., y as f64 + 0.5])[1];
+        ((north - latitude) * SIZE as f64 / (north - south) - 0.5).clamp(0., (SIZE - 1) as f64)
+    }
+    fn reproject(&self, source: &RgbImage) -> RgbImage {
+        let mut image = RgbImage::new(SIZE, SIZE);
+        for (y, row) in image.rows_mut().enumerate() {
+            let v = self.geographic_row(y as u32);
+            let i = v.floor() as u32;
+            let j = (i + 1).min(SIZE - 1);
+            for (x, pixel) in row.enumerate() {
+                let a = source.get_pixel(x as u32, i);
+                let b = source.get_pixel(x as u32, j);
+                for k in 0..3 {
+                    pixel[k] = (f64::from(a[k]) * (1. - v.fract()) + f64::from(b[k]) * v.fract())
+                        .round() as u8;
+                }
+            }
+        }
+        image
+    }
     fn tile(&self) -> (f64, f64, f64) {
         let f = (1 << 18) as f64 / WORLD;
         (
@@ -117,6 +163,11 @@ impl View {
         )
     }
     pub fn obtain(&self, p: &V, dir: &Path, budget: &mut usize) -> Result<V> {
+        if let Some(crs) = p["survey"].get("crs")
+            && (p["survey"]["kind"] != "wms" || !(crs == "EPSG:4326" || crs == "EPSG:3857"))
+        {
+            return Err("unsupported aerial projection".into());
+        }
         let requests = self.requests(p);
         let urls: Vec<_> = requests.iter().map(|r| &r.0).collect();
         let key = hash(format!(
@@ -167,7 +218,10 @@ impl View {
                         }
                     }
                 } else {
-                    raster = decode(&r.stdout, SIZE)?
+                    raster = decode(&r.stdout, SIZE)?;
+                    if p["survey"]["crs"] == "EPSG:4326" {
+                        raster = self.reproject(&raster)
+                    }
                 }
             }
             let mut bytes = vec![];
@@ -196,12 +250,22 @@ fn decode(bytes: &[u8], size: u32) -> Result<RgbImage> {
     }
     Ok(img)
 }
-pub fn provider<'a>(sources: &'a [V], country: &str, [y, x]: [f64; 2]) -> Option<&'a V> {
+pub fn provider<'a>(
+    sources: &'a [V],
+    country: &str,
+    [y, x]: [f64; 2],
+    state: Option<&str>,
+) -> Option<&'a V> {
     sources.iter().find(|p| {
         let s = &p["survey"];
+        if s["country"] != country {
+            return false;
+        }
+        if let Some(state) = state {
+            return super::list(&s["states"]).iter().any(|v| v == state);
+        }
         let b = &s["bounds"];
-        s["country"] == country
-            && b[0].as_f64().unwrap() <= x
+        b[0].as_f64().unwrap() <= x
             && b[1].as_f64().unwrap() <= y
             && b[2].as_f64().unwrap() >= x
             && b[3].as_f64().unwrap() >= y
@@ -241,6 +305,41 @@ mod tests {
     }
 
     #[test]
+    fn geographic_wms_bounds_and_pixel_centres() {
+        let view = View::new([45., 16.], 120.);
+        let mut p = json!({"url":"https://example.org",
+            "survey":{"layer":"a","kind":"wms","crs":"EPSG:4326"}});
+        let bounds = |source: &V| {
+            let url = &view.requests(source)[0].0;
+            url.split("BBOX=")
+                .nth(1)
+                .unwrap()
+                .split('&')
+                .next()
+                .unwrap()
+                .split(',')
+                .map(|s| s.parse::<f64>().unwrap())
+                .collect::<Vec<_>>()
+        };
+        let b = bounds(&p);
+        assert!(b[0] < 16. && b[2] > 16. && b[1] < 45. && b[3] > 45.);
+        p["survey"]["version"] = json!("1.3.0");
+        assert_eq!(bounds(&p), [b[1], b[0], b[3], b[2]]);
+        for y in [0, 20, 480, 910, SIZE - 1] {
+            let v = view.geographic_row(y);
+            let lat = b[3] - (v + 0.5) * (b[3] - b[1]) / SIZE as f64;
+            let pixel = view.pixel(&json!([lat, 16.])).unwrap();
+            assert!((pixel[1] - y as f64 - 0.5).abs() < 0.001);
+        }
+        // A larger synthetic span makes the non-linear shift visible.
+        let wide = View::new([70., 16.], 100_000.);
+        let image = RgbImage::from_fn(SIZE, SIZE, |x, y| image::Rgb([x as u8, y as u8, 0]));
+        let adjusted = wide.reproject(&image);
+        assert_eq!(adjusted[(98, 480)][0], 98);
+        assert!(adjusted[(98, 480)][1] < image[(98, 480)][1]);
+    }
+
+    #[test]
     fn clipped_geometry_expands_the_frame_without_moving_the_origin() {
         let at = [0., 0.];
         for (offset, expected) in [(0.0005, 120.), (0.0006, 150.), (1., 300.)] {
@@ -253,10 +352,14 @@ mod tests {
 
     #[test]
     fn bounded_by_region_and_country() {
-        let sources = [json!({"survey":{"country":"A","bounds":[2,3,4,5]}})];
-        assert!(provider(&sources, "A", [4., 3.]).is_some());
-        assert!(provider(&sources, "B", [4., 3.]).is_none());
-        assert!(provider(&sources, "A", [4., 5.]).is_none());
+        let sources = [json!({"survey":{"country":"A","states":["A-1"],"bounds":[2,3,4,5]}})];
+        assert!(provider(&sources, "A", [4., 3.], None).is_some());
+        assert!(provider(&sources, "B", [4., 3.], None).is_none());
+        assert!(provider(&sources, "A", [4., 5.], None).is_none());
+        assert!(provider(&sources, "A", [4., 5.], Some("A-1")).is_some());
+        assert!(provider(&sources, "A", [4., 3.], Some("A-2")).is_none());
+        assert!(provider(&sources, "A", [4., 3.], Some("")).is_none());
+        assert!(provider(&sources, "B", [4., 3.], Some("A-1")).is_none());
         assert!(decode(b"service error", 256).is_err());
     }
 }
