@@ -86,10 +86,20 @@ The register backs the inventory at 70 sites in conflict review, four with ambig
 
 Hungary’s free orthophotos are limited to 2.5 m pixels and cannot support a review. Norway’s terms rule out tracing. The Polish and Slovak services could not be reached from this workspace.
 
+### Rebuilt private review · 21:25 UTC
+
+`europe-14` is a fresh survey in the current workspace. It covers the same 1,825 European OSM records with 1,151 aerials and 148 previews, made of 147 mapped layouts and one new trace. The earlier reviews and 156 traces are not included. No site is fully verified.
+
+`missing-13` has dated reviews of all 74 inventory aerials it could fetch. Seven show finished installations at stations with no identifier candidate. These are Viby J, Hillerød, Rødekro Kometvej, Engen, Portes-lès-Valence Ouest, Gothenburg Alelyckan and Oberhausen Bero Zentrum. Most other frames predate the site or have an unknown date. Two pins fall on large roofs, where an aerial cannot help. Four Icelandic frames have incomplete coverage.
+
+Of the 178 records with no identifier candidate, 45 have one [probable OSM object](README.md#probable-osm-objects). These are leads and do not count as matches.
+
+Viby J has an approximate trace of all 20 V4 posts. An aerial and a photo posted on 2024-12-19 agree on 11 posts to the south and nine to the north. The overhead and eye-level views were inspected. Hatching, lamps and the access road are missing. Kerb height and the colour of the accessible bay lines are wrong.
+
 ## Next work
 
 1. Reconcile 505 active sites without a clean OSM match. Of these, 178 have no identifier candidate, 18 are ambiguous and 309 need conflict review. Check specific station references, historical moves and disagreements between the OSM and inventory counts.
-2. Review the remaining 25 inventory aerials and check the five Icelandic entries against the flight index. Seek current street photos and as-built layouts for unresolved banks and new sites. Keep the underground garage at Luxembourg and the replacements at Vierumäki in the queue. The Italian aerial gaps are Parma North and two sites each in Basilicata and Calabria.
+2. Trace the other six visible installations after finding ground photos. Inspect the 45 probable OSM objects and the 20 sites where a register contradicts matching counts. Check the Icelandic entries against the flight index. Seek current street photos and as-built layouts for unresolved banks and new sites. Keep the underground garage at Luxembourg and the replacements at Vierumäki in the queue. The Italian aerial gaps are Parma North and two sites each in Basilicata and Calabria.
 3. Verify each site’s equipment, mounting, full parking layout and surroundings from overhead and eye level. Apply each reusable fix across Europe and rerun affected sites.
 4. Start the worldwide reconstruction campaign once Europe meets the completion criteria.
 

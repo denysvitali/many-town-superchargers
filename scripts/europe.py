@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -124,6 +125,45 @@ def inventory_queue(records, audit, survey, reviews=None):
     return queue
 
 
+def probable_pairs(feed, sites, audit):
+    """Suggest objects to inspect where neither side has any identifier.
+
+    Both must be alone within 400 m and agree on capacity. This is a lead for
+    field review. It never becomes an audit match or confers a model.
+    """
+    def near(at, points):
+        for key, other in points:
+            dy = (at[0] - other[0]) * 111_320
+            if abs(dy) < 400:
+                gap = math.hypot(dy, (at[1] - other[1]) * 111_320 * math.cos(math.radians(at[0])))
+                if gap < 400:
+                    yield gap, key
+
+    stations = [(r["id"], (r["gps"]["latitude"], r["gps"]["longitude"]), r) for r in feed
+                if r.get("gps") and r["status"] != "VOTING"]
+    places = [(k, at) for k, at, _ in stations]
+    objects = [(s["id"], s["at"]) for s in sites]
+    mapped = {s["id"]: s for s in sites}
+    unmatched = {r["id"] for r in audit["sites"] if r["result"] == "unmatched"}
+    records = active(feed)
+    missing = set(audit["unclaimedActive"])
+    pairs = {}
+    for key, at, record in stations:
+        if key not in missing or key not in records:
+            continue
+        around = list(near(at, objects))
+        if len(around) != 1:
+            continue
+        gap, osm = around[0]
+        site = mapped[osm]
+        region = site["region"].replace("Ireland & Northern Ireland", record["address"]["country"])
+        if (osm in unmatched and gap <= 100 and region == record["address"]["country"]
+                and site.get("stalls") and site["stalls"] == record.get("stallCount")
+                and [k for _, k in near(site["at"], places)] == [key]):
+            pairs[key] = dict(osm=osm, metres=round(gap))
+    return pairs
+
+
 def register_counts(document, report):
     """Index official counts by inventory ID. They never change a match."""
     if any(document[k] != report[k] for k in ("feedSha256", "mapSha256")):
@@ -206,6 +246,11 @@ def main():
     if survey["mapSha256"] != report["mapSha256"] or rows.keys() != selected:
         raise ValueError("survey does not cover the expected OSM snapshot")
     queue = inventory_queue(records, report, rows, reviews)
+    pairs = probable_pairs(json.loads(feed), json.loads(osm)["sites"], report)
+    for item in queue:
+        if item["id"] in pairs:
+            item["probable"] = pairs[item["id"]]
+    print(len(pairs), "probable OSM objects to inspect")
     if REGISTERS.is_file():
         counts = register_counts(json.loads(REGISTERS.read_bytes()), report)
         for item in queue:

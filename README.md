@@ -62,6 +62,10 @@ The import checks the digest and refuses to overwrite different evidence. OSM re
 
 A matching count supports the inventory figure on the register’s date. It cannot link an OSM object, place a post or complete a site. Editors may have used the same register, so agreement is not fully independent evidence. Registers can omit new stations, list stations twice and lag behind removals. Check every `differs` result by hand, including stations the hardware audit confirmed.
 
+### Probable OSM objects
+
+An OSM station without a Tesla link leaves its inventory record unmatched. The combined survey adds `probable` to such records in `queue.json` when exactly one station lies within 400 m on each side, both are unclaimed, the capacities agree and they are at most 100 m apart. Use this only to choose the next parcel to inspect. The audit still never matches on distance, and these leads receive no model, preview link or match count.
+
 ### Aerials for unmatched inventory records
 
 After building the private atlas, review European entries with no identifier candidate in the worldwide audit. Use the same map and feed snapshots. If the German and Italian boundary files are missing, add `--fetch` to the first two commands to cache them.

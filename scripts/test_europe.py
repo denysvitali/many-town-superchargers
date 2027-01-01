@@ -5,10 +5,28 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from europe import active, copy_evidence, inventory_queue, inventory_review
+from europe import active, copy_evidence, inventory_queue, inventory_review, probable_pairs
 
 
 class Europe(unittest.TestCase):
+    def test_only_isolated_equal_unclaimed_neighbours_become_leads(self):
+        record = lambda key, lat, **k: dict(id=key, name="Example", status="OPEN", stallCount=8,
+                                            gps=dict(latitude=lat, longitude=9.),
+                                            address=dict(region="Europe", country="Italy")) | k
+        site = dict(id="way/1", at=[45.0005, 9.], stalls=8, region="Italy")
+        audit = dict(sites=[dict(id="way/1", result="unmatched")], unclaimedActive=[1])
+        feed = [record(1, 45.)]
+        self.assertEqual(probable_pairs(feed, [site], audit), {1: dict(osm="way/1", metres=56)})
+        for sites, records in (
+            ([site | dict(stalls=6)], feed), ([site | dict(stalls=None)], feed),
+            ([site | dict(at=[45.001, 9.])], feed), ([site | dict(region="Austria")], feed),
+            ([site, site | dict(id="way/2", at=[45.003, 9.])], feed),
+            ([site], feed + [record(2, 45.003, status="CLOSED_PERM")]),
+        ):
+            self.assertEqual(probable_pairs(records, sites, audit), {})
+        claimed = dict(audit, sites=[dict(id="way/1", result="review")])
+        self.assertEqual(probable_pairs(feed, [site], claimed), {})
+
     def test_inventory_notes_keep_private_identity_without_inventing_a_match(self):
         record = dict(id=1, name="Example", status="OPEN", stallCount=2,
                       address=dict(region="Europe", country="Italy"))
