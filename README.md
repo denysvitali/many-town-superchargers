@@ -43,6 +43,19 @@ For observations without a confirmed OSM match, save `inventory/<numeric-id>.jso
 
 When identifiers compete or counts disagree, the private atlas lists each candidate OSM object separately with its own review and audit issues. Use the object link to investigate the conflict. These notes cannot supply a model or a preview.
 
+### Moving private evidence
+
+Everything under `out/` is ignored by Git, so a fresh clone has no surveys. With the Python environment active, `scripts/workspace.sh` rebuilds the snapshots, explorer, hardware audit, private atlas and region indexes. It keeps any existing snapshots. Aerials need a separate `--fetch`.
+
+Reviews, traces, context sketches, frames, measurements and inventory notes cannot be fetched again. Before leaving a workspace, pack them from each batch into one private file and copy it by hand. Never commit it.
+
+```sh
+python scripts/evidence.py export europe-13 out/evidence/europe-13.json
+python scripts/evidence.py import europe-14 out/evidence/europe-13.json
+```
+
+The import checks the digest and refuses to overwrite different evidence. OSM reviews keep their fingerprints, so the next survey marks them stale if the map object or image changed. Import saved `frames` before fetching aerials. Inventory notes carry over to a new feed only if the station record is unchanged. Aerial notes also need the same image in the destination batch. The command lists anything to recheck.
+
 ### Aerials for unmatched inventory records
 
 After building the private atlas, review European entries with no identifier candidate in the worldwide audit. Use the same map and feed snapshots. If the German and Italian boundary files are missing, add `--fetch` to the first two commands to cache them.

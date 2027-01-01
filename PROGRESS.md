@@ -68,6 +68,10 @@ No layout passed the 25 cm test. Of the 294 previews, 138 lack complete bay geom
 
 The separate [inventory review](README.md#aerials-for-unmatched-inventory-records) in `out/surveys/missing-12/inventory-aerials` lists all 178 European records with no identifier candidate. Of 73 cached aerials, 48 have dated observations and 25 await review. Five Icelandic entries need a coverage check and 100 entries lack a configured source. These frames add no OSM matches or 3D layouts.
 
+### Workspace recovery · 20:45 UTC
+
+The private files behind `europe-12` and `missing-12` are absent from the current workspace. The counts above describe that survey and cannot be reproduced here until its evidence is restored. `scripts/workspace.sh` rebuilt the same 1,869 active sites, 1,364 matches, 309 conflicts, 18 ambiguous links and 178 records with no candidate from public sources. Reviews, traces and sketches need either a copy from the earlier workspace or new work. Export them with `scripts/evidence.py` after every batch.
+
 ## Next work
 
 1. Reconcile 505 active sites without a clean OSM match. Of these, 178 have no identifier candidate, 18 are ambiguous and 309 need conflict review. Check specific station references, historical moves and disagreements between the OSM and inventory counts.

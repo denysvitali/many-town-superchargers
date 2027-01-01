@@ -3,7 +3,7 @@ name: survey-superchargers
 description: Survey worldwide Tesla Supercharger layouts, compare OpenStreetMap posts and parking bays with orthophotos and dated forum photos, investigate count or line discrepancies, and rebuild local 3D previews in many-town-superchargers. Use for a site, a country, a pilot or a Europe-wide refresh.
 ---
 
-Run from the repository root. Read AGENTS.md and the README section “Layout survey”. Keep every batch private under out/surveys. Never publish imagery, reviews, model files or forum material.
+Run from the repository root. Read AGENTS.md and the README section “Layout survey”. In a fresh clone run scripts/workspace.sh first. Export hand-made evidence with scripts/evidence.py before the workspace goes away. Keep every batch private under out/surveys. Never publish imagery, reviews, model files or forum material.
 
 1. Use an existing OSM explorer sites.json or refresh it as documented. Resolve names to unique OSM IDs using region and address. For the pilot select `pilot` to preserve Ljubljana, Italy, Germany, Austria order. For more sites pass comma-separated ISO codes or OSM IDs. Use `all` for an offline inventory first. Keep a consistent batch name and selector to retain evidence.
 2. Run the Rust survey. Inspect index.json for cached imagery, conflicts and missing geometry. Fetch small batches with `--fetch N` where sources.json permits comparison. Each eligible uncached site costs one slot, potentially multiple tiles. Stop on provider throttling. For unsupported areas check the regional orthophoto provider, rights, date, coverage, projection and attribution before adding a bounded source. Check the release allowlist. Never substitute an unregistered tile service.
