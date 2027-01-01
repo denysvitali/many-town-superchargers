@@ -17,6 +17,13 @@ class Conversions(unittest.TestCase):
     def proof(self):
         return conversion(self.site, self.old, self.node, self.way, self.way)
 
+    def test_secondary_display_name_is_not_a_location_id(self):
+        base = "https://www.tesla.com/findus/location/supercharger/"
+        self.tags["contact:website"] = base + "Town%20-%20Self%20Serve"
+        self.assertIsNotNone(self.proof())
+        self.tags["contact:website"] = base + "other"
+        self.assertIsNone(self.proof())
+
     def test_renames_require_an_unbroken_station_history_and_no_other_claim(self):
         self.site["web"] = self.site["web"].replace("Test", "Renamed")
         renamed = dict(self.way, version=2, changeset=8, tags=dict(self.tags, **{"ref:tesla": "renamed"}))

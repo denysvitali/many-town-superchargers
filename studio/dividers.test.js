@@ -98,6 +98,27 @@ test('recorded paver dashes keep their own axes, widths and gaps', async()=>{
     assert.equal(scene.markEnds.length,8);
 });
 
+test('supplementary crossings can retain mapped dividers without overriding traced charging paint',async()=>{
+    const {SiteScene} = await import('./scene.js');
+    const scene = Object.assign(Object.create(SiteScene.prototype),{
+        ground:{},posts:[],paintwork:{},site:{bays:[
+            [[0,0],[2.5,0],[2.5,5],[0,5]],
+            [[2.5,0],[5,0],[5,5],[2.5,5]],
+        ]},
+        quads(lines,y,material) { if (material===this.paintwork) this.stripes=lines.length; },
+    });
+    const extra = {markings:[{line:[[0,7],[5,7]],color:'white',width:.5}]};
+    const local = p=>new Vector2(...p);
+    scene.parkingMarks(extra,local);
+    assert.equal(scene.stripes,1);
+    extra.retainMappedParking = true;
+    scene.parkingMarks(extra,local);
+    assert.equal(scene.stripes,2);
+    scene.site.paint = [[[[0,0],[1,0]],false,'unpainted']];
+    scene.parkingMarks(extra,local);
+    assert.equal(scene.stripes,1);
+});
+
 test('water at a neighbouring hotel cannot pull the parking camera off the lot',async()=>{
     const {SiteScene} = await import('./scene.js');
     const shapes = [];

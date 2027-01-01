@@ -59,7 +59,7 @@ def survey_review(site, stalls):
     """Summarize observations without copying private coordinates or assets."""
     if "stale review" in site.get("flags", []):
         return dict(status="stale")
-    if not site.get("note") and not site.get("layoutHold"):
+    if not site.get("note") and not site.get("layoutHold") and "pendingTrace" not in site:
         return None
     links = list(site.get("links", []))
     for key in ("photoHardware", "photoFacing"):
@@ -69,6 +69,8 @@ def survey_review(site, stalls):
     review = dict(status="current", note=site.get("note", ""), links=links)
     if site.get("layoutHold"):
         review.update(status="layout on hold", reason=site["layoutHold"])
+    elif "pendingTrace" in site:
+        review.update(status="layout on hold", reason="Check the withheld trace before using this layout.")
     if site.get("reported"):
         review["reported"] = site["reported"]
         if review["reported"] != stalls:

@@ -38,6 +38,9 @@ canvas{width:100%;height:100%;display:block}label{cursor:pointer}label input{acc
 <details id="editor">
 <summary>Trace from this aerial</summary>
 <p id="partial"><label><input type="checkbox" id="replace"> I checked every post against ground photos. Use this entire trace for the private preview and retain the incomplete OSM layer for comparison.</label></p>
+<p id="mapped"><label>Which mapped positions disagree with the aerial and dated photos?
+<textarea id="dispute" placeholder="Identify the misplaced posts and describe the observed arrangement."></textarea></label>
+Trace every post. The private preview will use this whole trace. The OSM overlay stays available for comparison.</p>
 <p>Click the rear and aisle ends of the first divider, then the post and the next divider. Repeat in order. Use a new row after a gap. Only mark features supported by the image and ground photos.</p>
 <div class="controls">
 <select id="model" aria-label="Post style"><option value="">Select hardware</option><option value="slab">Slab</option><option value="hoop">Hoop</option></select>
@@ -86,6 +89,8 @@ function update(){
     $('access').disabled=!row;
     $('access').checked=row?.accessible??false;
     $('model').value=trace?.model??'';
+    $('model').disabled=!!current?.canReplaceMapped;
+    $('dispute').value=trace?.replaceMapped??'';
     $('replace').checked=!!trace?.replaceIncomplete;
     canvas.style.cursor=$('editor').open&&(row||posts)?'crosshair':'default';
     draw();
@@ -93,9 +98,10 @@ function update(){
 $('editor').ontoggle=update;
 $('model').onchange=()=>{trace.model=$('model').value};
 $('replace').onchange=()=>{trace.replaceIncomplete=$('replace').checked};
+$('dispute').oninput=()=>{trace.replaceMapped=$('dispute').value};
 $('individual').onchange=()=>{
     const mode=$('individual').checked?'posts':'rows';
-    trace={model:trace.model,[mode]:[]};
+    trace={model:trace.model,replaceMapped:trace.replaceMapped,replaceIncomplete:trace.replaceIncomplete,[mode]:[]};
     traces.set(current.id,trace);
     update();
 };
@@ -212,10 +218,12 @@ function show(){
     if(!current)return;
     const s=current;
     $('partial').hidden=!s.canReplaceIncomplete;
-    $('editor').hidden=!s.image||s.image.visualOnly||(!!s.posts.length&&!s.canReplaceIncomplete);
+    $('mapped').hidden=!s.canReplaceMapped;
+    $('editor').hidden=!s.image||s.image.visualOnly||(!!s.posts.length&&!s.canReplaceIncomplete&&!s.canReplaceMapped);
     if(!$('editor').hidden){
         if(!traces.has(s.id))traces.set(s.id,structuredClone(s.trace??{rows:[]}));
         trace=traces.get(s.id);
+        if(s.canReplaceMapped)trace.model=s.canReplaceMapped;
     }
     update();
     if(s.image){
@@ -226,7 +234,8 @@ function show(){
     $('facts').textContent=(s.count||'Unknown')+' stalls · '+s.posts.length+' OSM posts · '+s.bays.length+' bay polygons';
     if(s.trace?.posts)$('facts').textContent+=' · '+s.trace.posts.length+' traced posts, bay layout unresolved';
     else if(s.trace)$('facts').textContent+=' · '+s.trace.rows.map(r=>r.posts.length+(r.accessible?' accessible':'')).join(' + ')+' traced';
-    $('flags').textContent=[...s.flags, s.frame?.source].filter(Boolean).join(' · ');
+    $('flags').textContent=[...s.flags, s.frame?.source,
+        s.pendingTrace!=null?'Export keeps the withheld trace unless you draw a replacement.':''].filter(Boolean).join(' · ');
     $('osm').href='https://www.openstreetmap.org/'+s.id;
     $('forum').href='https://forum.supercharge.info/search?q='+encodeURIComponent((s.name||'').replace(/tesla|supercharger/ig,'').trim()||s.region);
     $('scene').hidden=!s.scene;$('scene').href='review.html#'+s.slug;
@@ -263,10 +272,11 @@ for(const id of ['note','reported','layoutHold'])$(id).oninput=()=>drafts.set(cu
 $('save').onclick=()=>{
     if(!$('reported').reportValidity())return;
     const started=trace?.rows?.length||trace?.posts?.length;
-    if(started && current.posts.length && (!trace.replaceIncomplete ||
+    const replacing=current.canReplaceMapped?trace?.replaceMapped?.trim():current.canReplaceIncomplete&&trace?.replaceIncomplete;
+    if(started && current.posts.length && (!replacing ||
         $('reported').valueAsNumber!==current.count || !$('note').value.trim())){
         $('editor').open=true;
-        alert('Confirm the full trace and record the count and evidence for the missing posts.');
+        alert('Confirm the full trace and record the count and evidence for the missing or misplaced posts.');
         return;
     }
     if(started && (!trace.model || tracedCount()!==current.count ||
@@ -278,7 +288,7 @@ $('save').onclick=()=>{
     const {id,slug,fingerprint,links,photoFacing,photoHardware,aisleReversals}=current;
     const a=document.createElement('a');
     a.download=slug+'.json';
-    a.href=URL.createObjectURL(new Blob([JSON.stringify({id,fingerprint,links,photoFacing,photoHardware,aisleReversals,trace:started?trace:undefined,...review()},null,2)],{type:'application/json'}));
+    a.href=URL.createObjectURL(new Blob([JSON.stringify({id,fingerprint,links,photoFacing,photoHardware,aisleReversals,trace:started?trace:current.pendingTrace,...review()},null,2)],{type:'application/json'}));
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 filter(location.hash.slice(1));

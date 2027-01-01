@@ -551,6 +551,30 @@ pub(super) fn photo_mesh(
     Some(mesh)
 }
 
+/// A full count can conceal a misplaced bank. A substitute layout needs both
+/// the site-wide photo review and the matching single-generation audit.
+pub(super) fn retrace_model(
+    site: &V,
+    review: &V,
+    audit: Option<&V>,
+    sources: &[V],
+    today: Date,
+) -> Option<&'static str> {
+    if review["image"]["visualOnly"] == true
+        || !review["image"]["sha256"].is_string()
+        || review.get("photoFacing").is_some()
+        || review.get("aisleReversals").is_some()
+        || closed(site)
+    {
+        return None;
+    }
+    let (_, mesh) = model(audit?, list(&site["posts"]).len())?;
+    if photo_mesh(site, review, audit, sources, today)? != mesh {
+        return None;
+    }
+    Some(["hoop", "slab"][mesh])
+}
+
 fn check_photo(photo: &V, sources: &[V], today: Date) -> Option<()> {
     let published = Date::parse(
         photo["published"].as_str()?,
@@ -694,6 +718,47 @@ mod tests {
             "gps":{"latitude":1,"longitude":2},"stallCount":3,
             "stalls":{"urban":0,"v4":3,"accessible":1,"trailerFriendly":2}}]);
         (map, feed)
+    }
+
+    #[test]
+    fn retracing_a_complete_list_needs_matching_hardware_and_independent_directions() {
+        let (mut map, feed) = inputs();
+        map["sites"][0]["posts"] = json!([[1, 2, 0], [1, 2.00003, 0], [1, 2.00006, 0]]);
+        let row = &reconcile(&map, &feed).unwrap()["sites"][0];
+        let review = json!({
+            "note":"Third post on opposite bank", "reported":3, "image":{"sha256":"a"},
+            "photoHardware":{"source":"https://example.org/photos/9",
+                "type":"v4","published":"2026-01-02"}
+        });
+        let sources = [json!({"photoPrefix":"https://example.org/photos/"})];
+        let check = |review: &V, audit| {
+            retrace_model(
+                &map["sites"][0],
+                review,
+                audit,
+                &sources,
+                time::macros::date!(2026 - 01 - 03),
+            )
+        };
+        assert_eq!(check(&review, Some(row)), Some("slab"));
+        assert_eq!(check(&review, None), None);
+        for (key, value) in [
+            ("image", json!({"sha256":"a","visualOnly":true})),
+            ("image", V::Null),
+            ("photoHardware", V::Null),
+            ("note", json!(" ")),
+            ("reported", json!(4)),
+            ("photoFacing", json!({})),
+            ("aisleReversals", json!([0])),
+        ] {
+            let mut changed = review.clone();
+            changed[key] = value;
+            assert_eq!(check(&changed, Some(row)), None);
+        }
+        let mut unmatched = row.clone();
+        unmatched["result"] = json!("unmatched");
+        unmatched["candidates"] = json!([]);
+        assert_eq!(check(&review, Some(&unmatched)), None);
     }
 
     #[test]

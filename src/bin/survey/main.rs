@@ -270,7 +270,7 @@ fn inspect(
     if partial.is_some() && image["visualOnly"] != true && image["sha256"].is_string() {
         result["canReplaceIncomplete"] = json!(true);
     }
-    let replace = partial.is_some_and(|mesh| {
+    let replace_partial = partial.is_some_and(|mesh| {
         result["canReplaceIncomplete"] == true
             && result["reported"] == count
             && result["note"]
@@ -279,13 +279,34 @@ fn inspect(
             && trace.is_some_and(|t| t["replaceIncomplete"] == true && t["model"] == mesh)
     });
     let mut hold = conflict;
+    let today = time::OffsetDateTime::now_utc().date();
+    let retrace = hardware::retrace_model(site, &result, audit, sources, today);
+    if let Some(mesh) = retrace {
+        result["canReplaceMapped"] = json!(mesh);
+    }
+    let dispute = trace.and_then(|t| t.get("replaceMapped"));
+    if trace.is_some() && !posts.is_empty() && !replace_partial && dispute.is_none() {
+        // Never fall back to the disputed mapped layout when an attempted
+        // replacement lacks its confirmation or supporting evidence.
+        flags.push("confirm the separate trace before replacing mapped posts".into());
+        hold = true;
+    }
+    if let Some(reason) = dispute
+        && !(reason.as_str().is_some_and(|s| !s.trim().is_empty())
+            && retrace.is_some_and(|mesh| {
+                trace.is_some_and(|t| t["model"] == mesh && t.get("replaceIncomplete").is_none())
+            }))
+    {
+        flags.push("check mapped layout dispute, full aerial and dated hardware review".into());
+        hold = true;
+    }
     if hardware::closed(site) {
         flags.push("OSM marks site closed".into());
         hold = true;
     } else if let Some(row) = audit {
         if hardware::conflict(row) {
             flags.push(format!("inventory review: {}", row["issues"]));
-            hold |= !replace;
+            hold |= !replace_partial;
         } else if count == posts.len()
             && let Some((name, mesh)) = hardware::model(row, count)
         {
@@ -297,13 +318,7 @@ fn inspect(
         }
     }
     if !hold && let Some(photo) = result.get("photoHardware") {
-        if let Some(mesh) = hardware::photo_mesh(
-            site,
-            &result,
-            audit,
-            sources,
-            time::OffsetDateTime::now_utc().date(),
-        ) {
+        if let Some(mesh) = hardware::photo_mesh(site, &result, audit, sources, today) {
             model = mesh;
             evidence["photoHardware"] = photo.clone();
             evidence["hardware"] = json!(format!(
@@ -318,13 +333,7 @@ fn inspect(
     }
     let mut directions = None;
     if !hold && let Some(photo) = result.get("photoFacing") {
-        if let Some(bearings) = hardware::photo_bearings(
-            site,
-            &result,
-            audit,
-            sources,
-            time::OffsetDateTime::now_utc().date(),
-        ) {
+        if let Some(bearings) = hardware::photo_bearings(site, &result, audit, sources, today) {
             evidence["photoFacing"] = photo.clone();
             evidence["positions"] =
                 json!("OSM posts, estimated headings from photos where specified");
@@ -349,7 +358,7 @@ fn inspect(
     let poses = if hold {
         flags.push("scene withheld pending review".into());
         None
-    } else if !posts.is_empty() && !replace {
+    } else if !posts.is_empty() && !replace_partial && dispute.is_none() {
         mapped(posts, count)
             .map_err(|_| flags.push("post count or position conflict".into()))
             .ok()
@@ -358,7 +367,10 @@ fn inspect(
             .then(|| trace::compile(t, count, view.metres / SIZE as f64))
             .flatten();
         if let Some(layout) = layout {
-            if replace {
+            if let Some(reason) = dispute {
+                flags.push(format!("Separate trace · {}", reason.as_str().unwrap()));
+                evidence["osmLayoutDispute"] = reason.clone();
+            } else if replace_partial {
                 flags.push(format!(
                     "Separate trace of all {count} posts · {} mapped in OSM",
                     posts.len()
@@ -397,6 +409,12 @@ fn inspect(
         fs::write(dir.join(&file), serde_json::to_vec(&scene)?)?;
         result["scene"] = json!(file);
         result["evidence"] = evidence;
+    } else if let Some(t) = trace
+        && result.get("note").is_some()
+    {
+        // Keep the original review intact on note-only edits. Unaccepted
+        // measurements must never be read as renderable geometry.
+        result["pendingTrace"] = t.clone();
     }
     result["flags"] = json!(flags);
     Ok(result)

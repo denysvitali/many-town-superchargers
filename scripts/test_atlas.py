@@ -77,6 +77,21 @@ class Atlas(unittest.TestCase):
             with self.assertRaises(ValueError):
                 link_previews(atlas, queue, audit, preview)
 
+    def test_replacement_preserves_the_link_and_hides_disputed_posts_in_the_atlas(self):
+        self.row["posts"] = 2
+        audit = json.dumps(dict(sites=[self.row])).encode()
+        record = dict(id=9, layout="approximate aerial trace", match="confirmed",
+                      candidates=["way/1"], stalls=2)
+        queue = dict(distribution="local only", sites=[record],
+                     auditSha256=hashlib.sha256(audit).hexdigest(),
+                     previewSha256=hashlib.sha256(b"page").hexdigest())
+        link_previews(dict(sites=[self.pin]), queue, audit, b"page")
+        pin = self.build()
+        self.assertIn("preview", pin)
+        self.assertIn("disputed", pin["status"])
+        self.assertFalse({"posts", "scenery", "v4"} & pin.keys())
+        self.assertEqual(len(self.site["posts"]), 2)
+
     def test_private_preview_is_a_snapshot_bound_link_only(self):
         atlas = dict(sites=[self.pin])
         audit = json.dumps(dict(sites=[self.row])).encode()

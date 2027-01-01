@@ -46,6 +46,11 @@ def join(inventory, osm, report):
             continue
         if source.get("posts") and len(source["posts"]) != pin["stalls"]:
             raise ValueError("post count changed during hardware match")
+        if pin.get("separateTrace") and source.get("posts"):
+            # A matching count can conceal a displaced or missing bank.
+            # Keep the disputed OSM layer in the survey for comparison only.
+            pin["status"] += " · mapped positions disputed, see survey preview"
+            continue
         # Keep the marker from the inventory. Only the OSM geometry enters the scene.
         for field in (
             "posts",
@@ -103,6 +108,8 @@ def link_previews(atlas, queue, audit, preview):
         if matches.get(source) != [row["id"]] or pin["stalls"] != row["stalls"]:
             raise ValueError("changed survey match")
         pin["preview"] = hashlib.sha256(source.encode()).hexdigest()
+        if row["layout"] == "approximate aerial trace" and objects[source].get("posts"):
+            pin["separateTrace"] = True
 
 
 def main():

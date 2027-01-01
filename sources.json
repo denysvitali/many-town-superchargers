@@ -16,6 +16,16 @@
     "terms":"https://github.com/guglielmo/geojson-italy"
   },
   {
+    "provider":"Náttúrufræðistofnun · Grunnkort Loftmynd",
+    "url":"https://gis.natt.is/mapcache/web-mercator/wms",
+    "metadata":"https://gis.natt.is/geoserver/wfs?service=WFS&request=GetCapabilities",
+    "terms":"https://gatt.natt.is/geonetwork/srv/api/records/bd0e7245-2f62-4b2a-82c3-3e6e10b7f9ee?language=all",
+    "license":"CC BY 4.0","attribution":"Náttúrufræðistofnun [Natural Science Institute of Iceland], 2025. Grunnkort -- Loftmynd [Basemap -- Aerial Imagery]. Kort.gis.is. [Imagery]. CC BY 4.0",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only",
+    "coverage":"Iceland, partial","frequency":"annual mosaic, image date unknown unless checked separately","use":"local orthophoto comparison",
+    "survey":{"country":"Iceland","bounds":[-24.0875,63.2126,-13.1896,66.57],"kind":"wms","layer":"grunnkort-loftmynd"}
+  },
+  {
     "provider":"Mestna občina Ljubljana","url":"https://gis2.ljubljana.si/arcgis/rest/services/Podloge/DOF_2025/MapServer",
     "license":"check regional terms before reuse","attribution":"Ljubljana DOF 2025",
     "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"Mestna občina Ljubljana","frequency":"2025","use":"local orthophoto comparison",
@@ -145,6 +155,18 @@
     "redistribution":"blocked in survey workflow","derivatives":"local review only",
     "coverage":"Kuopio urban area","frequency":"2026","use":"local orthophoto comparison",
     "survey":{"country":"Finland","bounds":[27.431,62.744,27.789,63.004],"kind":"wms","version":"1.3.0","layer":"avoin:orto2026field"}
+  },
+  {
+    "provider":"Tampereen kaupunki · Tampereen ilmakuva 2025 (GK24)",
+    "url":"https://georaster.tampere.fi/geoserver/ows",
+    "license":"public background WMS, rights for tracing not confirmed","attribution":"Tampereen kaupunki, Tampereen infra / paikkatietoyksikkö",
+    "terms":"https://www.tampere.fi/kartta/paikkatietoaineistojen-latauspalvelut-ja-rajapinnat",
+    "metadata":"https://georaster.tampere.fi/geoserver/ows?service=WMS&request=GetCapabilities&version=1.3.0",
+    "product":"https://www.tampere.fi/kartta/karttapalvelun-kayttoehdot",
+    "redistribution":"blocked","derivatives":"no tracing or extraction","coverage":"Tampere urban area",
+    "frequency":"2025 layer, flight date uncertain because the abstract also mentions May 2022",
+    "use":"individual private visual review only",
+    "survey":{"country":"Finland","bounds":[23.62,61.42,23.94,61.53],"kind":"wms","version":"1.3.0","layer":"georaster:tampere_2025_3878","visualOnly":true}
   },
   {
     "provider":"Maanmittauslaitos · Ortokuva via Kapsi",
@@ -483,6 +505,39 @@
     "redistribution":"with attribution","derivatives":"with attribution","coverage":"Switzerland","frequency":"by acquisition year","use":"candidate only, local LiDAR tile from 2020 predates installation"
   },
   {
+    "provider":"Wido den Hollander · Setermoen","url":"https://blog.widodh.nl/2015/01/the-most-northern-supercharger-on-the-planet/",
+    "photoPrefix":"https://blog.widodh.nl/2015/01/",
+    "license":"individual author rights, image rights unverified","attribution":"Wido den Hollander, 2015-01-29",
+    "redistribution":"blocked","derivatives":"no image derivatives","coverage":"Setermoen","frequency":"single article",
+    "use":"private visual comparison of the Setermoen article only, recheck surviving posts against current imagery, no media storage"
+  },
+  {
+    "provider":"Tesla Club Sweden forum","url":"https://teslaclubsweden.se/forum/",
+    "photoPrefix":"https://teslaclubsweden.se/forum/",
+    "license":"individual author rights, image rights unverified","attribution":"original authors via Tesla Club Sweden",
+    "redistribution":"blocked","derivatives":"no image derivatives","coverage":"Sweden","frequency":"per post",
+    "use":"individual public posts for private visual comparison, record post permalink, credit and date, no media storage"
+  },
+  {
+    "provider":"RoadNews","url":"https://roadnews.se/",
+    "license":"individual publisher and photo rights unverified","attribution":"RoadNews and individual authors",
+    "redistribution":"blocked","derivatives":"no image derivatives","coverage":"Sweden","frequency":"by article",
+    "use":"private inventory notes from individual launch stories only, credit the photographer and article date, no media storage"
+  },
+  {
+    "provider":"Herøy kommune · Vågsplassen","url":"https://www.heroy.kommune.no/aktuelt/endeleg-pa-plass-no-kan-du-hurtiglade-bilen-i-fosnavag-sentrum.206856.aspx",
+    "license":"municipal article and individual photo rights unverified","attribution":"Herøy kommune and credited photographers",
+    "redistribution":"blocked","derivatives":"no image derivatives","coverage":"Fosnavåg","frequency":"single article",
+    "use":"compare the published site photographs visually for private notes only, retain no media"
+  },
+  {
+    "provider":"Kartverket · Norge i bilder","url":"https://www.norgeibilder.no/",
+    "license":"licensed orthophotos, credited screenshots permitted","attribution":"©norgeibilder.no",
+    "terms":"https://kartverket.no/en/api-and-data/terms-of-use",
+    "redistribution":"blocked in survey workflow","derivatives":"no tracing or extraction","coverage":"Norway","frequency":"by flight",
+    "use":"individual visual comparison in the public web viewer only, record flight dates and credit, no WMS or media storage"
+  },
+  {
     "provider":"Wikimedia Commons site photographs","url":"https://commons.wikimedia.org/wiki/File:Tesla_Supercharger_Kosice.jpg",
     "license":"individual file licences, only inspect confirmed CC BY-SA 4.0 station photographs",
     "terms":"https://creativecommons.org/licenses/by-sa/4.0/","attribution":"record author, date, file page and licence for each photo, including RickRichards for Košice",
@@ -630,6 +685,31 @@
       "node/4243973705":"https://www.goingelectric.de/stromtankstellen/Italien/Brennero/Supercharger-Raststaette-Lanz-Brenner-A22/9151/",
       "node/4778195249":"https://www.goingelectric.de/stromtankstellen/Oesterreich/Liezen/Supercharger-Gesaeuse-Strasse-14/17419/",
       "node/7782276743":"https://www.goingelectric.de/stromtankstellen/Slowenien/Ljubljana/Supercharger-Four-Points-by-Sheraton-Pot-za-Brdom-4/5564/"}
+  },
+  {
+    "provider":"Long Range","url":"https://longrange.pt/","photoPrefix":"https://longrange.pt/",
+    "license":"individual photo rights unverified","attribution":"Long Range and credited photographers",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"Portugal","frequency":"per article",
+    "use":"private comparison of dated public ground photographs only"
+  },
+  {
+    "provider":"Olha o Posto · O Carro Elétrico","url":"https://olhaoposto.ocarroeletrico.com/en/stations/",
+    "license":"mixed provider and contributor terms","attribution":"Olha o Posto, original publishers and credited photographers",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"Portugal","frequency":"per listing",
+    "use":"private address and ground photo comparison only"
+  },
+  {
+    "provider":"Powerchoice","url":"https://powerchoice.es/portfolio/",
+    "license":"individual photo rights unverified","attribution":"Powerchoice and credited photographers",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"Spain","frequency":"per project",
+    "use":"private installer gallery comparison only"
+  },
+  {
+    "provider":"Mikel Agirregabiria","url":"https://blog.agirregabiria.net/",
+    "gallery":"https://www.flickr.com/photos/agirregabiria/albums/",
+    "license":"individual photo rights unverified","attribution":"Mikel Agirregabiria and credited photographers",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"Spain","frequency":"per publication",
+    "use":"private comparison of public articles and linked photo albums only"
   },
   {
     "provider":"Open Charge Map","url":"https://openchargemap.org/about/terms","license":"mixed contributor and third-party terms",

@@ -112,7 +112,12 @@ for (const s of index.sites) {
             if (id) context.buildings = context.buildings.filter(b => b.id !== id);
             context.buildings.push({ring:ring.map(local),height,kind,wallColour,roofColour,base:0});
         }
-        if (sketch.markings?.length && !background) context.parkingSpaces = [];
+        if (sketch.retainMappedParking !== undefined) {
+            assert.equal(typeof sketch.retainMappedParking,'boolean');
+            context.retainMappedParking = sketch.retainMappedParking;
+        }
+        if (sketch.markings?.length && !background && !context.retainMappedParking)
+            context.parkingSpaces = [];
         const measuredSpan = line => {
             assert(Array.isArray(line) && line.length === 2 && line.every(inImage));
             const [a,b] = line.map(local);

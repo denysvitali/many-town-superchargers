@@ -59,6 +59,11 @@ class Europe(unittest.TestCase):
         item, = inventory_queue({1: record}, audit, {"way/10": site})
         self.assertNotIn("layout", item)
         self.assertEqual(item["surveyReview"]["reason"], site["layoutHold"])
+        del site["layoutHold"]
+        site.update(pendingTrace={"rows": []}, note="")
+        item, = inventory_queue({1: record}, audit, {"way/10": site})
+        self.assertNotIn("layout", item)
+        self.assertEqual(item["surveyReview"]["status"], "layout on hold")
 
     def test_scope_includes_expansions_and_keeps_disputes(self):
         def record(key, country, status="OPEN"):

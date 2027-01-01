@@ -63,7 +63,10 @@ def references(tags):
         if url.hostname not in ("tesla.com", "www.tesla.com"):
             continue
         parts = url.path.rstrip("/").split("/")
-        if len(parts) >= 4 and parts[-3:-1] in (["location", "supercharger"], ["guest", "site"]):
+        # Some secondary contact paths contain a URL-encoded display name.
+        # Only a literal station identifier is a competing contact claim.
+        if (len(parts) >= 4 and parts[-3:-1] in (["location", "supercharger"], ["guest", "site"])
+                and (key == "website" or re.fullmatch(r"[a-zA-Z0-9_-]+", parts[-1]))):
             ids.add(parts[-1].lower())
         if "findus" in parts:
             ids.update(arg[9:].lower() for arg in url.query.split("&") if arg.startswith("location="))

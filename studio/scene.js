@@ -732,7 +732,8 @@ export class SiteScene {
         for (const {line} of surroundings.wheelStops ?? []) this.markEnds.push(...line.map(local));
         const dividers = new Map();
         const ordinary = this.site.parkingSpaces ?? surroundings.parkingSpaces ?? [];
-        const charging = this.site.blockPaving || this.site.pavers || this.site.paint?.length || surroundings.markings?.length ? [] : this.site.bays ?? [];
+        const replacesDividers = surroundings.markings?.length && surroundings.retainMappedParking !== true;
+        const charging = this.site.blockPaving || this.site.pavers || this.site.paint?.length || replacesDividers ? [] : this.site.bays ?? [];
         const surface = [];
         // Only the long sides of actual OSM polygons. Preserve gaps and open aisles.
         for (const [spaces,charger] of [[ordinary,false],[charging,true]]) for (const corners of spaces) {
