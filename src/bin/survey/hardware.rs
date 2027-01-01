@@ -445,6 +445,11 @@ pub(super) fn photo_mesh(
     {
         return None;
     }
+    check_photo(photo, sources, today)?;
+    Some(mesh)
+}
+
+fn check_photo(photo: &V, sources: &[V], today: Date) -> Option<()> {
     let published = Date::parse(
         photo["published"].as_str()?,
         format_description!("[year]-[month]-[day]"),
@@ -467,7 +472,63 @@ pub(super) fn photo_mesh(
     {
         return None;
     }
-    Some(mesh)
+    Some(())
+}
+
+/// Apply observed orientations only in the order of an intact OSM post list.
+/// A null entry retains the mapped heading. Bearings never imply a generation.
+pub(super) fn photo_bearings(
+    site: &V,
+    review: &V,
+    audit: Option<&V>,
+    sources: &[V],
+    today: Date,
+) -> Option<Vec<Option<f64>>> {
+    let photo = &review["photoFacing"];
+    check_photo(photo, sources, today)?;
+    let row = audit?;
+    let count = list(&site["posts"]).len();
+    let angles = photo["bearings"].as_array()?;
+    if count == 0
+        || site["stalls"] != count
+        || row["posts"] != count
+        || row["capacity"] != count
+        || review["reported"] != count
+        || review["note"].as_str()?.trim().is_empty()
+        || angles.len() != count
+        || angles.iter().all(V::is_null)
+        || !list(&row["issues"]).is_empty()
+    {
+        return None;
+    }
+    // V2 and V3 share the hoop convention. Never rotate an unidentified
+    // mix of hoops and slabs using one convention for the entire station.
+    let breakdown = &row["breakdown"];
+    let hoops = row["result"] == "mixed"
+        && row["status"] == "OPEN"
+        && row["inventoryCapacity"] == count
+        && list(&row["candidates"]).len() == 1
+        && site["v4"] != true
+        && breakdown["v2"]
+            .as_u64()
+            .and_then(|n| n.checked_add(breakdown["v3"].as_u64()?))
+            == Some(count as u64);
+    if !hoops
+        && model(row, count).is_none()
+        && photo_mesh(site, review, audit, sources, today).is_none()
+    {
+        return None;
+    }
+    angles
+        .iter()
+        .map(|v| {
+            if v.is_null() {
+                Some(None)
+            } else {
+                v.as_f64().filter(|a| (0.0..360.).contains(a)).map(Some)
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -561,6 +622,64 @@ mod tests {
             changed["result"] = json!(result);
             assert_eq!(check(&obs, Some(&changed)), None);
         }
+    }
+
+    #[test]
+    fn individual_bearings_need_dated_evidence_and_known_axis_convention() {
+        let (mut map, feed) = inputs();
+        map["sites"][0]["posts"] = json!([[1, 2, 90], [1, 2.0001, 90], [1, 2.0002, 90]]);
+        let site = &map["sites"][0];
+        let obs = json!({"reported":3,"note":"End post photographed broadside","photoFacing":{
+            "published":"2026-01-01","source":"https://example.org/photos/3","bearings":[0,null,193.5]
+        }});
+        let sources = [json!({"photoPrefix":"https://example.org/photos/"})];
+        let check = |review: &V, row: &V| {
+            photo_bearings(
+                site,
+                review,
+                Some(row),
+                &sources,
+                time::macros::date!(2026 - 01 - 02),
+            )
+        };
+        let row = &reconcile(&map, &feed).unwrap()["sites"][0];
+        assert_eq!(check(&obs, row), Some(vec![Some(0.), None, Some(193.5)]));
+        for invalid in [
+            json!([]),
+            json!([0, 0]),
+            json!([null, null, null]),
+            json!([360, 1, 2]),
+            json!([-1, 1, 2]),
+            json!([0, "1", 2]),
+        ] {
+            let mut bad = obs.clone();
+            bad["photoFacing"]["bearings"] = invalid;
+            assert_eq!(check(&bad, row), None);
+        }
+        for (key, bad) in [
+            ("source", "https://other.example/photo"),
+            ("published", "2026-01-03"),
+        ] {
+            let mut invalid = obs.clone();
+            invalid["photoFacing"][key] = json!(bad);
+            assert_eq!(check(&invalid, row), None);
+        }
+        let mut mixed = row.clone();
+        mixed["result"] = json!("mixed");
+        mixed["breakdown"] = json!({"v2":2,"v4":1});
+        assert_eq!(check(&obs, &mixed), None);
+        mixed["breakdown"] = json!({"v2":2,"v3":1});
+        assert!(check(&obs, &mixed).is_some());
+        mixed["issues"] = json!(["different Tesla ID"]);
+        assert_eq!(check(&obs, &mixed), None);
+        let mut unmatched = row.clone();
+        unmatched["result"] = json!("unmatched");
+        unmatched["candidates"] = json!([]);
+        assert_eq!(check(&obs, &unmatched), None);
+        let mut identified = obs.clone();
+        identified["photoHardware"] =
+            json!({"type":"v4","source":"https://example.org/photos/4","published":"2026-01-02"});
+        assert!(check(&identified, &unmatched).is_some());
     }
 
     #[test]

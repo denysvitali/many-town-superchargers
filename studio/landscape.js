@@ -237,6 +237,7 @@ export class Detail {
             m.multiply(new T.Matrix4().makeRotationX((r()-.5)*2.3));
             this.put('leaves',m);
         }
+        return radius;
     }
 
     edge(a, b, fence, kind) {

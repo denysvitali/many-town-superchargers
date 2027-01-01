@@ -1,4 +1,5 @@
 // Only mapped posts and bays enter the public scene.
+import { fitDistance, obscured } from './framing.js';
 import { visibleRuns } from './dividers.js';
 import { Detail, finishes } from './landscape.js';
 import * as T from 'three';
@@ -98,6 +99,21 @@ function canvas(w, h, draw) {
 // The traced span locates each individual marking. Lettering and icons
 // approximate the paint appearance without embedding reference photographs.
 function stencilTexture(kind) {
+    if (kind === 'teslaT') return canvas(384,384,g => {
+        g.fillStyle = '#fff';
+        g.fill(new Path2D('M4 32 Q192 -24 380 32 L374 52 Q192 -1 10 52 Z M13 64 Q89 42 165 42 L192 76 L219 42 Q295 42 371 64 L354 101 Q305 78 228 85 L192 380 L156 85 Q79 78 30 101 Z'));
+    });
+    if (kind === 'tesla') return canvas(768,112,g => {
+        // Separate strokes keep widely spaced parking letters legible at an angle.
+        const strokes = ['M0 10H112 M56 10V112','M0 10H112 M0 56H112 M0 102H112',
+            'M112 10H10V56H102V102H0','M10 0V102H112','M0 10H112 M10 112V56H102V112'];
+        g.strokeStyle = '#fff';
+        g.lineWidth = 20;
+        for (const stroke of strokes) {
+            g.stroke(new Path2D(stroke));
+            g.translate(164,0);
+        }
+    });
     if (kind === 'riservato') return canvas(768, 144, g => {
         g.fillStyle = '#fff';
         g.font = '900 158px sans-serif';
@@ -306,6 +322,7 @@ export class SiteScene {
             road: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#b9babb', roughness: 0.9 }, 3, 2),
             redAsphalt: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#c47160', roughness: 0.9 }, 3, 4),
             greenAsphalt: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#58a87e', roughness: 0.9 }, 3, 4),
+            blueAsphalt: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#4a91cc', roughness: 0.9 }, 3, 4),
             path: ground({ map: concrete, normalMap: joints, normalScale: bump, color: new T.Color(1.15, 1.2, 1.3), roughness: 0.85 }, 1.8, 1),
             lot: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#878b91', roughness: 0.71 }, 3, 3),
         };
@@ -602,7 +619,7 @@ export class SiteScene {
         }
         for (const [finish,shapes] of groups) {
             const geometry = new T.ShapeGeometry(shapes).rotateX(-Math.PI/2);
-            if (finish === 'redAsphalt' || finish === 'greenAsphalt') {
+            if (['redAsphalt','greenAsphalt','blueAsphalt'].includes(finish)) {
                 this.add(geometry,this.ground[finish]);
                 continue;
             }
@@ -715,18 +732,34 @@ export class SiteScene {
         }
     }
 
+    limits(margin) {
+        const scale = Math.tan(radians(this.camera.fov / 2)) * margin / innerHeight;
+        return { width:scale*(innerWidth-this.inset.left), height:scale*(innerHeight-this.inset.bottom) };
+    }
+
+    postExtents() {
+        return this.posts.flatMap(({at,footing}) => {
+            const width = Math.max(.55,(footing?.width ?? 0)/2,(footing?.depth ?? 0)/2);
+            return [-1,1].flatMap(x => [-1,1].map(z =>
+                new T.Vector3(at.x+x*width,2+(footing?.height ?? 0),at.y+z*width)))
+                .concat(new T.Vector3(at.x,0,at.y));
+        });
+    }
+
     parkingView() {
-        // Fit all reviewed paint, including the far end of the car park.
-        const bounds = new T.Box2().setFromPoints([...this.markEnds,...this.posts.map(p => p.at)]);
-        const center = bounds.getCenter(new T.Vector2()), span = bounds.getSize(new T.Vector2());
-        const width = (innerWidth-this.inset.left)/innerHeight;
-        const available = 1-this.inset.bottom/innerHeight;
-        const rotate = (span.y > span.x) === (width > available);
-        const half = Math.max((rotate ? span.y : span.x)/width, (rotate ? span.x : span.y)/available)/2;
-        const height = half*1.22 / Math.tan(radians(this.camera.fov/2));
-        this.controls.maxDistance = Math.max(this.controls.maxDistance,height*1.4);
-        this.controls.target.set(center.x,0.3,center.y);
-        this.camera.position.set(center.x+(rotate ? height*.15 : 0),height,center.y+(rotate ? 0 : height*.15));
+        const marks = this.markEnds.map(p => new T.Vector3(p.x,0,p.y));
+        const points = [...marks,...this.postExtents()];
+        if (!points.length) return this.viewpoint(false);
+        const bounds = new T.Box3().setFromPoints(points);
+        const aim = bounds.getCenter(new T.Vector3()), span = bounds.getSize(new T.Vector3());
+        const limits = this.limits(.78);
+        const rotate = (span.z > span.x) === (limits.width > limits.height);
+        const back = new T.Vector3(rotate ? .09 : 0,1,rotate ? 0 : .09).normalize();
+        aim.y = .3;
+        const distance = fitDistance(points,aim,back,limits,9);
+        this.controls.maxDistance = Math.max(this.controls.maxDistance,distance*1.4);
+        this.controls.target.copy(aim);
+        this.camera.position.copy(aim).addScaledVector(back,distance);
         this.controls.update();
         this.paint();
     }
@@ -784,7 +817,8 @@ export class SiteScene {
                 if (pitch && !pitch[2]) tint(lid,wallColour,baseTone,lid.groups[1].start);
                 const roof = this.add(lid,pitch ? [this.roof,this.wall] : this.roof,{cast:true});
                 roof.position.y = y;
-                if (pitch) this.obstacles.push(roof);
+                roof.updateMatrixWorld();
+                this.obstacles.push(roof);
             }
         }
     }
@@ -815,46 +849,59 @@ export class SiteScene {
             trees.sort((a,b)=>a.distanceToSquared(center)-b.distanceToSquared(center));
             this.trees.push(...trees.slice(0,budget));
         }
-        for (const p of this.trees)
-            this.detail.tree(p, mapped.includes(p) ? 4+this.rng()*4 : 6+this.rng()*9, this.rng, !mapped.includes(p));
+        this.crowns = this.trees.map(p => {
+            const wild = !mapped.includes(p);
+            const h = wild ? 6+this.rng()*9 : 4+this.rng()*4;
+            const radius = this.detail.tree(p,h,this.rng,wild);
+            return new T.Sphere(new T.Vector3(p.x,h*.68,p.y),radius*1.34);
+        });
     }
 
-    // Put the charger row in front of a nearby facade. Prefer broad, close walls.
+    // Keep the row in front of a nearby facade where possible. Check actual
+    // posts instead of one ray to a point between the row and the building.
     siteView() {
         if (!this.facades.length) return this.viewpoint(false);
-        const focus = this.overview.aim, center = new T.Vector2(focus.x,focus.z);
+        const targets = this.posts.length ? this.posts.map(p => new T.Vector3(p.at.x,1.15,p.at.y))
+            : this.area.map(p => new T.Vector3(p.x,0,p.y));
+        if (!targets.length) return this.viewpoint(false);
+        const center = new T.Box3().setFromPoints(targets).getCenter(new T.Vector3());
         const candidates = this.facades.map(({a,b,height}) => {
             const midpoint = a.clone().lerp(b,.5);
-            const score = Math.min(30,a.distanceTo(b))*Math.min(10,height)/(20+midpoint.distanceToSquared(center));
-            return {midpoint,score};
+            const wall = new T.Vector3(midpoint.x,center.y,midpoint.y);
+            const score = Math.min(30,a.distanceTo(b))*Math.min(10,height)/(20+wall.distanceToSquared(center));
+            return {wall,score};
         }).sort((a,b) => b.score-a.score);
-        const back = center.clone().sub(candidates[0].midpoint).normalize();
-        const radius = Math.max(10,...this.posts.map(p => p.at.distanceTo(center)));
-        const width = (innerWidth - this.inset.left) / innerHeight;
-        const distance = Math.max(19,radius*2.25) * Math.max(1, Math.min(2,1.28/width));
+        const towards = candidates[0].wall.clone().sub(center);
+        if (!towards.lengthSq()) towards.set(0,0,1);
+        const radius = Math.max(8,...targets.map(p => p.distanceTo(center)));
+        const aim = center.clone().addScaledVector(towards,Math.min(.18,radius*.2/towards.length()));
+        aim.y = Math.min(3.5,1.6+radius*.07);
+        const back = towards.normalize().negate();
+        const points = this.posts.length ? this.postExtents() : targets;
+        const limits = this.limits(.76);
         const ray = new T.Raycaster();
-        for (const angle of [.92,-.92,.55,-.55,0,1.2,-1.2,1.38,-1.38,1.57,-1.57,1.8,-1.8,2.2,-2.2]) {
-            const d = back.clone().rotateAround(new T.Vector2(),angle);
-            // A wall ray alone can leave the camera inside a tree crown.
-            const blocked = this.trees.some(tree => {
-                const delta = tree.clone().sub(center);
-                const t = T.MathUtils.clamp(delta.dot(d), 0, distance);
-                return delta.addScaledVector(d,-t).lengthSq() < 18;
-            });
-            if (blocked) continue;
-            const eye = new T.Vector3(center.x+d.x*distance, 3+distance*.22, center.y+d.y*distance);
-            const aim = new T.Vector3(center.x,1.65,center.y);
-            aim.lerp(new T.Vector3(candidates[0].midpoint.x,5,candidates[0].midpoint.y),.22);
-            ray.set(aim,eye.clone().sub(aim).normalize());
-            ray.far = eye.distanceTo(aim);
-            if (ray.intersectObjects(this.obstacles,false).length) continue;
-            this.camera.position.copy(eye);
-            this.controls.target.copy(aim);
-            this.controls.update();
-            this.paint();
-            return;
+        let best = null, fewest = targets.length;
+        search: for (const rise of [.3,.52,.83]) {
+            for (const angle of [.86,-.86,.45,-.45,0,1.2,-1.2,1.55,-1.55,1.96,-1.96,2.5,-2.5,Math.PI]) {
+                const d = back.clone().applyAxisAngle(UP,angle).setY(rise).normalize();
+                const distance = fitDistance(points,aim,d,limits,Math.max(18,radius*1.55));
+                const eye = aim.clone().addScaledVector(d,distance);
+                let blocked = 0;
+                for (const target of targets) {
+                    if (obscured(ray,eye,target,this.crowns,this.obstacles) && ++blocked >= fewest) break;
+                }
+                if (blocked >= fewest) continue;
+                best = eye;
+                fewest = blocked;
+                if (!blocked) break search;
+            }
         }
-        this.viewpoint(false);
+        if (!best) return this.viewpoint(false);
+        this.controls.maxDistance = Math.max(this.controls.maxDistance,best.distanceTo(aim)*1.4);
+        this.camera.position.copy(best);
+        this.controls.target.copy(aim);
+        this.controls.update();
+        this.paint();
     }
 
     viewpoint(ground) {
@@ -929,21 +976,13 @@ export class SiteScene {
             ...(this.site.paint ?? []).flatMap(([line]) => line.map(([x,z]) => new T.Vector3(x,0,z)))];
         const bounds = new T.Box3().setFromPoints(points), focus = bounds.getCenter(new T.Vector3());
         // Fit all mapped corners in the space above or beside the details panel.
-        const scale = Math.tan(radians(this.camera.fov / 2)) * 0.85 / innerHeight;
-        const width = scale * (innerWidth - this.inset.left), height = scale * (innerHeight - this.inset.bottom);
+        const limits = this.limits(.85);
         const ray = new T.Raycaster();
         let best = Infinity;
         search: for (const rise of [0.8, 1.6, 3]) for (const angle of [-1, 1, -0.55, 0.55, 2.15, -2.15]) {
             const d = this.facing.clone().rotateAround(new T.Vector2(), angle);
             const back = new T.Vector3(d.x, rise, d.y).normalize();
-            const right = new T.Vector3().crossVectors(UP, back).normalize();
-            const up = new T.Vector3().crossVectors(back, right);
-            let distance = this.posts.length ? 9 : 56;
-            for (const point of points) {
-                const delta = point.clone().sub(focus);
-                distance = Math.max(distance, delta.dot(back) +
-                    Math.max(Math.abs(delta.dot(right)) / width, Math.abs(delta.dot(up)) / height));
-            }
+            const distance = fitDistance(points,focus,back,limits,this.posts.length ? 9 : 56);
             const eye = focus.clone().addScaledVector(back, distance);
             let blocked = 0;
             for (const point of points) {

@@ -6,53 +6,64 @@
 
 The 2027-01-01 snapshot covers 1,857 open and 12 expanding sites. It uses the Supercharge.info Europe region, including all of Turkey and excluding Morocco. Recheck the scope as countries and stations are added.
 
-| Scope | Active sites | Matched to OSM | Single hardware type with matching count | Also has a mapped 3D layout | Fully verified |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Europe | 1,869 | 1,354 | 1,253 | 118 | 0 |
-| Slovenia | 8 | 7 | 7 | 1 | 0 |
-| Italy | 113 | 72 | 62 | 1 | 0 |
-| Germany | 335 | 255 | 241 | 20 | 0 |
-| Austria | 56 | 39 | 39 | 5 | 0 |
-| Switzerland | 40 | 33 | 32 | 22 | 0 |
-| Netherlands | 57 | 43 | 38 | 7 | 0 |
-| Spain | 109 | 90 | 80 | 0 | 0 |
-| France | 288 | 230 | 207 | 7 | 0 |
-| Belgium | 27 | 18 | 13 | 1 | 0 |
-| Liechtenstein | 1 | 1 | 1 | 1 | 0 |
-| United Kingdom | 241 | 165 | 160 | 10 | 0 |
-| Finland | 54 | 43 | 36 | 1 | 0 |
-| Sweden | 105 | 65 | 60 | 0 | 0 |
-| Norway | 182 | 116 | 109 | 4 | 0 |
-| Denmark | 45 | 28 | 26 | 20 | 0 |
-| Ireland | 15 | 11 | 10 | 7 | 0 |
-| Poland | 29 | 18 | 17 | 1 | 0 |
+| Scope | Active | Matched to OSM | Single type and count | Count-matched OSM layout | Approximate trace | Fully verified |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Europe | 1,869 | 1,358 | 1,255 | 118 | 91 | 0 |
+| Austria | 56 | 39 | 39 | 5 | 3 | 0 |
+| Belgium | 27 | 18 | 13 | 1 | 2 | 0 |
+| Bulgaria | 3 | 3 | 3 | 0 | 0 | 0 |
+| Croatia | 17 | 11 | 11 | 0 | 0 | 0 |
+| Czech Republic | 12 | 12 | 12 | 3 | 0 | 0 |
+| Denmark | 45 | 28 | 26 | 20 | 0 | 0 |
+| Estonia | 3 | 2 | 2 | 0 | 0 | 0 |
+| Finland | 54 | 43 | 36 | 1 | 1 | 0 |
+| France | 288 | 230 | 207 | 7 | 18 | 0 |
+| Germany | 335 | 258 | 242 | 20 | 33 | 0 |
+| Greece | 8 | 8 | 8 | 0 | 0 | 0 |
+| Hungary | 21 | 15 | 13 | 1 | 0 | 0 |
+| Iceland | 20 | 8 | 8 | 0 | 0 | 0 |
+| Ireland | 15 | 11 | 10 | 7 | 0 | 0 |
+| Italy | 113 | 72 | 62 | 1 | 7 | 0 |
+| Latvia | 3 | 3 | 3 | 0 | 0 | 0 |
+| Liechtenstein | 1 | 1 | 1 | 1 | 0 | 0 |
+| Lithuania | 1 | 0 | 0 | 0 | 0 | 0 |
+| Luxembourg | 1 | 1 | 1 | 0 | 0 | 0 |
+| Netherlands | 57 | 43 | 38 | 7 | 12 | 0 |
+| Norway | 182 | 116 | 109 | 4 | 0 | 0 |
+| Poland | 29 | 18 | 17 | 1 | 0 | 0 |
+| Portugal | 12 | 4 | 4 | 4 | 0 | 0 |
+| Romania | 16 | 15 | 14 | 0 | 0 | 0 |
+| Serbia | 2 | 2 | 2 | 0 | 0 | 0 |
+| Slovakia | 6 | 6 | 6 | 2 | 0 | 0 |
+| Slovenia | 8 | 7 | 7 | 1 | 3 | 0 |
+| Spain | 109 | 90 | 80 | 0 | 9 | 0 |
+| Sweden | 105 | 65 | 60 | 0 | 1 | 0 |
+| Switzerland | 40 | 34 | 33 | 22 | 2 | 0 |
+| Turkey | 39 | 30 | 28 | 0 | 0 | 0 |
+| United Kingdom | 241 | 165 | 160 | 10 | 0 | 0 |
 
-The country rows show the initial priorities. The Europe total includes all countries in scope. The columns narrow from left to right. A match requires a unique inventory link with no audit issues. Hardware counts come from inventory records. The layout column additionally requires a scene accepted by the Rust survey. Neither check establishes photographic accuracy.
+A match requires a unique inventory link with no audit issues. Hardware counts come from inventory records. The OSM layout column requires a single type, matching counts and a scene accepted by the Rust survey. The trace column counts separate approximate aerial reconstructions with a clean link, including one mixed station. Neither column establishes photographic accuracy.
 
 ## 2027-01-01 survey
 
-The 17:02 UTC public OSM snapshot contains 6,082 map records worldwide against 9,389 active inventory records. Compared with 15:50, it removes five AC-only Destination locations and recovers four stall counts from explicit motorcar capacities. It preserves all 4,321 mapped post positions. Membury Westbound now shows the two banks facing each other.
+The 17:41 UTC public OSM snapshot contains 6,081 worldwide map records against 9,389 active inventory records. Oftringen now has one record with fourteen posts and twelve mapped bays. The old station node became one of the posts, and the area later acquired a new Tesla ID. This change preserved all 4,321 post positions and 2,127 charging bays worldwide.
 
-Reading additional Tesla URL formats and checking [station conversions](validation/hardware.md#checking-former-station-nodes) raised the European match total from the original 1,139 to 1,354. Of 224 candidate ways, 193 have conversion evidence and 191 could use it after checking competing claims. Other conflicts still apply. The sixth batch has 118 count-matched OSM previews with 1,468 posts. These counts measure linkage and consistency only.
+Reading additional Tesla URL formats and checking [station conversions](validation/hardware.md#checking-former-station-nodes) raised the European match total from the original 1,139 to 1,358. Of 225 candidate ways, 197 have conversion evidence and 195 could use it after checking competing claims. Other conflicts still apply. The new history checks also link Nürburgring, Hilden and Gramschatzer Wald. The last two have mixed equipment.
 
-### Combined private review · 17:32 UTC
+### Combined private review · 17:56 UTC
 
-The sixth survey covers 1,825 European OSM records. It has 1,042 registered aerials, 1,703 current reviews and no stale reviews. The private queue retains all 1,869 active inventory IDs. Of 159 separate inventory notes, one has a count conflict at Faversham. The reported 16 differs from the listed 15.
+The seventh survey combines 349 source batches. All 1,824 European OSM records have current reviews, with no stale entries and 1,043 registered aerials. The private queue retains all 1,869 active inventory IDs. It includes 174 separate inventory notes. Faversham remains in conflict at 16 reported versus 15 listed. Nineteen of the 185 inventory IDs without an OSM candidate still need a separate note.
 
-There are 235 previews. The 90 approximate traces cover 1,059 posts, up from 79 traces of 942 posts at 16:58. Of these, 84 traces representing 976 posts link to an active inventory site without audit issues. The private atlas links 201 European previews, including 83 traces. It excludes mixed hardware and disputes from model assignments.
+There are 242 previews. The 118 count-matched OSM layouts cover 1,466 posts. The 99 approximate traces cover 1,157 posts, up from 90 traces of 1,059 posts at 17:32. Of these, 91 traces representing 1,030 posts link to an active inventory site without audit issues. The private atlas links 208 European previews, including 90 traces. It excludes mixed hardware and disputes from model assignments.
 
-Five sets of individually traced posts remain in dispute because the OSM post list is short. These cover 67 posts at Bielefeld, Soetebier, Leer, Egerkingen and Pratteln. One Austrian trace of 16 posts lacks a clean identifier. At Espoo East the end slab stands on hatching ahead of the other eleven. At Belfast the eight mapped posts use the V4 model in the private review after comparison with EVANI construction photographs.
+Seven sets of individually traced posts remain in dispute because the OSM post list is short. These cover 111 posts at Bielefeld, Soetebier, Leer, Egerkingen, Pratteln, Dijon and Laxou. One Austrian trace of 16 posts lacks a clean identifier. Neuchâtel joined Enköping and Riga on hold after ground photographs showed a separate group of three across the aisle. At Oftringen, Belfast, Tatabánya and Viborg the private previews use estimated bearings on photographed posts. Reader or cable polarity remains uncertain.
 
-No layout passed the 25 cm test. Of the 235 previews, 111 lack complete bay geometry and 124 await independent measurements. Twenty-three traces have post positions only. The old layouts at Enköping and Riga are on hold after reports of replacements.
-
-### Further field work
-
-Add the remaining 122 OSM reviews across Finland, Poland, Switzerland, Hungary, Slovakia and Luxembourg. Investigate the duplicated point and way at Oftringen. Recheck the conflicting counts at Espoo West and the underground access at Luxembourg. At Jyväskylä the 2022 flight shows construction. In Italy the aerial gaps are Parma North and two sites each in Basilicata and Calabria.
+No layout passed the 25 cm test. Of the 242 previews, 113 lack complete bay geometry and 129 await independent measurements. Twenty-seven traces have post positions only.
 
 ## Next work
 
-1. Reconcile 515 active sites without a clean OSM match. Of these, 185 have no identifier candidate, 19 are ambiguous and 311 need conflict review.
-2. Rebuild the combined survey on the next public snapshot. Verify the traces against newer imagery, both ends of each row and independent measurements. Check additional aerials and resolve expansion conflicts before using their previews.
+1. Reconcile 511 active sites without a clean OSM match. Of these, 185 have no identifier candidate, 18 are ambiguous and 308 need conflict review. Check missing inventory notes in Austria, Belgium, France and the Netherlands.
+2. Continue individual traces in France and Germany, check newer aerials and review the disputed layouts. Keep the underground garage at Luxembourg and the replacements at Vierumäki in the queue. The Italian aerial gaps are Parma North and two sites each in Basilicata and Calabria.
 3. Verify each site’s equipment, mounting, full parking layout and surroundings from overhead and eye level. Apply each reusable fix across Europe and rerun affected sites.
 4. Start the worldwide reconstruction campaign once Europe meets the completion criteria.
 

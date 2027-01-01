@@ -28,7 +28,8 @@ async function show(change) {
         const {site,context} = sites.find(s => s.site.slug === selector.value);
         if (change) {
             await stage.open(site, context);
-            lot.hidden = !stage.markEnds.length;
+            lot.hidden = !stage.markEnds.length && !stage.posts.length;
+            lot.textContent = stage.markEnds.length ? 'Parking lot' : 'Overhead';
             buildings.hidden = !context.buildings.length;
             if (!eye && !buildings.hidden) stage.siteView();
             else stage.viewpoint(eye);

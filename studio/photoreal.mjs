@@ -93,7 +93,7 @@ for (const s of index.sites) {
         if (sketch.surfaces) {
             assert(!sketch.pavers, 'Use separate surface polygons or one grid for the lot');
             context.surfaces = sketch.surfaces.map(({ring,material}) => {
-                assert(['redAsphalt','greenAsphalt','blockPaving','darkPaving','grassGrid'].includes(material));
+                assert(['redAsphalt','greenAsphalt','blueAsphalt','blockPaving','darkPaving','grassGrid'].includes(material));
                 assert(Array.isArray(ring) && ring.length >= 3 && ring.every(inImage));
                 return {ring:ring.map(local),material};
             });
@@ -130,7 +130,7 @@ for (const s of index.sites) {
             }
         }
         context.stencils = (sketch.stencils ?? []).map(({line,kind}) => {
-            assert(['riservato','evPlug'].includes(kind));
+            assert(['riservato','evPlug','tesla','teslaT'].includes(kind));
             return {line:measuredSpan(line),kind};
         });
         for (const {line,color='white',width=.105} of sketch.markings ?? []) {

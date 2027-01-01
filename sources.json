@@ -384,6 +384,13 @@
     "survey":{"country":"Croatia","bounds":[13.4141,42.3315,19.1958,46.5075],"kind":"wms","layer":"OI.OrthoimageCoverage","version":"1.1.1","crs":"EPSG:4326","visualOnly":true}
   },
   {
+    "provider":"Tesla France · IRVE","url":"https://www.data.gouv.fr/datasets/infrastructures-de-recharge-pour-vehicules-electriques-organisation-tesla-5",
+    "metadata":"https://www.data.gouv.fr/api/1/datasets/62ea8cd6af9f2e745fa84023/",
+    "license":"unspecified by the depositor","attribution":"Tesla via data.gouv.fr",
+    "redistribution":"blocked","derivatives":"local research only","coverage":"France","frequency":"per dated release",
+    "use":"private cross-check of operator station references and historical capacities only, never individual post geometry"
+  },
+  {
     "provider":"Tesla Find Us","url":"https://www.tesla.com/findus",
     "license":"No database grant confirmed","attribution":"Tesla",
     "redistribution":"blocked","derivatives":"local research only","coverage":"world including regional tesla.cn feed",
@@ -485,6 +492,36 @@
     "use":"visual comparison with proposals only"
   },
   {
+    "provider":"PlugShare","url":"https://www.plugshare.com/location/","photoPrefix":"https://www.plugshare.com/location/",
+    "license":"individual photo rights unverified","attribution":"original photographers via PlugShare",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"world","frequency":"per listing",
+    "use":"manual visual comparison of public, dated photographs on station pages only"
+  },
+  {
+    "provider":"Luc Michel · Superchargeurs","url":"https://luc-michel.fr/superchargers/","photoPrefix":"https://luc-michel.fr/superchargers/",
+    "license":"individual photo rights unverified","attribution":"Luc Michel and credited photographers",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"Europe","frequency":"per visit",
+    "use":"compare sites to dated ground photographs on the original site only"
+  },
+  {
+    "provider":"Motorway Services Online","url":"https://motorwayservices.uk/","photoPrefix":"https://motorwayservices.uk/",
+    "license":"individual photo terms vary","attribution":"named photographers via Motorway Services Online",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"United Kingdom","frequency":"per upload",
+    "use":"compare dated photographs on public File pages only, keep media external"
+  },
+  {
+    "provider":"Nabky","url":"https://nabky.com/stanica/","photoPrefix":"https://nabky.com/stanica/",
+    "license":"individual photo rights unverified","attribution":"contributing photographers via Nabky",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"Europe","frequency":"per upload",
+    "use":"view dated station photographs in the original gallery for private comparison only"
+  },
+  {
+    "provider":"Villanyautósok","url":"https://villanyautosok.hu/","photoPrefix":"https://villanyautosok.hu/",
+    "license":"individual photo rights unverified","attribution":"Villanyautósok and credited photographers",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"Hungary","frequency":"per report",
+    "use":"private visual comparison only"
+  },
+  {
     "provider":"Aalto Energy","url":"https://aalto.energy/maps/",
     "license":"individual photo rights unverified","attribution":"original photographers via Aalto Energy",
     "redistribution":"blocked","derivatives":"no assets","coverage":"world","frequency":"per listing",
@@ -533,8 +570,9 @@
   },
   {
     "provider":"Open Charge Map","url":"https://openchargemap.org/about/terms","license":"mixed contributor and third-party terms",
+    "photoPrefix":"https://openchargemap.io/poi/details/",
     "attribution":"Open Charge Map and original provider","redistribution":"blocked pending per-record review","derivatives":"per provider",
-    "coverage":"world","frequency":"ongoing","use":"candidate"
+    "coverage":"world","frequency":"ongoing","use":"candidate and visual comparison of dated public photographs only"
   },
   {
     "provider":"European Alternative Fuels Observatory","url":"https://alternative-fuels-observatory.ec.europa.eu/",

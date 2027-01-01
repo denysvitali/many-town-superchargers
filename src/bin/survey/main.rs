@@ -92,8 +92,10 @@ fn apply_review(
         return true;
     }
     row["note"] = note["note"].clone();
-    if let Some(photo) = note.get("photoHardware") {
-        row["photoHardware"] = photo.clone();
+    for key in ["photoHardware", "photoFacing"] {
+        if let Some(photo) = note.get(key) {
+            row[key] = photo.clone();
+        }
     }
     for url in list(&note["links"]).iter().filter_map(V::as_str) {
         if (url.starts_with("https://forum.supercharge.info/t/")
@@ -309,6 +311,24 @@ fn inspect(
             hold = true;
         }
     }
+    let mut directions = None;
+    if !hold && let Some(photo) = result.get("photoFacing") {
+        if let Some(bearings) = hardware::photo_bearings(
+            site,
+            &result,
+            audit,
+            sources,
+            time::OffsetDateTime::now_utc().date(),
+        ) {
+            evidence["photoFacing"] = photo.clone();
+            evidence["positions"] =
+                json!("OSM posts, estimated headings from photos where specified");
+            directions = Some(bearings);
+        } else {
+            flags.push("check photo bearings, date, count, source and hardware".into());
+            hold = true;
+        }
+    }
     let poses = if hold {
         flags.push("scene withheld pending review".into());
         None
@@ -346,7 +366,14 @@ fn inspect(
         flags.push("no mapped posts".into());
         None
     };
-    if let Some(poses) = poses {
+    if let Some(mut poses) = poses {
+        if let Some(bearings) = directions {
+            for (pose, bearing) in poses.iter_mut().zip(bearings) {
+                if let Some(angle) = bearing {
+                    pose.2 = angle;
+                }
+            }
+        }
         evidence["model"] = json!(["hoop", "slab"][model]);
         let file = format!("scenes/{key}.gltf");
         let scene = models[model].render(&poses, &evidence);
