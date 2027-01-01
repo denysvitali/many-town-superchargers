@@ -1,6 +1,6 @@
 # many-town-superchargers
 
-A worldwide Supercharger map with an offline rendering experiment at Arbedo-Castione. [Initial country report](coverage.md) · [Source and reuse registry](sources.json)
+A worldwide Supercharger map with an offline rendering experiment at Arbedo-Castione. [European mapping progress](PROGRESS.md) · [Initial country report](coverage.md) · [Source and reuse registry](sources.json)
 
 The first European inventory import found **1,815 open** locations across 32 countries, plus 12 expanding and three temporarily closed. The full 2,455 records include voting candidates and closed sites. Arbedo has a full native scene. The [Find Us compiler](#find-us-3d-pipeline) also builds local 3D post layouts in batches. Explore the mapped sites and both cars at [denysvitali.github.io/many-town-superchargers](https://denysvitali.github.io/many-town-superchargers/).
 
@@ -29,6 +29,15 @@ python -m http.server 8012 --bind 127.0.0.1 --directory out/world/atlas
 ```
 
 Open [the private atlas](http://127.0.0.1:8012). The script runs both Rust inventory commands, checks the [hardware audit](validation/hardware.md) against the input snapshots and builds a separate local map. It keeps all active inventory pins. Only unambiguous, count-matched single-generation V2, V3 and V4 records can receive OSM geometry. V2 and V3 use the same approximate hoop. Inventory hardware never supplies coordinates. Search by name or open a link ending in `#site/<inventory-id>`. The private atlas and audit must stay out of Pages and releases.
+
+To combine [survey batches](#layout-survey) on the same snapshot, choose a **new** destination under `out/surveys`. For example, after building the private atlas and the pilot survey, run
+
+```sh
+python scripts/europe.py europe-01 pilot
+python scripts/atlas.py --survey europe-01
+```
+
+Append any further source batch names after `pilot`. The first command replays private imagery, notes, context and measurements offline, rejects conflicting files and rebuilds the scenes. Inspect `out/surveys/europe-01/queue.json` for every open or expanding European inventory record, including unmatched sites. Open the batch’s `index.html` for aerial review. The second command links **Survey preview** on matching private map entries. It checks the audit and viewer hashes. When using [OSM history](validation/hardware.md#checking-former-station-nodes), supply the same `--conversions` file on both atlas runs.
 
 ## Build the European index
 
@@ -65,13 +74,17 @@ target/release/survey out/published-sites.json europe all
 
 The arguments are an OSM explorer snapshot, a local batch name and a selector. Use `pilot` for Ljubljana, three sites in South Tyrol, three in Bavaria and three in Austria. Use `all`, comma-separated country codes like `IT,DE,AT` or exact OSM IDs like `way/1171084777` for other batches. An existing explorer export works offline. Reuse the same batch and selector to rebuild from cache. Each batch owns its images, reviews and generated scenes.
 
-Open `out/surveys/pilot/index.html` locally. The Rust compiler projects the map onto a north-up 120 m square. It searches for parallel bright segments 2.1–3.9 m apart. Green highlights candidates within 65 cm of a long mapped bay edge. Inspect the plain image too. Resolution, shadows, roofs, age and alignment can produce missed or false matches. These hints never generate paint or post coordinates. The 3D viewer prefers complete, distinct OSM post positions with derived headings and illustrative hardware.
+Open `out/surveys/pilot/index.html` locally. The Rust compiler projects the map onto a north-up 120 m square, widening it up to 300 m to fit mapped geometry. It searches for parallel bright segments 2.1–3.9 m apart. Green highlights candidates within 65 cm of a long mapped bay edge. Inspect the plain image too. Resolution, shadows, roofs, age and alignment can produce missed or false matches. These hints never generate paint or post coordinates. The 3D viewer prefers complete, distinct OSM post positions with derived headings and illustrative hardware.
+
+Use `--hardware-audit out/surveys/worldwide/hardware.json` on the matching OSM snapshot to add inventory evidence to a private survey. An open, unambiguous V2, V3 or V4 record with matching capacity and post count can supply the model. Count conflicts and non-open status on unique matches withhold previews. Traces keep their own observed model.
 
 ### Walk around a survey in 3D
 
 Run `target/release/survey out/published-sites.json pilot pilot --context 7` for a small local OSM survey. The optional budget covers up to ten uncached neighbourhoods per run, only for renderable sites. The compiler reads complete ways for buildings, roads, parking and woodland, plus individual trees and lamps. Local extracts stay in `osm/` under the batch and are reused offline. Remove an obsolete extract before refreshing it. Use regional data and the worldwide pipeline for bulk coverage.
 
 After building the public assets with `npm run site --prefix studio`, run `node studio/photoreal.mjs out/surveys/pilot`. Open the resulting private `photoreal.html` in a WebGL browser. **Site view** frames nearby buildings. **Parking lot** fits the surrounding parking rows when available. Drag to orbit or zoom with the wheel. Rebuild after changing a survey. The offline file embeds the charger meshes, skies and scanned surfaces.
+
+Append `--explorer` to reuse matching OSM scenery from `out/site` where a mapped row lacks a local extract. The first mapped post anchors that scenery. Use `#<slug>` from the survey index to open one site directly in either viewer.
 
 For local aerial details, save `context/<slug>.json` in the batch with the current `id`, `fingerprint` and source attribution in `source` for external surveys. Use survey pixel coordinates with the first measured post as the common anchor. Use these optional fields.
 
@@ -86,6 +99,8 @@ Keep the sketch local. Heights estimated from levels, window patterns, landscapi
 When OSM has no posts, compare dated photos and local planning records with the orthophoto. Check for later expansions and confirm the address and stall count. Use **Trace from this aerial** only where the evidence supports individual positions. Choose a post style and **New row**. Mark the first divider from the curb to the aisle. Click a post, then the next divider in the same direction. Repeat for each bay. Start another row across an aisle or gap. Mark accessible rows separately. Set the aisle cap length only for visible T-shaped paint. Use Undo to correct points. Export before closing the browser. All such measurements are approximate and private.
 
 For batch work a review can include `trace` with `model` set to `slab` or `hoop` and a `rows` array. Each row contains `posts` as ordered [x,y] points and `edges` as one more [rear, aisle] point pair than posts, with optional `accessible` and `capMetres`. Use the image pixel frame from the index, with the origin at top left. Rust checks coverage, counts, spacing and direction, converts to metres relative to the first post and draws shared dividers once in the offline viewer. Without a complete valid trace, missing OSM positions still withhold 3D. Never copy traces into OSM or the public explorer.
+
+When photos show side-facing or reversed chargers, set **Post faces** for that row. Its `facingOffsetDegrees` is measured clockwise from the rear-to-aisle direction. Use `-90`, `0` (default), `90` or `180`. Split rows at a change in facing and reuse the common divider. Rotation leaves the paint and post positions fixed.
 
 Use discussion links and browser-mcp to check dated ground photos. Save **Export review** to the batch’s `reviews/` directory under the suggested filename, then rerun without `--fetch`. The compiler withholds a preview on a conflicting reported count or a changed map record or image until reviewed again. The JSON index records sources, hashes, flags and results. The review is local to that batch.
 

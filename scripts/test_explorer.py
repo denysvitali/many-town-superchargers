@@ -4,6 +4,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from shapely import Polygon
+
 from chargers import hoop, slab
 from explorer import build, genuine, layout, sites
 from regional import bay_corners
@@ -32,6 +34,25 @@ def post(node, x, **tags):
 
 
 class ExplorerTest(unittest.TestCase):
+    def test_single_row_faces_into_station_without_bays(self):
+        def headings(ring, xs=(0, 3, 6), capacity="3"):
+            area = station("way/1", 3, capacity=capacity)
+            area["outline"] = [[y / 111132, x / 111320] for x, y in ring + ring[:1]]
+            doc = extract("test", [area], [post(i, x) for i, x in enumerate(xs)])
+            return [p[2] for p in sites([doc])[0]["posts"]]
+
+        south = [(-1, .5), (7, .5), (7, -5), (-1, -5)]
+        self.assertEqual(headings(south), [180] * 3)
+        self.assertEqual(headings(south[::-1], (6, 0, 3)), [180] * 3)
+        # Keep the existing undirected fallback for ambiguous and incomplete rows.
+        self.assertEqual(headings(south, capacity="4"), [0] * 3)
+        self.assertEqual(headings(south, (0, 1, 6)), [0] * 3)
+        both = [(-1, 5), (7, 5), (7, -5), (-1, -5)]
+        self.assertEqual(headings(both), [0] * 3)
+        # The apparent south bay for the middle post crosses a notch.
+        notch = south[:3] + [(4, -5), (4, -2), (2, -2), (2, -5)] + south[3:]
+        self.assertEqual(headings(notch), [0] * 3)
+
     def test_merges_and_attaches(self):
         doc = extract(
             "austria",
@@ -165,6 +186,25 @@ class ExplorerTest(unittest.TestCase):
         station_way["tags"]["capacity"] = "2"
         self.assertNotIn("pavers", sites([doc])[0])
         self.assertNotIn("v4", sites([doc])[0])
+
+    def test_missing_interior_bay_only_reverses_with_matching_support(self):
+        def box(x1, x2, y1, y2):
+            return [[y / 111132, x / 111320] for x, y in
+                    ((x1, y1), (x1, y2), (x2, y2), (x2, y1))]
+
+        row = [[0, x / 111320] for x in (0, 3, 6)]
+        bays = [box(-1, 1, -5, 0), box(5, 7, -5, 0)]
+        area = Polygon(box(-2, 8, -6, .5))
+        self.assertEqual(layout([0, 0], row, bays, area), ([180] * 3, bays))
+        self.assertEqual(layout([0, 0], row, bays, area, require_complete=True), ([], []))
+        self.assertEqual(layout([0, 0], row, bays, area, allow_pairs=False)[0], [180, 0, 180])
+        both = Polygon(box(-2, 8, -6, 6))
+        self.assertEqual(layout([0, 0], row, bays, both)[0], [180, 0, 180])
+        self.assertEqual(layout([0, 0], row, bays[:1], area)[0], [180, 0, 0])
+        opposed = [bays[0], box(5, 7, 0, 5)]
+        self.assertEqual(layout([0, 0], row, opposed, area)[0], [180, 0, 0])
+        missing_end = [bays[0], box(2, 4, -5, 0)]
+        self.assertEqual(layout([0, 0], row, missing_end, area)[0], [180, 180, 0])
 
     def test_repeated_back_to_back_pairs_only_change_unmatched_turns(self):
         points = [[y / 111132, x / 111320] for x in (0, 3) for y in (0, 1)]

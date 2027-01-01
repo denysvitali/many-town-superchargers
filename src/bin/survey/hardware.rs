@@ -12,19 +12,30 @@ fn location(s: &str) -> Option<String> {
 }
 
 fn tesla(web: &V) -> Option<String> {
-    let url = web
-        .as_str()?
-        .split(['?', '#'])
-        .next()?
-        .trim_end_matches('/');
+    let url = web.as_str()?.split('#').next()?;
+    let (url, query) = url.split_once('?').unwrap_or((url, ""));
     let (host, path) = url.strip_prefix("https://")?.split_once('/')?;
     if !matches!(host, "tesla.com" | "www.tesla.com") {
         return None;
     }
-    let parts: Vec<_> = path.split('/').collect();
+    let mut ids = query
+        .split('&')
+        .filter_map(|arg| arg.strip_prefix("location="));
+    let query_id = ids.next();
+    if ids.next().is_some() {
+        return None;
+    }
+    let parts: Vec<_> = path.trim_end_matches('/').split('/').collect();
     match parts.as_slice() {
+        ["findus"] | [_, "findus"] => location(query_id?),
         ["findus", "location", "supercharger", id]
-        | [_, "findus", "location", "supercharger", id] => location(id),
+        | [_, "findus", "location", "supercharger", id]
+        | ["charging", "guest", "site", id] => {
+            if query_id.is_some_and(|q| !q.eq_ignore_ascii_case(id)) {
+                return None;
+            }
+            location(id)
+        }
         _ => None,
     }
 }
@@ -39,12 +50,23 @@ fn gap(site: &V, record: &V) -> Option<f64> {
     Some(precision::cm([b, a], [y, x]) / 100.)
 }
 
-fn assess(row: &mut V, site: &V, record: &V, number: u64, web: Option<&str>) {
+fn assess(row: &mut V, site: &V, record: &V, number: u64, web: Option<&str>, conversion: &V) {
     let mut issues = Vec::new();
     let mut evidence = Vec::new();
     if let Some(id) = record["osmId"].as_u64() {
         if id == number {
             evidence.push("osmId")
+        } else if conversion["node"] == id
+            && site["id"].as_str().is_some_and(|s| s.starts_with("way/"))
+            && web.is_some_and(|w| conversion["locationId"] == w)
+            && conversion["changeset"].as_u64().is_some_and(|n| n > 0)
+            && matches!(
+                conversion["link"].as_str(),
+                Some("post" | "boundary" | "deleted" | "enclosed")
+            )
+        {
+            evidence.push("osmConversion");
+            row["conversion"] = conversion.clone();
         } else {
             issues.push("different OSM number")
         }
@@ -129,7 +151,7 @@ fn assess(row: &mut V, site: &V, record: &V, number: u64, web: Option<&str>) {
     }
 }
 
-fn reconcile(doc: &V, feed: &V) -> Result<V> {
+fn reconcile(doc: &V, feed: &V, conversions: &V) -> Result<V> {
     let sites = select(doc, "all")?;
     let mut records = BTreeMap::new();
     let mut by_number = BTreeMap::<u64, Vec<u64>>::new();
@@ -197,7 +219,15 @@ fn reconcile(doc: &V, feed: &V) -> Result<V> {
         match candidates.first() {
             None => row["result"] = json!("unmatched"),
             Some(id) if candidates.len() == 1 && claims[id] == 1 => {
-                assess(&mut row, site, records[id], number, web.as_deref())
+                let record = records[id];
+                // A history link can explain a stale number only after the normal
+                // worldwide match. Never use it to choose between claimants.
+                let conversion = record["osmId"]
+                    .as_u64()
+                    .filter(|n| by_number[n].len() == 1)
+                    .map(|_| &conversions[site["id"].as_str().unwrap()])
+                    .unwrap_or(&V::Null);
+                assess(&mut row, site, record, number, web.as_deref(), conversion)
             }
             _ => row["result"] = json!("ambiguous"),
         }
@@ -232,28 +262,119 @@ fn reconcile(doc: &V, feed: &V) -> Result<V> {
     }))
 }
 
-pub(super) fn run(map: &Path, feed: &Path, dir: &Path) -> Result<()> {
+pub(super) fn run(map: &Path, feed: &Path, dir: &Path, history: Option<&Path>) -> Result<()> {
     let output = dir.join("hardware.json");
     if output.try_exists()? {
         fs::remove_file(&output)?
     }
     let osm = fs::read(map)?;
     let inventory = fs::read(feed)?;
+    let map_hash = hash(&osm);
+    let feed_hash = hash(&inventory);
+    let mut conversions = V::Null;
+    let mut digest = None;
+    if let Some(path) = history {
+        let raw = fs::read(path)?;
+        let mut data: V = serde_json::from_slice(&raw)?;
+        if data["mapSha256"] != map_hash
+            || data["feedSha256"] != feed_hash
+            || data["distribution"] != "local only"
+            || !data["ways"].is_object()
+        {
+            return Err("conversion evidence does not match audit inputs".into());
+        }
+        conversions = data["ways"].take();
+        digest = Some(hash(raw));
+    }
     let mut report = reconcile(
         &serde_json::from_slice(&osm)?,
         &serde_json::from_slice(&inventory)?,
+        &conversions,
     )?;
-    report["mapSha256"] = json!(hash(osm));
-    report["feedSha256"] = json!(hash(inventory));
+    report["mapSha256"] = json!(map_hash);
+    report["feedSha256"] = json!(feed_hash);
+    if let Some(h) = digest {
+        report["conversionsSha256"] = json!(h);
+    }
     fs::create_dir_all(dir)?;
     fs::write(&output, serde_json::to_vec_pretty(&report)?)?;
     println!("{} {}", output.display(), report["summary"]);
     Ok(())
 }
 
+/// Load a private, snapshot-bound report without changing the OSM document.
+pub(super) fn index(path: &Path, map: &[u8]) -> Result<BTreeMap<String, V>> {
+    let mut audit: V = serde_json::from_slice(&fs::read(path)?)?;
+    if audit["mapSha256"] != hash(map)
+        || audit["distribution"] != "local only"
+        || audit["source"] != "Supercharge.info allSites"
+        || audit["version"] != 1
+        || !audit["feedSha256"]
+            .as_str()
+            .is_some_and(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+    {
+        return Err("hardware audit does not match survey inputs".into());
+    }
+    let digest = audit["feedSha256"].clone();
+    let mut rows = BTreeMap::new();
+    for mut row in audit["sites"]
+        .as_array_mut()
+        .ok_or("missing audit sites")?
+        .drain(..)
+    {
+        let key = row["id"].as_str().ok_or("missing audit ID")?.to_owned();
+        row["feedSha256"] = digest.clone();
+        if rows.insert(key, row).is_some() {
+            return Err("duplicate audit ID".into());
+        }
+    }
+    Ok(rows)
+}
+
+/// Only corroborated single-generation layouts may use inventory hardware.
+/// A trace has its own photograph-based model and never takes this path.
+pub(super) fn model(row: &V, count: usize) -> Option<(&str, usize)> {
+    let types = row["hardware"].as_object()?;
+    if row["result"] != "confirmed"
+        || row["status"] != "OPEN"
+        || list(&row["candidates"]).len() != 1
+        || !list(&row["issues"]).is_empty()
+        || count == 0
+        || row["posts"] != count
+        || row["inventoryCapacity"] != count
+        || row["capacity"] != count
+        || types.len() != 1
+    {
+        return None;
+    }
+    let name = types.keys().next()?;
+    if types[name] != count {
+        return None;
+    }
+    match name.as_str() {
+        "v2" | "v3" => Some((name, 0)),
+        "v4" => Some((name, 1)),
+        _ => None,
+    }
+}
+
+pub(super) fn conflict(row: &V) -> bool {
+    row["result"] == "review"
+        && list(&row["issues"]).iter().any(|issue| {
+            matches!(
+                issue.as_str(),
+                Some("capacity disagreement" | "post count disagreement" | "not open")
+            )
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn reconcile(doc: &V, feed: &V) -> Result<V> {
+        super::reconcile(doc, feed, &V::Null)
+    }
 
     fn inputs() -> (V, V) {
         let map = json!({"license":"ODbL-1.0","attribution":"OpenStreetMap contributors",
@@ -263,6 +384,77 @@ mod tests {
             "gps":{"latitude":1,"longitude":2},"stallCount":3,
             "stalls":{"urban":0,"v4":3,"accessible":1,"trailerFriendly":2}}]);
         (map, feed)
+    }
+
+    #[test]
+    fn findus_links_require_one_explicit_location() {
+        for path in [
+            "findus?location=Ab-12",
+            "xx_YY/findus/?bounds=0%2C1&location=Ab-12#map",
+            "charging/guest/site/Ab-12",
+        ] {
+            assert_eq!(
+                tesla(&json!(format!("https://tesla.com/{path}"))).as_deref(),
+                Some("ab-12")
+            );
+        }
+        for path in [
+            "findus?mylocation=1",
+            "findus?location=1&location=2",
+            "findus?location=1%262",
+            "findus#?location=1",
+            "store?location=1",
+            "findus/location/supercharger/one?location=two",
+            "charging/guest/site/12/info",
+        ] {
+            assert!(tesla(&json!(format!("https://www.tesla.com/{path}"))).is_none());
+        }
+    }
+
+    #[test]
+    fn conversion_requires_a_unique_claim_and_changes_only_the_number_check() {
+        let (map, mut feed) = inputs();
+        feed[0]["osmId"] = json!(8);
+        let history =
+            json!({"way/7":{"node":8,"locationId":"test-1","changeset":1,"link":"boundary"}});
+        let audit = |feed: &V, history: &V| {
+            super::reconcile(&map, feed, history).unwrap()["sites"][0].clone()
+        };
+        let row = audit(&feed, &history);
+        assert_eq!(row["result"], "confirmed");
+        assert_eq!(row["matchedBy"], json!(["osmConversion", "locationId"]));
+        let mut bad = history.clone();
+        bad["way/7"]["locationId"] = json!("other");
+        assert_eq!(audit(&feed, &bad)["result"], "review");
+        let mut rival = feed[0].clone();
+        rival["id"] = json!(11);
+        rival["locationId"] = json!("other");
+        rival["status"] = json!("CLOSED");
+        assert_eq!(
+            audit(&json!([feed[0], rival]), &history)["result"],
+            "review"
+        );
+        feed[0]["stallCount"] = json!(4);
+        assert_eq!(audit(&feed, &history)["result"], "review");
+    }
+
+    #[test]
+    fn survey_models_need_complete_undisputed_mapped_posts() {
+        let (mut map, mut feed) = inputs();
+        map["sites"][0]["posts"] = json!([[1, 2, 0], [1, 3, 0], [1, 4, 0]]);
+        let get = |feed: &V| reconcile(&map, feed).unwrap()["sites"][0].clone();
+        let row = get(&feed);
+        assert_eq!(model(&row, 3), Some(("v4", 1)));
+        assert!(model(&row, 2).is_none());
+        for stalls in [json!({"urban":3}), json!({"v2":1,"v4":2})] {
+            feed[0]["stalls"] = stalls;
+            assert!(model(&get(&feed), 3).is_none());
+        }
+        feed[0]["stalls"] = json!({"v3":3});
+        assert_eq!(model(&get(&feed), 3), Some(("v3", 0)));
+        feed[0]["stallCount"] = json!(4);
+        assert!(conflict(&get(&feed)));
+        assert!(model(&get(&feed), 3).is_none());
     }
 
     #[test]

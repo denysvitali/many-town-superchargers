@@ -76,3 +76,55 @@ class WorldTest(unittest.TestCase):
         self.assertNotIn("bays", site)
         add_parking([site], snapshot(way | {"tags": {"amenity": "parking"}}))
         self.assertEqual(len(site["parkingLots"]), 1)
+
+    def test_legacy_destination_name_requires_independent_station_evidence(self):
+        tags = {"name": "Tesla Destination Charger", "operator": "Tesla",
+                "brand:wikidata": "Q17089620", "ref:tesla": "abc",
+                "website": "https://www.tesla.com/findus/location/supercharger/abc",
+                "capacity": "10", "socket:type2_combo": "10",
+                "socket:type2_combo:output": "150 kW"}
+        (item,), _ = extract(snapshot(station(1, 0, **tags)))
+        self.assertEqual(item["stalls"], 10)
+        self.assertNotIn("posts", item)
+        for key in tags.keys() - {"name"}:
+            with self.subTest(key=key):
+                rejected = tags.copy()
+                del rejected[key]
+                self.assertFalse(extract(snapshot(station(1, 0, **rejected)))[0])
+        tags["socket:type2_combo:output"] = "22 kW"
+        self.assertFalse(extract(snapshot(station(1, 0, **tags)))[0])
+
+    def test_station_relations_must_partition_the_whole_loose_group(self):
+        from world import replace_groups
+
+        posts = [[0, i / 100000, 90] for i in range(4)]
+        group = dict(id="node/1", posts=posts, region="A")
+        node = dict(type="node", id=1, tags={"man_made": "charge_point"})
+
+        def split(k, x):
+            ring = [{"lat": y/100000, "lon": (x + delta)/100000}
+                    for y, delta in [(-1, -.5), (1, -.5), (1, 1.5), (-1, 1.5), (-1, -.5)]]
+            return dict(type="relation", id=k, tags={
+                "amenity": "charging_station", "type": "multipolygon", "capacity": "2"},
+                members=[dict(type="way", role="outer", geometry=ring[:3]),
+                         dict(type="way", role="outer", geometry=ring[2:])])
+
+        a, b = split(2, 0), split(3, 2)
+        sites = [dict(id="relation/2", posts=posts[:2]), dict(id="relation/3", posts=posts[2:])]
+
+        def apply():
+            return replace_groups([group], sites, snapshot(node, a, b))
+
+        self.assertEqual([r["id"] for r in apply()], ["relation/2", "relation/3"])
+        self.assertTrue(all(r["region"] == "A" for r in apply()))
+        group["web"] = "https://www.tesla.com/findus/location/supercharger/existing"
+        self.assertEqual(apply(), [group])
+        del group["web"]
+        b["members"][0]["role"] = "inner"
+        self.assertEqual(apply(), [group])
+        b = split(3, 1)
+        self.assertEqual(apply(), [group])
+        b = split(3, 2)
+        b["tags"]["capacity"] = "3"
+        self.assertEqual(apply(), [group])
+        self.assertEqual(replace_groups([group], sites[:1], snapshot(node, a)), [group])

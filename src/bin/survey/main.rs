@@ -119,13 +119,20 @@ fn inspect(
     dir: &Path,
     budget: &mut usize,
     models: &[Template; 2],
+    audit: Option<&V>,
 ) -> Result<V> {
     let at = coord(&site["at"])?;
     let country = site["region"].as_str().ok_or("missing region")?;
     let posts = list(&site["posts"]);
     let bays = list(&site["bays"]);
     let count = site["stalls"].as_u64().unwrap_or(0) as usize;
-    let view = View::new(at, 120.);
+    let view = View::fit(
+        at,
+        posts
+            .iter()
+            .chain(list(&site["outline"]))
+            .chain(bays.iter().flat_map(list)),
+    )?;
     let dots = posts
         .iter()
         .map(|p| view.pixel(p))
@@ -160,7 +167,10 @@ fn inspect(
     } else {
         flags.push("no configured aerial coverage".into())
     }
-    let (lines, parking) = if let Some(name) = image["file"].as_str() {
+    let (lines, parking) = if image["visualOnly"] == true {
+        flags.push("visual comparison only · tracing disabled".into());
+        (vec![], V::Null)
+    } else if let Some(name) = image["file"].as_str() {
         let gray = image::open(dir.join(name))?.into_luma8();
         let ppm = SIZE as f64 / view.metres;
         let seeds = markings::candidates(&gray, ppm);
@@ -195,7 +205,22 @@ fn inspect(
     let mut evidence = json!({"positions":"OSM posts, derived headings","hardware":"illustrative",
         "osm":site["id"],"attribution":"© OpenStreetMap contributors, ODbL 1.0","review":[]});
     let trace = note.as_ref().map(|n| &n["trace"]).filter(|t| !t.is_null());
-    let poses = if conflict {
+    let mut hold = conflict;
+    if let Some(row) = audit {
+        if hardware::conflict(row) {
+            flags.push(format!("inventory review: {}", row["issues"]));
+            hold = true;
+        } else if count == posts.len()
+            && let Some((name, mesh)) = hardware::model(row, count)
+        {
+            model = mesh;
+            evidence["hardware"] = json!(format!("Supercharge.info {name}, count matched only"));
+            evidence["inventory"] = json!({"source":"Supercharge.info allSites","type":name,
+                "feedSha256":row["feedSha256"],"inventoryId":row["candidates"][0],
+                "status":"count matched, not photographically verified"});
+        }
+    }
+    let poses = if hold {
         flags.push("scene withheld pending review".into());
         None
     } else if !posts.is_empty() {
@@ -203,9 +228,9 @@ fn inspect(
             .map_err(|_| flags.push("post count or position conflict".into()))
             .ok()
     } else if let Some(t) = trace {
-        let layout = image["sha256"]
-            .as_str()
-            .and_then(|_| trace::compile(t, count, view.metres / SIZE as f64));
+        let layout = (image["visualOnly"] != true && image["sha256"].is_string())
+            .then(|| trace::compile(t, count, view.metres / SIZE as f64))
+            .flatten();
         if let Some(layout) = layout {
             result["trace"] = t.clone();
             flags.push("Approximate aerial trace · local only".into());
@@ -235,19 +260,23 @@ fn inspect(
 }
 fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
-    let usage = "usage: survey SITES.json BATCH pilot|all|CC,CC|node/ID,way/ID [--fetch N] [--context N] [--require-cm 1..100]\n       survey SITES.json BATCH all --hardware-only allSites.json";
+    let usage = "usage: survey SITES.json BATCH pilot|all|CC,CC|node/ID,way/ID [--fetch N] [--context N] [--hardware-audit FILE] [--require-cm 1..100]\n       survey SITES.json BATCH all --hardware-only allSites.json [--conversions FILE]";
     if args.len() < 3 || (args.len() - 3) % 2 != 0 {
         return Err(usage.into());
     }
     let mut inventory = None;
+    let mut audit = None;
+    let mut history = None;
     let mut fetch = None;
     let mut neighbourhood = None;
     let mut strict = None;
     for pair in args[3..].as_chunks::<2>().0 {
         match pair[0].as_str() {
-            "--hardware-only" if args.len() == 5 && args[2] == "all" => {
+            "--hardware-only" if args[2] == "all" && inventory.is_none() => {
                 inventory = Some(Path::new(&pair[1]))
             }
+            "--hardware-audit" if audit.is_none() => audit = Some(Path::new(&pair[1])),
+            "--conversions" if history.is_none() => history = Some(Path::new(&pair[1])),
             "--fetch" if fetch.is_none() => fetch = Some(pair[1].parse()?),
             "--context" if neighbourhood.is_none() => {
                 neighbourhood = Some(pair[1].parse::<usize>()?)
@@ -277,7 +306,13 @@ fn main() -> Result<()> {
     }
     let dir = Path::new("out/surveys").join(batch);
     if let Some(feed) = inventory {
-        return hardware::run(Path::new(&args[0]), feed, &dir);
+        if audit.is_some() || fetch.is_some() || neighbourhood.is_some() || strict.is_some() {
+            return Err(usage.into());
+        }
+        return hardware::run(Path::new(&args[0]), feed, &dir, history);
+    }
+    if history.is_some() {
+        return Err(usage.into());
     }
     // Invalidate the previous qualified export even on a failed rebuild.
     for file in ["qualified.geojson", "precision.json"] {
@@ -286,7 +321,9 @@ fn main() -> Result<()> {
             fs::remove_file(path)?;
         }
     }
-    let doc = read(Path::new(&args[0]))?;
+    let raw = fs::read(&args[0])?;
+    let doc: V = serde_json::from_slice(&raw)?;
+    let audit = audit.map(|path| hardware::index(path, &raw)).transpose()?;
     let selection = select(&doc, &args[2])?;
     let sources: Vec<V> = serde_json::from_str(include_str!("../../../sources.json"))?;
     for sub in ["scenes", "images", "reviews", "checks", "forms", "osm"] {
@@ -320,7 +357,14 @@ fn main() -> Result<()> {
     }
     let mut rows = vec![];
     for site in selection {
-        let mut item = inspect(site, &sources, &dir, &mut budget, &models)?;
+        let row = audit
+            .as_ref()
+            .map(|rows| {
+                rows.get(site["id"].as_str().unwrap())
+                    .ok_or("incomplete hardware audit")
+            })
+            .transpose()?;
+        let mut item = inspect(site, &sources, &dir, &mut budget, &models, row)?;
         context::add(&mut item, &dir, &mut remaining, &sources)?;
         eprintln!(
             "{} {} · {} posts · {} · {}",
@@ -336,7 +380,7 @@ fn main() -> Result<()> {
         );
         rows.push(item)
     }
-    let index = json!({"version":1,"source":"OSM survey","distribution":"local only","attribution":doc["attribution"],"updated":doc["updated"],"sites":rows});
+    let index = json!({"version":1,"source":"OSM survey","distribution":"local only","mapSha256":hash(&raw),"attribution":doc["attribution"],"updated":doc["updated"],"sites":rows});
     fs::write(dir.join("index.json"), serde_json::to_vec_pretty(&index)?)?;
     let viewer = dir.join("review.html");
     if viewer.exists() {

@@ -1,0 +1,59 @@
+import unittest
+
+from conversions import conversion, resolve
+
+
+class Conversions(unittest.TestCase):
+    def setUp(self):
+        self.tags = {"amenity": "charging_station", "brand": "Tesla Supercharger",
+                     "capacity": "4", "ref:tesla": "test"}
+        self.site = {"id": "way/2", "at": [1, 2], "stalls": 4,
+                     "web": "https://www.tesla.com/findus/location/supercharger/Test",
+                     "outline": [[.9999, 1.9999], [1.0001, 1.9999], [1, 2.0001]]}
+        self.old = dict(id=1, version=5, lat=1, lon=2, tags=dict(self.tags))
+        self.node = dict(id=1, version=6, changeset=7, visible=False)
+        self.way = dict(id=2, version=1, changeset=7, tags=self.tags, nodes=[3, 4, 5, 3])
+
+    def proof(self):
+        return conversion(self.site, self.old, self.node, self.way, self.way)
+
+    def test_deleted_requires_common_edit_no_contradictions_and_local_evidence(self):
+        self.assertEqual(self.proof()["link"], "deleted")
+        for key, value in [("changeset", 8), ("id", 2), ("version", 7)]:
+            original = self.node[key]
+            self.node[key] = value
+            self.assertIsNone(self.proof())
+            self.node[key] = original
+        self.old["tags"]["ref:tesla"] = "rival"
+        self.assertIsNone(self.proof())
+        del self.old["tags"]["ref:tesla"]
+        self.assertEqual(self.proof()["link"], "enclosed")
+        self.old["lon"] += .0002
+        self.assertIsNone(self.proof())
+        self.old["lon"] = 2
+        self.old["tags"]["capacity"] = "3"
+        self.assertIsNone(self.proof())
+
+    def test_retained_node_needs_direct_membership(self):
+        self.node.update(visible=True, lat=1, lon=2)
+        self.assertIsNone(self.proof())
+        self.way["nodes"][1] = 1
+        self.assertEqual(self.proof()["link"], "boundary")
+        self.node["tags"] = self.tags
+        self.assertIsNone(self.proof())
+
+    def test_follow_a_retagged_point_only_at_the_same_position(self):
+        self.node.update(visible=True, lat=1, lon=2, tags={"man_made": "charge_point"})
+        self.site["posts"] = [[1, 2, 90]]
+        latest = dict(self.node, version=7, changeset=8)
+        data = {"node": {0: latest, 6: self.node, 5: self.old}, "way": {0: self.way, 1: self.way}}
+
+        def lookup(kind, keys):
+            return {(n, v): data[kind][v] for n, v in keys}
+
+        def run():
+            return resolve({2: 1}, {"way/2": self.site}, lookup)
+
+        self.assertEqual(run()["way/2"]["link"], "post")
+        latest["lat"] = 1.00001
+        self.assertEqual(run(), {})

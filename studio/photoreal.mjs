@@ -1,5 +1,6 @@
 // Private offline companion to a Rust survey. No imagery goes into the bundle.
 import { build } from 'esbuild';
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +14,16 @@ const read = path => JSON.parse(readFileSync(resolve(dir, path), 'utf8'));
 const sites = [];
 const index = read('index.json');
 assert.equal(index.source, 'OSM survey');
+// Optional offline scenery for mapped rows without a separate local extract.
+// The first mapped post anchors the scene. Inventory pins never supply geometry.
+const explorer = new Map();
+if (process.argv.includes('--explorer')) {
+    const raw = readFileSync(resolve(publicDir, 'sites.json'));
+    assert.equal(createHash('sha256').update(raw).digest('hex'), index.mapSha256);
+    const osm = JSON.parse(raw);
+    assert.equal(osm.license, 'ODbL-1.0');
+    for (const s of osm.sites) explorer.set(s.id, s);
+}
 for (const s of index.sites) {
     if (!s.scene) continue;
     assert.match(s.slug, /^[0-9a-f]{64}$/);
@@ -22,19 +33,35 @@ for (const s of index.sites) {
     assert(['slab', 'hoop'].includes(s.evidence.model));
     const posts = nodes.map(({translation:[x,,z], rotation:[,sin,,cos]}) =>
         [x, z, -360 * Math.atan2(sin, cos) / Math.PI]);
-    const site = { id:s.id, name:s.name, posts, metric:true, v4:s.evidence.model === 'slab',
+    const site = { id:s.id, slug:s.slug, region:s.region, name:s.name, posts, metric:true, v4:s.evidence.model === 'slab',
         paint:s.evidence.paint, source:s.evidence.attribution ?? 'OpenStreetMap' };
-    const g = s.surroundings ?? {};
     const origin = s.trace?.rows[0].posts[0] ?? s.posts[0];
     const local = point => point.map((v,i) => (v-origin[i])*s.metres/s.size);
+    const mapped = !s.trace && explorer.get(s.id);
+    let g = s.surroundings ?? {}, project = local;
+    if (mapped) {
+        assert.equal(mapped.posts.length, posts.length);
+        for (const field of ['pairs', 'pavers', 'blockPaving'])
+            if (mapped[field]) site[field] = mapped[field];
+        if (!s.surroundings && mapped.scenery) {
+            assert.equal(mapped.scenery, 'scenery/' + s.id.replace('/', '-') + '.json');
+            assert.match(mapped.scenery, /^scenery\/(node|way|relation)-[0-9]+\.json$/);
+            const [lat, lon] = mapped.posts[0];
+            const east = 111320 * Math.cos(lat * Math.PI / 180);
+            project = ([y, x]) => [(x - lon) * east, (lat - y) * 111132];
+            g = JSON.parse(readFileSync(resolve(publicDir, mapped.scenery)));
+            if (mapped.parkingLots) g.parking = mapped.parkingLots;
+            if (mapped.parkingSpaces) g.parkingSpaces = mapped.parkingSpaces;
+        }
+    }
     const context = {
-        buildings:(g.buildings ?? []).map(b => ({...b,ring:b.ring.map(local)})),
-        roads:(g.roads ?? []).map(r => ({...r,line:r.line.map(local)})),
-        woods:(g.woods ?? []).map(r => r.map(local)),
-        parkingSpaces:(g.parkingSpaces ?? []).map(r => r.map(local)),
-        parking:(g.parking ?? []).map(r => r.map(local)),
-        trees:(g.trees ?? []).map(local), lights:(g.lights ?? []).map(local),
-        edges:[], rooflights:[], islands:[], markings:[],
+        buildings:(g.buildings ?? []).map(b => ({...b,ring:b.ring.map(project)})),
+        roads:(g.roads ?? []).map(r => ({...r,line:r.line.map(project)})),
+        woods:(g.woods ?? []).map(r => r.map(project)),
+        parkingSpaces:(g.parkingSpaces ?? []).map(r => r.map(project)),
+        parking:(g.parking ?? []).map(r => r.map(project)),
+        trees:(g.trees ?? []).map(project), lights:(g.lights ?? []).map(project),
+        edges:(g.edges ?? []).map(e => ({...e,line:e.line.map(project)})), rooflights:[], islands:[], markings:[],
     };
     if (!s.trace) {
         site.bays = s.bays.filter(b => b.length === 4).map(b => b.map(local));
@@ -45,6 +72,7 @@ for (const s of index.sites) {
         const sketch = read(path);
         assert.equal(sketch.id, s.id);
         assert.equal(sketch.fingerprint, s.fingerprint);
+        assert(!s.image?.visualOnly, 'This aerial is for visual comparison only');
         assert(s.trace || s.image?.sha256 || sketch.source, 'Context sketches require aerial evidence');
         if (sketch.source) site.source = sketch.source;
         if (sketch.pavers) site.pavers = true;
@@ -95,6 +123,7 @@ canvas{width:100vw;height:100dvh;display:block}
 nav,footer,output{position:fixed;left:16px;right:16px;display:flex;gap:6px;flex-wrap:wrap}
 nav{top:16px}button,select{font:inherit;font-weight:600;border:0;border-radius:22px;
 padding:10px 16px;background:#fffffff2;color:#192227;max-width:100%;cursor:pointer}
+select{width:min(100%,360px);text-overflow:ellipsis}
 footer{bottom:12px;text-shadow:0 1px 3px black;font-size:12px}
 output{top:48%;justify-content:center;text-shadow:0 1px 3px black;pointer-events:none}
 </style>

@@ -209,6 +209,7 @@ function show() {
     panel.querySelector('.links').replaceChildren(
         link('Directions', `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`),
         ...(site.web ? [link('Tesla', site.web)] : []),
+        ...(localFeed && site.preview ? [link('Survey preview', 'photoreal.html#' + site.preview)] : []),
         ...(!localFeed ? [link('OpenStreetMap', `https://www.openstreetmap.org/${site.id}`)] : []),
     );
     const inset = narrow.matches

@@ -148,6 +148,26 @@ def station_ring(site, element):
     return None
 
 
+def completed_bays(existing, spaces, count, area):
+    """Retain existing corners and order. Only append missing mapped spaces."""
+    from shapely import Polygon
+
+    if len(spaces) != count:
+        return None
+    # Ring direction and starting corner can differ between OSM extracts.
+    known = {frozenset(map(tuple, bay)) for bay in existing}
+    incoming = {frozenset(map(tuple, bay)): bay for bay in spaces}
+    if (
+        len(known) != len(existing)
+        or len(incoming) != count
+        or not known < incoming.keys()
+    ):
+        return None
+    if not all(area.contains(Polygon(bay).centroid) for bay in spaces):
+        return None
+    return existing + [bay for key, bay in incoming.items() if key not in known]
+
+
 def charging_layout(site, nodes, bays, station_tags):
     """Improve only with physical evidence, keeping regional matches and reviews."""
     from shapely import Point, Polygon
@@ -215,7 +235,20 @@ def charging_layout(site, nodes, bays, station_tags):
     for p in points:
         hit = evidence.get(tuple(p), [])
         tags.append(hit[0] if len(hit) == 1 else {})
-    if not site.get("bays") or len(points) > len(current):
+    existing = site.get("bays", [])
+    # Revisit partial layouts only if this extract has the same post set.
+    # Paired orientations come from a separate appearance review.
+    extend = (
+        0 < len(existing) < len(current)
+        and not site.get("pairs")
+        and area is not None
+        and area.is_valid
+        and complete
+        and old == new
+        and len(old) == len(current) == len(candidates)
+        and all(len(evidence[tuple(p)]) == 1 for p in points)
+    )
+    if not existing or len(points) > len(current) or extend:
         levels = {t.get("level", "0") for t in tags}
         headings, spaces = layout(
             site["at"],
@@ -224,8 +257,11 @@ def charging_layout(site, nodes, bays, station_tags):
             area,
             allow_pairs=len(levels) == 1
             and len(points) == site.get("stalls", len(points)),
+            require_complete=extend,
         )
-        if spaces and not site.get("bays"):
+        if extend:
+            spaces = completed_bays(existing, spaces, len(points), area)
+        if spaces and (not existing or extend):
             site["bays"] = spaces
         if points and (
             len(points) > len(current) or (spaces and not site.get("pairs"))

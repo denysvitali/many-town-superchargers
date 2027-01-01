@@ -32,6 +32,15 @@ pub fn compile(trace: &V, count: usize, scale: f64) -> Option<Layout> {
     let mut lines = Vec::<(Line, bool)>::new();
     let mut poses = vec![];
     for row in list(&trace["rows"]) {
+        // A side-mounted pedestal may face along the curb. Keep its rotation
+        // independent of the observed direction of the parking stripes.
+        let facing = match row.get("facingOffsetDegrees") {
+            None => 0,
+            Some(v) => match v.as_i64()? {
+                n @ (-90 | 0 | 90 | 180) => n,
+                _ => return None,
+            },
+        };
         let mut side = None;
         let dots = list(&row["posts"]);
         let edges = list(&row["edges"]);
@@ -70,12 +79,15 @@ pub fn compile(trace: &V, count: usize, scale: f64) -> Option<Layout> {
                 poses.push(Pose(
                     (p[0] - x) * scale,
                     (y - p[1]) * scale,
-                    dx.atan2(-dy).to_degrees(),
+                    dx.atan2(-dy).to_degrees() + facing as f64,
                 ));
                 posts.push(p);
             }
             let accessible = row["accessible"] == true;
-            lines.push(([rear, front], accessible));
+            let divider = ([rear, front], accessible);
+            if !lines.contains(&divider) {
+                lines.push(divider);
+            }
             // Only add an aisle-end cap where the reviewer saw one.
             if let Some(cap) = row.get("capMetres") {
                 let half = cap.as_f64()? / 2.;
@@ -85,7 +97,10 @@ pub fn compile(trace: &V, count: usize, scale: f64) -> Option<Layout> {
                 let f = half / (scale * distance(rear, front));
                 let [x, y] = front;
                 let (u, v) = ((front[1] - rear[1]) * f, (rear[0] - front[0]) * f);
-                lines.push(([[x - u, y - v], [x + u, y + v]], accessible));
+                let cap = ([[x - u, y - v], [x + u, y + v]], accessible);
+                if !lines.contains(&cap) {
+                    lines.push(cap);
+                }
             }
             prev = Some([rear, front]);
         }
@@ -111,6 +126,28 @@ pub fn compile(trace: &V, count: usize, scale: f64) -> Option<Layout> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn observed_facing_rotates_only_the_posts() {
+        let mut t = json!({"model":"hoop","rows":[
+            {"posts":[[12,50]],"edges":[[[10,50],[10,10]],[[30,50],[30,10]]]},
+            {"posts":[[32,50]],"edges":[[[30,50],[30,10]],[[50,50],[50,10]]]}
+        ]});
+        let plain = compile(&t, 2, 0.125).unwrap();
+        assert_eq!(list(&plain.paint).len(), 3);
+        for angle in [-90, 0, 90, 180] {
+            t["rows"][0]["facingOffsetDegrees"] = json!(angle);
+            let l = compile(&t, 2, 0.125).unwrap();
+            assert_eq!(l.paint, plain.paint);
+            assert_eq!(l.poses[0].2, angle as f64);
+            assert_eq!(l.poses[1].2, 0.);
+            assert_eq!(l.poses[1].0, 2.5);
+        }
+        for bad in [json!(45), json!(-90.5), json!("90"), V::Null] {
+            t["rows"][0]["facingOffsetDegrees"] = bad;
+            assert!(compile(&t, 2, 0.125).is_none());
+        }
+    }
+
     #[test]
     fn shares_edges_and_preserves_opposing_rows() {
         let mut t = json!({"model":"slab","rows":[

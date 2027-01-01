@@ -8,7 +8,7 @@ cargo run --locked --bin survey -- out/published-sites.json worldwide all --hard
 
 The offline command replaces only `out/surveys/worldwide/hardware.json`. Keep this file private. It records both input SHA-256 hashes and one row per OSM ID. Retain those exact snapshots for replay. No imagery, Overpass, meshes or viewer build are needed.
 
-Candidates come from the case-insensitive Tesla Find Us Supercharger location ID or the numeric OSM reference in allSites. The latter lacks an object type. Shared numbers, conflicting candidates and reverse collisions stay ambiguous, including claims by inactive records. The full map is required for these checks. A 300 m separation limit screens gross mismatches after matching. Nearby sites can still be confused. Inspect the parcel before relying on a match.
+Candidates come from the case-insensitive Tesla location ID (Find Us Supercharger path, unique Find Us `location` parameter or guest charging site path) or the numeric OSM reference in allSites. The latter lacks an object type. Shared numbers, conflicting candidates and reverse collisions stay ambiguous, including claims by inactive records. The full map is required for these checks. A 300 m separation limit screens gross mismatches after matching. Nearby sites can still be confused. Inspect the parcel before relying on a match.
 
 | Result | Meaning |
 | --- | --- |
@@ -22,3 +22,16 @@ Candidates come from the case-insensitive Tesla Find Us Supercharger location ID
 Confirmation is limited to inventory consistency. OSM counts may derive from sockets or posts. Urban is a hardware category. Accessible and trailer-friendly counts can overlap other groups. Power never establishes generation. The explorer V4 hint can trigger review. Dated ground evidence is still needed to verify the installation, mounting and later changes.
 
 Use `candidates` to look up numeric IDs in the raw feed. `unclaimedActive` lists open or expanding records with no candidate on the map. Missing or changed identifiers can cause this even for mapped sites. Use the OSM IDs in the normal survey for further review. The report never changes scenes or published data.
+
+## Checking former station nodes
+
+A mapper can replace a station pin with a way and reuse its node for a post or a boundary. To check active European conflicts on the same snapshots, start with the plain audit above using `out/site/sites.json` for the map. Then run from the repository root.
+
+```sh
+python scripts/conversions.py --fetch
+python scripts/atlas.py --conversions out/surveys/worldwide/conversions.json
+```
+
+The first command requests small batches of OpenStreetMap revisions for candidate ways and their former nodes. It caches responses privately by map hash under `out/surveys/worldwide/history`. Omit `--fetch` for offline replay after rerunning the plain audit. Keep the cache and the conversions file with the original snapshots. The second command checks both hashes and records the evidence digest. The default audit still works offline without history.
+
+Only a unique Tesla location match can use this evidence. A change must remove the nearby Tesla station node in the same changeset that mapped the station way. A retained node must belong to the boundary or coincide with a mapped charge point. A deleted node needs its original Tesla identifier or a newly created enclosing way with unchanged capacity. Conflicting identifiers, reverse claims, capacity discrepancies and mixed hardware still block assignments. The search checks up to three later post edits and the first twenty and latest way revisions. Missing evidence leaves the original conflict in review.

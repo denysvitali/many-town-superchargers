@@ -1,0 +1,130 @@
+"""Rebuild a private European survey and inventory queue from local evidence."""
+
+import argparse
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+from collections import Counter, defaultdict
+from pathlib import Path
+
+ROOT = Path("out/surveys")
+OSM = Path("out/site/sites.json")
+FEED = Path("out/world-feed.json")
+AUDIT = ROOT / "worldwide/hardware.json"
+
+
+def active(feed):
+    return {
+        s["id"]: s for s in feed
+        if s["status"] in ("OPEN", "EXPANDING")
+        and s["address"]["region"] == "Europe" and s["address"]["country"] != "Morocco"
+    }
+
+
+def inventory_queue(records, audit, survey):
+    claims = defaultdict(list)
+    for row in audit["sites"]:
+        for key in row["candidates"]:
+            if key in records:
+                claims[key].append(row)
+    queue = []
+    for key, record in sorted(records.items()):
+        candidates = claims[key]
+        status = "missing identifier"
+        if candidates:
+            status = "ambiguous" if len(candidates) > 1 else candidates[0]["result"]
+        item = dict(id=key, name=record["name"], country=record["address"]["country"],
+                    status=record["status"], stalls=record.get("stallCount"),
+                    match=status, candidates=[r["id"] for r in candidates])
+        if status in ("confirmed", "mixed", "inventoryOnly"):
+            site = survey[candidates[0]["id"]]
+            if site.get("scene"):
+                if site.get("trace"):
+                    item["layout"] = "approximate aerial trace"
+                elif status == "confirmed" and site["evidence"].get("inventory"):
+                    item["layout"] = "count-matched OSM"
+                else:
+                    item["layout"] = "illustrative OSM"
+            item["flags"] = site["flags"]
+            item["aerial"] = bool(site["image"])
+            item["review"] = bool(site.get("note"))
+        else:
+            item["issues"] = sorted({i for r in candidates for i in r.get("issues", [])})
+        queue.append(item)
+    return queue
+
+
+def copy_evidence(batch, dest, selected):
+    source = ROOT / batch
+    index = json.loads((source / "index.json").read_bytes())
+    if index.get("distribution") != "local only" or index.get("source") != "OSM survey":
+        raise ValueError(f"expected private OSM survey {batch}")
+    for row in index["sites"]:
+        if row["id"] not in selected:
+            continue
+        slug = hashlib.sha256(row["id"].encode()).hexdigest()
+        if slug != row["slug"]:
+            raise ValueError("survey slug does not match OSM ID")
+        paths = [f"{folder}/{slug}.json" for folder in ("reviews", "context", "osm", "checks")]
+        if image := row.get("image"):
+            if not re.fullmatch(r"images/[a-f0-9]{64}\.jpg", image["file"]):
+                raise ValueError("invalid aerial path")
+            if hashlib.sha256((source / image["file"]).read_bytes()).hexdigest() != image["sha256"]:
+                raise ValueError(f"changed image for {row['id']}")
+            paths.append(image["file"])
+        for name in paths:
+            if not (source / name).is_file():
+                continue
+            target = dest / name
+            if target.exists():
+                if target.read_bytes() != (source / name).read_bytes():
+                    raise ValueError(f"conflicting evidence for {row['id']} in {batch}: {name}")
+                continue
+            target.parent.mkdir(exist_ok=True)
+            shutil.copyfile(source / name, target)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("batch", help="new destination batch under out/surveys")
+    parser.add_argument("sources", nargs="*", help="private survey batches to combine")
+    args = parser.parse_args()
+    if not all(re.fullmatch(r"[A-Za-z0-9-]+", name) for name in [args.batch, *args.sources]):
+        raise ValueError("invalid survey batch")
+    report = json.loads(AUDIT.read_bytes())
+    osm, feed = OSM.read_bytes(), FEED.read_bytes()
+    if (report["distribution"] != "local only" or report["mapSha256"] != hashlib.sha256(osm).hexdigest()
+            or report["feedSha256"] != hashlib.sha256(feed).hexdigest()):
+        raise ValueError("rebuild the worldwide hardware audit on these inputs")
+    records = active(json.loads(feed))
+    regions = {s["address"]["country"] for s in records.values()} | {"Ireland & Northern Ireland"}
+    selected = {r["id"] for r in report["sites"]
+                if r["region"] in regions or records.keys() & set(r["candidates"])}
+    if not records or not selected:
+        raise ValueError("empty European inventory or map")
+    dest = ROOT / args.batch
+    # Never overwrite original field notes or carry a previous run's files forward.
+    dest.mkdir()
+    for batch in args.sources:
+        copy_evidence(batch, dest, selected)
+    subprocess.run(["cargo", "run", "--release", "--locked", "--bin", "survey", "--",
+                    OSM, args.batch, ",".join(sorted(selected)), "--hardware-audit", AUDIT], check=True)
+    survey = json.loads((dest / "index.json").read_bytes())
+    rows = {r["id"]: r for r in survey["sites"]}
+    queue = inventory_queue(records, report, rows)
+    document = {k: report[k] for k in ("distribution", "mapSha256", "feedSha256", "attribution")}
+    document.update(sites=queue, batches=args.sources, auditSha256=hashlib.sha256(AUDIT.read_bytes()).hexdigest())
+    print(len(queue), "active European sites", dict(Counter(s["match"] for s in queue)))
+    print(dict(Counter(s.get("layout", "unresolved") for s in queue)))
+    print(sum(bool(s.get("note")) for s in rows.values()), "current reviews",
+          sum("stale review" in s["flags"] for s in rows.values()), "stale")
+    if any(r.get("scene") for r in rows.values()):
+        subprocess.run(["node", "studio/photoreal.mjs", dest, "--explorer"], check=True)
+        document["previewSha256"] = hashlib.sha256((dest / "photoreal.html").read_bytes()).hexdigest()
+    (dest / "queue.json").write_text(json.dumps(document, indent=2) + "\n")
+
+
+if __name__ == "__main__":
+    main()

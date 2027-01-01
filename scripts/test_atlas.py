@@ -1,5 +1,7 @@
+import hashlib
+import json
 import unittest
-from atlas import join
+from atlas import join, link_previews
 
 
 class Atlas(unittest.TestCase):
@@ -40,3 +42,25 @@ class Atlas(unittest.TestCase):
         self.pin["stalls"] = 3
         with self.assertRaises(ValueError):
             self.build()
+
+    def test_private_preview_is_a_snapshot_bound_link_only(self):
+        atlas = dict(sites=[self.pin])
+        audit = json.dumps(dict(sites=[self.row])).encode()
+        preview = b"offline preview"
+        record = dict(id=9, layout="approximate aerial trace", match="confirmed",
+                      candidates=["way/1"], stalls=2)
+        queue = dict(distribution="local only", sites=[record],
+                     auditSha256=hashlib.sha256(audit).hexdigest(),
+                     previewSha256=hashlib.sha256(preview).hexdigest())
+        link_previews(atlas, queue, audit, preview)
+        self.assertEqual(self.pin.pop("preview"), hashlib.sha256(b"way/1").hexdigest())
+        self.assertNotIn("posts", self.pin)
+        for raw, page in [(audit + b" ", preview), (audit, preview + b" ")]:
+            with self.assertRaises(ValueError):
+                link_previews(atlas, queue, raw, page)
+        record["match"] = "mixed"
+        link_previews(atlas, queue, audit, preview)
+        self.assertNotIn("preview", self.pin)
+        record.update(match="confirmed", candidates=["way/2"])
+        with self.assertRaises(ValueError):
+            link_previews(atlas, queue, audit, preview)

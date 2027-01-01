@@ -9,8 +9,8 @@ from pathlib import Path
 from shapely import Point, Polygon, STRtree
 from shapely.geometry import shape
 
-from explorer import distance, genuine, sites
-from regional import bay_corners, is_tesla, write
+from explorer import distance, genuine, power, sites
+from regional import bay_corners, is_tesla, tesla_id, write
 
 API = "https://overpass-api.de/api/interpreter"
 INDEX = "https://download.geofabrik.de/index-v1.json"
@@ -25,7 +25,8 @@ QUERY = """[out:json][timeout:120];
  nwr["amenity"="charging_station"]["operator"~"Tesla|特斯拉",i];
  nwr["amenity"="charging_station"]["network"~"Tesla|特斯拉",i];
 )->.candidates;
-way.candidates["amenity"="charging_station"]["surface"]->.surfaced;
+(way.candidates["amenity"="charging_station"]["surface"];
+ rel.candidates["amenity"="charging_station"]["type"="multipolygon"];)->.surfaced;
 (.candidates; - .surfaced;);
 out center;
 .surfaced out geom;
@@ -76,6 +77,19 @@ def extract(data):
     countries = {}
     for e in data["elements"]:
         tags = e.get("tags", {}).copy()
+        # A legacy generic POI name can survive a retag. Require independent
+        # station, Tesla location and high-power DC evidence before ignoring it.
+        if (tags.get("name") == "Tesla Destination Charger"
+                and tags.get("amenity") == "charging_station"
+                and tags.get("brand:wikidata") == "Q17089620"
+                and tags.get("brand") == "Tesla Supercharger"
+                and tags.get("operator") == "Tesla"
+                and tags.get("ref:tesla")
+                and tesla_id({"website": tags.get("website", "")}) == tags["ref:tesla"]
+                and tags.get("capacity", "").isdecimal()
+                and tags.get("socket:type2_combo") == tags["capacity"]
+                and (power({"socket:type2_combo:output": tags.get("socket:type2_combo:output", "")}) or 0) >= 100):
+            tags["name"] = tags["brand"]
         names = " ".join(tags.get(k, "") for k in ("name", "brand", "operator", "network"))
         if re.search("目的地|destination", names, re.I):
             continue
@@ -119,12 +133,81 @@ def extract(data):
     return sites([doc]), countries
 
 
+def station_areas(element):
+    """Accept only closed, disjoint outer rings. Never fill holes or join islands."""
+    from shapely import MultiPolygon
+    from shapely.ops import linemerge
+
+    lines = []
+    for member in element.get("members", []):
+        geom = member.get("geometry", [])
+        if (member["type"] != "way" or member.get("role") != "outer"
+                or len(geom) < 2 or not all(geom)):
+            return None
+        lines.append([(p["lat"], p["lon"]) for p in geom])
+    if not lines:
+        return None
+    merged = linemerge(lines)
+    rings = list(getattr(merged, "geoms", [merged]))
+    if not all(r.is_ring for r in rings):
+        return None
+    area = MultiPolygon([Polygon(r) for r in rings])
+    return area if area.is_valid else None
+
+
+def replace_groups(regional, worldwide, data):
+    """Resolve loose regional post clusters using explicit OSM station relations."""
+    elements = {f"{e['type']}/{e['id']}": e for e in data["elements"]}
+    original = {s["id"] for s in regional}
+    partitions = []
+    occurrences = Counter(tuple(p[:2]) for s in regional for p in s.get("posts", []))
+    for site in worldwide:
+        key = site["id"]
+        if key in original or not key.startswith("relation/") or not site.get("posts"):
+            continue
+        relation = elements[key]
+        tags = relation["tags"]
+        if (tags.get("type") != "multipolygon" or tags.get("amenity") != "charging_station"
+                or tags.get("capacity") != str(len(site["posts"]))):
+            continue
+        area = station_areas(relation)
+        if area is not None:
+            partitions.append((site, area))
+    result = []
+    for group in regional:
+        element = elements.get(group["id"], {})
+        if (element.get("tags", {}).get("man_made") != "charge_point"
+                or element["tags"].get("amenity") == "charging_station"
+                or any(group.get(k) for k in ("web", "outline", "bays", "pairs"))
+                or not group.get("posts")):
+            result.append(group)
+            continue
+        points = {tuple(p[:2]) for p in group["posts"]}
+        covered = set()
+        replacements = []
+        for site, area in partitions:
+            inside = {p for p in points if area.covers(Point(p))}
+            if not inside:
+                continue
+            if (inside & covered or len(inside) != len(site["posts"])
+                    or inside != {tuple(p[:2]) for p in site["posts"]}):
+                break
+            covered.update(inside)
+            replacements.append(dict(site, region=group["region"]))
+        else:
+            if len(covered) == len(group["posts"]) and all(occurrences[p] == 1 for p in covered):
+                result.extend(replacements)
+                continue
+        result.append(group)
+    return result
+
+
 def merge(regional, data, index):
     if regional.get("license") != "ODbL-1.0" or "OpenStreetMap" not in regional["attribution"]:
         raise ValueError("expected OSM explorer data")
     worldwide, tags = extract(data)
     regions = Regions(index)
-    rich = regional["sites"]
+    rich = replace_groups(regional["sites"], worldwide, data)
     ids = {s["id"]: s for s in rich}
     # A station outline and a POI can represent the same location. Keep the
     # regional feature (including its links, surveyed bays and individual posts).

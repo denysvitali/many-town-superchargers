@@ -8,7 +8,7 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from shapely import Point, Polygon
+from shapely import LineString, Point, Polygon
 
 from hardware import apply_hardware, outputs
 from layout import assignment, bay_ends
@@ -108,7 +108,62 @@ def pair_headings(posts):
     return headings
 
 
-def layout(origin, posts, bays, area, *, allow_pairs=True):
+def inward_heading(origin, points, area):
+    """Resolve the normal of one straight row along a station boundary."""
+    if area is None or len(points) < 3:
+        return None
+    start, end = max(itertools.combinations(points, 2), key=lambda pair: math.dist(*pair))
+    length = math.dist(start, end)
+    if not length:
+        return None
+    dx, dy = ((b - a) / length for a, b in zip(start, end))
+    along = sorted(x * dx + y * dy for x, y in points)
+    if any(not 2.2 <= b - a <= 4.5 for a, b in itertools.pairwise(along)):
+        return None
+    offsets = [y * dx - x * dy for x, y in points]
+    if max(offsets) - min(offsets) > .5:
+        return None
+
+    # Every post must have room for a bay on the same side and at most
+    # a metre of station behind it. Reject islands and double-sided rows.
+    outline = Polygon([xy(origin, p) for p in area.exterior.coords])
+    for east, north in ((-dy, dx), (dy, -dx)):
+        depths = [x * east + y * north for x, y in outline.exterior.coords]
+        rear, front = min(depths), max(depths)
+        for x, y in points:
+            depth = x * east + y * north
+            if depth - rear > 1 or front - depth > 7:
+                break
+            if not outline.covers(LineString([(x, y), (x + 3.5 * east, y + 3.5 * north)])):
+                break
+        else:
+            return round(math.degrees(math.atan2(east, north)) % 360, 3) % 360
+    return None
+
+
+def reverse_gap(origin, points, area, headings, i):
+    """Require two aligned, bay-supported neighbours and space on just one side."""
+    x, y = points[i]
+    nearby = [(math.dist(points[i], p), j) for j, p in enumerate(points)
+              if j != i and math.dist(points[i], p) <= 4.5]
+    if len(nearby) != 2:
+        return False
+    (left, a), (right, b) = nearby
+    if min(left, right) < 2.2 or abs(left - right) > .5:
+        return False
+    # The unsupported post must lie between the neighbours on a nearly straight row.
+    if math.dist(points[a], points[b]) < .99 * (left + right):
+        return False
+    face = (headings[i] + 180) % 360
+    if any(abs(math.remainder(headings[j] - face, 360)) > 15 for j in (a, b)):
+        return False
+    dx, dy = math.sin(math.radians(face)), math.cos(math.radians(face))
+    outline = Polygon([xy(origin, p) for p in area.exterior.coords])
+    bay = LineString([(x, y), (x + 3.5 * dx, y + 3.5 * dy)])
+    return outline.covers(bay) and not outline.covers(Point(x - dx, y - dy))
+
+
+def layout(origin, posts, bays, area, *, allow_pairs=True, require_complete=False):
     """Match each mapped bay to at most one post, allowing incomplete rows."""
     points = [xy(origin, p) for p in posts]
     candidates = {i: [] for i in range(len(posts))}
@@ -131,6 +186,12 @@ def layout(origin, posts, bays, area, *, allow_pairs=True):
     for choices in candidates.values():
         choices.sort()
     matches = assignment(candidates, allow_partial=True)
+    if require_complete and len(matches) != len(posts):
+        return [], []
+    if allow_pairs and not spaces:
+        heading = inward_heading(origin, points, area)
+        if heading is not None:
+            return [heading] * len(posts), spaces
     paired = pair_headings(posts) if allow_pairs and len(matches) < len(posts) else {}
     # A mapped bay across the inferred axis contradicts the row interpretation.
     if paired:
@@ -156,6 +217,14 @@ def layout(origin, posts, bays, area, *, allow_pairs=True):
             result.append(round((math.degrees(math.atan2(x, y)) + 90) % 180))
         else:
             result.append(0)
+    if (
+        allow_pairs and area is not None and not paired
+        and len(matches) == len(spaces) == len(posts) - 1
+        and all(len(choices) <= 1 for choices in candidates.values())
+    ):
+        missing = next(i for i in candidates if i not in matches)
+        if not candidates[missing] and reverse_gap(origin, points, area, result, missing):
+            result[missing] = (result[missing] + 180) % 360
     return result, spaces
 
 

@@ -1,5 +1,6 @@
 """Build a private inventory map with matched OSM scenery and hardware in one pass."""
 
+import argparse
 import hashlib
 import json
 import re
@@ -64,7 +65,33 @@ def join(inventory, osm, report):
     return inventory
 
 
+def link_previews(atlas, queue, audit, preview):
+    """Link a private walkaround only for the exact reviewed inventory match."""
+    if (queue.get("distribution") != "local only"
+            or queue.get("auditSha256") != hashlib.sha256(audit).hexdigest()
+            or queue.get("previewSha256") != hashlib.sha256(preview).hexdigest()):
+        raise ValueError("rebuild the survey on this audit and preview")
+    matches = {row["id"]: row["candidates"] for row in json.loads(audit)["sites"]
+               if row["result"] == "confirmed" and not row.get("issues")}
+    pins = {s["id"]: s for s in atlas["sites"]}
+    for row in queue["sites"]:
+        if row.get("layout") not in ("count-matched OSM", "approximate aerial trace"):
+            continue
+        if row["match"] != "confirmed":
+            continue
+        source, = row["candidates"]
+        pin = pins[f"site/{row['id']}"]
+        if matches.get(source) != [row["id"]] or pin["stalls"] != row["stalls"]:
+            raise ValueError("changed survey match")
+        pin["preview"] = hashlib.sha256(source.encode()).hexdigest()
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--conversions", type=Path, help="snapshot-matched OSM history evidence")
+    parser.add_argument("--survey", help="private batch built by scripts/europe.py")
+    args = parser.parse_args()
+    history = ["--conversions", args.conversions] if args.conversions else []
     root = Path("out")
     public = root / "site"
     dest = root / "world" / "atlas"
@@ -74,11 +101,12 @@ def main():
     sites = public / "sites.json"
     cargo = ["cargo", "run", "--locked", "--bin"]
     subprocess.run(
-        [*cargo, "survey", "--", sites, "worldwide", "all", "--hardware-only", feed],
+        [*cargo, "survey", "--", sites, "worldwide", "all", "--hardware-only", feed, *history],
         check=True,
     )
     subprocess.run([*cargo, "world", "--", feed], check=True)
-    report = json.loads((root / "surveys/worldwide/hardware.json").read_bytes())
+    audit = (root / "surveys/worldwide/hardware.json").read_bytes()
+    report = json.loads(audit)
     for path, key in [(sites, "mapSha256"), (feed, "feedSha256")]:
         if hashlib.sha256(path.read_bytes()).hexdigest() != report[key]:
             raise ValueError("input changed during reconciliation")
@@ -88,6 +116,15 @@ def main():
         report,
     )
     dest.mkdir(parents=True, exist_ok=True)
+    if args.survey:
+        if not re.fullmatch(r"[A-Za-z0-9-]+", args.survey):
+            raise ValueError("invalid survey batch")
+        batch = root / "surveys" / args.survey
+        preview = (batch / "photoreal.html").read_bytes()
+        link_previews(atlas, json.loads((batch / "queue.json").read_bytes()), audit, preview)
+        (dest / "photoreal.html").write_bytes(preview)
+    else:
+        (dest / "photoreal.html").unlink(missing_ok=True)
     for name in ("models", "scans", "maplibre"):
         shutil.copytree(public / name, dest / name, dirs_exist_ok=True)
     for name in ("explorer.js", "scene.js"):

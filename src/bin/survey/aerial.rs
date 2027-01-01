@@ -38,6 +38,24 @@ impl View {
             metres,
         }
     }
+    /// Keep existing surveys at their original scale unless a mapped feature
+    /// would be clipped. Bound the imagery request even for bad geometry.
+    pub fn fit<'a>(at: [f64; 2], points: impl Iterator<Item = &'a V>) -> Result<Self> {
+        let base = Self::new(at, 120.);
+        let mut radius: f64 = 0.;
+        for point in points {
+            for x in base.pixel(point)? {
+                radius = radius.max((x / SIZE as f64 - 0.5).abs() * base.metres);
+            }
+        }
+        if radius < base.metres / 2. {
+            return Ok(base);
+        }
+        // Five metres beyond the farthest edge, rounded up to a ten metre span.
+        let extent = ((radius + 5.) / 5.).ceil() * 10.;
+        Ok(Self::new(at, extent.min(300.)))
+    }
+
     pub fn pixel(&self, point: &V) -> Result<[f64; 2]> {
         let [x, y] = project(coord(point)?);
         Ok([(x - self.left) / self.step, (self.top - y) / self.step])
@@ -64,10 +82,18 @@ impl View {
             "export" => format!(
                 "{base}/export?bbox={bbox}&bboxSR=3857&imageSR=3857&size={SIZE},{SIZE}&format=jpg&f=image"
             ),
-            "wms" => format!(
-                "{base}?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS={}&STYLES=&SRS=EPSG:3857&BBOX={bbox}&WIDTH={SIZE}&HEIGHT={SIZE}&FORMAT=image/jpeg",
-                s["layer"].as_str().unwrap()
-            ),
+            "wms" => {
+                // Web Mercator uses easting, northing in both versions.
+                let (version, crs) = if s["version"] == "1.3.0" {
+                    ("1.3.0", "CRS")
+                } else {
+                    ("1.1.1", "SRS")
+                };
+                format!(
+                    "{base}?SERVICE=WMS&VERSION={version}&REQUEST=GetMap&LAYERS={}&STYLES=&{crs}=EPSG:3857&BBOX={bbox}&WIDTH={SIZE}&HEIGHT={SIZE}&FORMAT=image/jpeg",
+                    s["layer"].as_str().unwrap()
+                )
+            }
             "wmts" => {
                 let (u, v, scale) = self.tile();
                 let mut urls = vec![];
@@ -151,9 +177,12 @@ impl View {
             fs::rename(tmp, &file)?;
             bytes
         };
-        Ok(
-            serde_json::json!({"file":name,"sha256":hash(bytes),"urls":urls,"provider":p["provider"],"attribution":p["attribution"],"date":p["frequency"]}),
-        )
+        let mut image = serde_json::json!({"file":name,"sha256":hash(bytes),"urls":urls,
+            "provider":p["provider"],"attribution":p["attribution"],"date":p["frequency"]});
+        if p["survey"]["visualOnly"] == true {
+            image["visualOnly"] = V::Bool(true);
+        }
+        Ok(image)
     }
 }
 fn decode(bytes: &[u8], size: u32) -> Result<RgbImage> {
@@ -200,7 +229,26 @@ mod tests {
                 .0
                 .contains("BBOX=-60.000,-60.000,60.000,60.000")
         );
+        let legacy = &view.requests(&p)[0].0;
+        assert!(legacy.contains("VERSION=1.1.1") && legacy.contains("&SRS=EPSG:3857"));
+        let mut modern = p;
+        modern["survey"]["version"] = json!("1.3.0");
+        assert_eq!(
+            view.requests(&modern)[0].0,
+            legacy.replace("1.1.1", "1.3.0").replace("&SRS=", "&CRS=")
+        );
         assert!(coord(&json!([86, 10])).is_err());
+    }
+
+    #[test]
+    fn clipped_geometry_expands_the_frame_without_moving_the_origin() {
+        let at = [0., 0.];
+        for (offset, expected) in [(0.0005, 120.), (0.0006, 150.), (1., 300.)] {
+            let points = [json!([0, -offset]), json!([offset, 0])];
+            let view = View::fit(at, points.iter()).unwrap();
+            assert_eq!(view.metres, expected);
+            assert_eq!(view.pixel(&json!(at)).unwrap(), [480., 480.]);
+        }
     }
 
     #[test]

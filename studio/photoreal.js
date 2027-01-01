@@ -8,7 +8,16 @@ const resolve = file => urls[file] ??= URL.createObjectURL(new Blob([
     Uint8Array.from(atob(assets[file]), c => c.charCodeAt(0))
 ], {type:file.endsWith('.jpg') ? 'image/jpeg' : 'application/octet-stream'}));
 const selector = find('select'), view = find('#view'), light = find('#light');
-for (const {site} of sites) selector.add(new Option(site.name));
+for (const {site} of sites) {
+    const label = [...new Set([site.region,site.name,site.id])].join(' · ');
+    selector.add(new Option(label, site.slug));
+}
+if (location.hash) {
+    selector.value = location.hash.slice(1);
+    if (selector.selectedIndex < 0) {
+        find('output').textContent = 'This site has no 3D preview in this survey.';
+    }
+}
 const buildings = find('#buildings'), lot = find('#lot');
 let stage, eye = false;
 async function show(change) {
@@ -16,7 +25,7 @@ async function show(change) {
     find('output').textContent = 'Loading 3D…';
     try {
         stage ??= new SiteScene(find('canvas'), resolve);
-        const {site,context} = sites[selector.selectedIndex];
+        const {site,context} = sites.find(s => s.site.slug === selector.value);
         if (change) {
             await stage.open(site, context);
             lot.hidden = !stage.markEnds.length;
@@ -45,6 +54,12 @@ view.onclick = () => {
     stage.viewpoint(eye = !eye);
     view.textContent = eye ? 'Overview' : 'Eye level';
 };
-selector.onchange = () => show(true);
+selector.onchange = () => {
+    if (selector.value) {
+        history.replaceState(null, '', '#' + selector.value);
+        show(true);
+    }
+};
 light.onclick = () => show(false);
-show(true);
+if (selector.value) show(true);
+else lot.disabled = buildings.disabled = view.disabled = light.disabled = true;

@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from neighbourhoods import assemble, process
+from neighbourhoods import assemble, charging_layout, process
 
 
 def point(i):
@@ -89,6 +89,48 @@ class Neighbourhoods(unittest.TestCase):
             self.assertNotIn("posts", self.site)
             with self.assertRaises(ValueError):
                 process([self.site], dict(data, remark="timeout"), Path(tmp))
+
+    def test_complete_only_exact_mapped_bay_supersets(self):
+        def space(i):
+            x = i * 30
+            return [
+                [y / 1e6, (x + dx) / 1e6]
+                for y, dx in [(0, -12), (0, 12), (46, 12), (46, -12)]
+            ]
+
+        first, second = space(1), space(2)
+        nodes = [point(1), point(2)]
+        original = [[0, node["lon"], 90] for node in nodes]
+        outline = [
+            [-0.00001, 0],
+            [-0.00001, 0.0002],
+            [0.00006, 0.0002],
+            [0.00006, 0],
+        ]
+        site = dict(self.site, posts=original, outline=outline, bays=[first])
+        updated = dict(site)
+        charging_layout(updated, nodes, [second, first[::-1]], [])
+        self.assertEqual(updated["bays"], [first, second])
+        self.assertEqual(updated["posts"], [[0, node["lon"], 0] for node in nodes])
+
+        for changes, evidence, spaces in [
+            ({}, nodes, [first, first[::-1]]),
+            ({}, nodes, [space(1.01), second]),
+            ({}, nodes, [first, second, space(3)]),
+            ({}, nodes, [first, space(4)]),  # Inside outline, no matching post.
+            ({}, nodes, [first, space(1.1)]),  # Both near just the first post.
+            ({}, nodes[:1], [first, second]),
+            ({}, nodes + [nodes[0]], [first, second]),
+            ({"stalls": 3}, nodes, [first, second]),
+            ({"pairs": [[0, 1]]}, nodes, [first, second]),
+            ({"outline": None}, nodes, [first, second]),
+            ({"outline": [[x / 4, y] for x, y in outline]}, nodes, [first, second]),
+        ]:
+            with self.subTest(changes=changes, evidence=evidence, spaces=spaces):
+                unchanged = dict(site, **changes)
+                charging_layout(unchanged, evidence, spaces, [])
+                self.assertEqual(unchanged["bays"], [first])
+                self.assertEqual(unchanged["posts"], original)
 
     def test_world_shards_and_replay(self):
         from unittest.mock import patch
