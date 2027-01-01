@@ -8,11 +8,11 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from shapely import LineString, Point, Polygon
+from shapely import LineString, MultiPoint, Point, Polygon
 
 from hardware import apply_hardware, outputs
 from layout import assignment, bay_ends
-from regional import tesla_id, write, xy
+from regional import destination_only, tesla_id, write, xy
 
 # Geofabrik extract names that differ from the lower case country name.
 REGIONS = {"ireland-and-northern-ireland": "Ireland & Northern Ireland"}
@@ -46,7 +46,8 @@ def genuine(tags):
     """Other networks share the Tesla socket tags, and so do slow hotel chargers."""
     names = " ".join(tags.get(k, "") for k in ("name", "brand", "operator", "network")).lower()
     ours = "tesla" in names or tesla_id(tags) or tags.get("brand:wikidata") == "Q17089620"
-    return bool(ours) and "destination" not in names and (power(tags) or 50) >= 50
+    return (bool(ours) and "destination" not in names and not destination_only(tags)
+            and (power(tags) or 50) >= 50)
 
 
 def distance(p, q):
@@ -141,24 +142,35 @@ def inward_heading(origin, points, area):
     return None
 
 
-def perimeter_headings(origin, points, area):
-    """Face complete rows on distinct station edges into the parking area."""
-    if len(points) < 6 or area is None or not area.is_valid or area.interiors:
-        return None
-    outline = Polygon([xy(origin, p) for p in area.exterior.coords])
-    edges = list(itertools.pairwise(outline.exterior.coords))
-    groups = {}
-    for i, p in enumerate(points):
-        close = [k for k, segment in enumerate(edges)
-                 if LineString(segment).distance(Point(p)) <= 1]
-        if len(close) != 1:
-            return None
-        groups.setdefault(close[0], []).append(i)
-    if len(groups) < 2:
-        return None
+def opposing_rows(points, rows, outline):
+    """For inset posts, require two overlapping banks across a clear aisle."""
+    if len(rows) != 2 or not outline.covers(MultiPoint(points).convex_hull):
+        return False
+    (a, east, north), (b, other_east, other_north) = rows
+    if east * other_east + north * other_north > -math.cos(math.radians(5)):
+        return False
+    spans = []
+    for indices in (a, b):
+        along = [points[i][0] * north - points[i][1] * east for i in indices]
+        spans.append((min(along), max(along)))
+    overlap = min(end for _, end in spans) - max(start for start, _ in spans)
+    if overlap < .5 * max(end - start for start, end in spans):
+        return False
+    # Leave space for two car lengths and an aisle between the rows.
+    depths = [x * east + y * north for x, y in points]
+    return all(12 <= depths[j] - depths[i] <= 24 for i in a for j in b)
+
+
+def edge_headings(points, outline, setback):
+    """Assign every post to just one supported edge."""
+    inset = setback > 1
     headings = [None] * len(points)
-    for k, indices in groups.items():
-        a, b = edges[k]
+    rows = []
+    for a, b in itertools.pairwise(outline.exterior.coords):
+        edge = LineString([a, b])
+        indices = [i for i, p in enumerate(points) if edge.distance(Point(p)) <= setback]
+        if not indices or (inset and len(indices) < 3):
+            continue
         length = math.dist(a, b)
         if len(indices) < 3 or length < 4.4:
             return None
@@ -175,10 +187,24 @@ def perimeter_headings(origin, points, area):
         for i in indices:
             x, y = points[i]
             bay = LineString([(x, y), (x + 3.5 * east, y + 3.5 * north)])
-            if not outline.covers(bay) or outline.covers(Point(x - east, y - north)):
+            rear = Point(x - setback * east, y - setback * north)
+            if headings[i] is not None or not outline.covers(bay) or outline.covers(rear):
                 return None
             headings[i] = round(math.degrees(math.atan2(east, north)) % 360, 3) % 360
+        rows.append((indices, east, north))
+    if None in headings or len(rows) < 2:
+        return None
+    if inset and not opposing_rows(points, rows, outline):
+        return None
     return headings
+
+
+def perimeter_headings(origin, points, area):
+    """Face complete rows on distinct station edges into the parking area."""
+    if len(points) < 6 or area is None or not area.is_valid or area.interiors:
+        return None
+    outline = Polygon([xy(origin, p) for p in area.exterior.coords])
+    return edge_headings(points, outline, 1) or edge_headings(points, outline, 2.25)
 
 
 def reverse_gap(origin, points, area, headings, i):
@@ -394,7 +420,8 @@ def appearance(site, ref):
 def describe(site):
     tags = site["tags"]
     sockets = [number(v) for k, v in tags.items() if re.fullmatch(r"socket:[a-z0-9_]+", k)]
-    stalls = number(tags.get("capacity")) or max(filter(None, sockets), default=None)
+    stalls = (number(tags.get("capacity")) or number(tags.get("capacity:motorcar"))
+              or max(filter(None, sockets), default=None))
     outline = site.get("outline")
     area = Polygon(outline) if outline and len(outline) >= 4 and outline[0] == outline[-1] else None
     if area is not None and not area.is_valid:

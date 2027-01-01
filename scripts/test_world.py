@@ -14,6 +14,43 @@ def station(key, x, **extra):
 
 
 class WorldTest(unittest.TestCase):
+    def test_destination_only_sockets_require_complete_ac_evidence(self):
+        ac = {"description": "Tesla Destination Charger", "socket:type2": "2"}
+        dc = {"capacity": "2", "socket:tesla_destination": "2",
+              "socket:tesla_destination:output": "22 kW"}
+        pure = [station(1, 0, **ac), station(2, 1, **dc)]
+        mixed = [station(3, 2, **dict(dc, capacity="20")),
+                 station(4, 3, **dc, **{"socket:type2_combo": "2"}),
+                 station(5, 4, **ac, **{"socket:tesla_supercharger:output": "150 kW"}),
+                 station(6, 5, **dict(ac, capacity="10"))]
+        rows, _ = extract(snapshot(*pure, *mixed))
+        self.assertEqual({s["id"] for s in rows}, {f"node/{i}" for i in range(3, 7)})
+
+    def test_world_detail_on_identical_compact_station_pins_only(self):
+        pins = [dict(id=f"node/{i}", at=[-1, i], region="A") for i in range(1, 6)]
+        pins[1]["posts"] = [[-1, 2, 90]]
+        pins[3]["stalls"] = 4
+        doc = dict(license="ODbL-1.0", attribution="OpenStreetMap contributors",
+                   updated="2026-12-31", sites=pins)
+        ac = {"capacity": "2", "socket:tesla_destination": "2"}
+        data = snapshot(station(1, 1, **ac), station(2, 2, **ac),
+                        station(3, 3, **{"capacity:motorcar": "12"}),
+                        station(4, 4, **{"capacity:motorcar": "6"}),
+                        station(6, 5, **ac))
+        result = merge(doc, data, {"features": []})
+        rows = {s["id"]: s for s in result["sites"]}
+        self.assertEqual(set(rows), {"node/2", "node/3", "node/4", "node/5"})
+        self.assertEqual(rows["node/2"], pins[1])
+        self.assertEqual(rows["node/3"]["stalls"], 12)
+        self.assertEqual(rows["node/4"]["stalls"], 4)
+        self.assertNotIn("stalls", rows["node/5"])
+        self.assertNotIn("stalls", pins[2])
+
+    def test_capacity_precedes_motorcars_and_socket_counts(self):
+        tags = {"capacity:motorcar": "8", "socket:type2_combo": "5"}
+        rows, _ = extract(snapshot(station(1, 0, **tags), station(2, 1, capacity="10", **tags)))
+        self.assertEqual({s["id"]: s["stalls"] for s in rows}, {"node/1": 8, "node/2": 10})
+
     def test_public_merge_preserves_geometry_and_separate_sites(self):
         original = {"id": "way/1", "at": [-1, 1], "posts": [[-1, 1, 90]], "region": "A"}
         doc = {"license": "ODbL-1.0", "attribution": "OpenStreetMap contributors",

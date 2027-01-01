@@ -19,7 +19,7 @@ def outputs(tags):
         round(float(kw.replace(",", ".")))
         for k, v in tags.items()
         if (k.startswith("socket:") or k == "charge_point:output")
-        and k.endswith(":output") and "type2:" not in k
+        and k.endswith(":output") and "type2:" not in k and "tesla_destination:" not in k
         for kw in re.findall(r"(\d+(?:[.,]\d+)?)\s*kW", v, re.IGNORECASE)
     ]
 

@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 import osmium
 from shapely import Polygon
 
-from hardware import FIELDS as HARDWARE
+from hardware import FIELDS as HARDWARE, outputs
 
 FIELDS = HARDWARE + (
     "ref",
@@ -25,6 +25,7 @@ FIELDS = HARDWARE + (
     "network",
     "name",
     "capacity",
+    "capacity:motorcar",
     "direction",
     "orientation",
     "level",
@@ -59,7 +60,27 @@ def tesla_id(t):
     return t.get("ref:tesla")
 
 
+def destination_only(tags):
+    """An explicit AC-only description or a full set of Destination sockets."""
+    destination = tags.get("socket:tesla_destination", "")
+    named = tags.get("description", "").strip().casefold() == "tesla destination charger"
+    if not destination and not named:
+        return False
+    capacity = tags.get("capacity") or tags.get("capacity:motorcar")
+    # A site may have both fast chargers and extra AC sockets.
+    if (any(k.startswith("socket:") and k.count(":") == 1
+            and k not in {"socket:tesla_destination", "socket:type2"}
+            and v not in ("no", "0") for k, v in tags.items())
+            or max(outputs(tags), default=0) >= 50):
+        return False
+    ac = tags.get("socket:type2", "")
+    return ((destination.isdecimal() and int(destination) > 0 and destination == capacity)
+            or (named and ac.isdecimal() and int(ac) > 0 and capacity in (None, ac)))
+
+
 def is_tesla(tags):
+    if destination_only(tags):
+        return False
     text = " ".join(
         tags.get(k, "") for k in ("name", "brand", "operator", "network")
     ).lower()

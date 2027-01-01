@@ -70,6 +70,26 @@ class ExplorerTest(unittest.TestCase):
         turns, _ = layout([0, 0], posts, [], Polygon(ring), allow_pairs=False)
         self.assertEqual(turns, [0] * 6)
 
+    def test_inset_rows_need_an_unbroken_shared_aisle(self):
+        def point(x, y):
+            return [y / 111132, x / 111320]
+
+        def heads(width=10, depth=20, shift=0, notch=False, **kwargs):
+            ring = [(0, 0), (width, 0), (width, depth), (0, depth)]
+            if notch:
+                ring += [(0, 10), (4, 10), (4, 8), (0, 8)]
+            posts = [point(x + shift, depth - 2) for x in (1.5, 4.5, 7.5)]
+            posts += [point(x, 1.5) for x in (2, 5, 8)]
+            area = Polygon([point(*p) for p in ring])
+            turns, spaces = layout([0, 0], posts, [], area, **kwargs)
+            self.assertFalse(spaces)
+            return turns
+
+        self.assertEqual(heads(), [180] * 3 + [0] * 3)
+        for turns in (heads(width=18, shift=7), heads(depth=13), heads(depth=35),
+                      heads(notch=True), heads(allow_pairs=False)):
+            self.assertEqual(turns, [0] * 6)
+
     def test_merges_and_attaches(self):
         doc = extract(
             "austria",

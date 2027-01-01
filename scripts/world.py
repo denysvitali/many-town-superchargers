@@ -9,8 +9,8 @@ from pathlib import Path
 from shapely import Point, Polygon, STRtree
 from shapely.geometry import shape
 
-from explorer import distance, genuine, power, sites
-from regional import bay_corners, is_tesla, tesla_id, write
+from explorer import distance, genuine, number, power, sites
+from regional import bay_corners, destination_only, is_tesla, tesla_id, write
 
 API = "https://overpass-api.de/api/interpreter"
 INDEX = "https://download.geofabrik.de/index-v1.json"
@@ -244,11 +244,23 @@ def merge(regional, data, index):
     worldwide, tags = extract(data)
     regions = Regions(index)
     rich = replace_groups(regional["sites"], worldwide, data)
-    ids = {s["id"]: s for s in rich}
+    # Compacted regional extracts can omit socket details or motorcar counts.
+    # Resolve only the identical station object, never a neighbouring pin.
+    station_tags = {f'{e["type"]}/{e["id"]}': e["tags"] for e in data["elements"]
+                    if e.get("tags", {}).get("amenity") == "charging_station"}
+    ids = {}
+    for s in rich:
+        raw = station_tags.get(s["id"], {})
+        if not s.get("posts") and destination_only(raw):
+            continue
+        if not s.get("stalls") and not raw.get("capacity"):
+            if count := number(raw.get("capacity:motorcar")):
+                s = dict(s, stalls=count)
+        ids[s["id"]] = s
     # A station outline and a POI can represent the same location. Keep the
     # regional feature (including its links, surveyed bays and individual posts).
     by_lat = {}
-    for s in rich:
+    for s in ids.values():
         by_lat.setdefault(round(s["at"][0], 2), []).append(s)
     for s in worldwide:
         key = round(s["at"][0] * 100)
