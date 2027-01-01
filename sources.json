@@ -1,5 +1,11 @@
 [
   {
+    "provider":"Tesla Find Us","url":"https://www.tesla.com/findus",
+    "license":"No database grant confirmed","attribution":"Tesla",
+    "redistribution":"blocked","derivatives":"local research only","coverage":"world including regional tesla.cn feed",
+    "frequency":"live","use":"private discovery and public stall counts, never post coordinates"
+  },
+  {
     "provider":"Geofabrik","url":"https://download.geofabrik.de/europe.html","license":"ODbL-1.0",
     "attribution":"© OpenStreetMap contributors, https://www.openstreetmap.org/copyright, via Geofabrik",
     "redistribution":"with attribution and ODbL notice","derivatives":"offer derived database under ODbL",
@@ -77,7 +83,7 @@
   {
     "provider":"Supercharge.info forum","url":"https://forum.supercharge.info/t/supercharger-arbedo-castione-switzerland/2934",
     "license":"forum contributions CC BY-NC-SA 3.0, image rights unverified","attribution":"original authors and forum",
-    "redistribution":"blocked","derivatives":"no images or textures","coverage":"Arbedo-Castione","frequency":"per post","use":"visual reference only"
+    "redistribution":"blocked","derivatives":"no images or textures","coverage":"Arbedo-Castione, Cadenazzo and Locarno (validation/stations.json)","frequency":"per post","use":"visual reference only"
   },
   {
     "provider":"Open Charge Map","url":"https://openchargemap.org/about/terms","license":"mixed contributor and third-party terms",

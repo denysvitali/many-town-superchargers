@@ -1,0 +1,35 @@
+[
+  {
+    "tesla": "286042",
+    "count": 7,
+    "model": "slab",
+    "pattern": "row",
+    "observation": "Seven solid V4 posts in one row beside the low wall.",
+    "photos": [
+      "https://forum.supercharge.info/uploads/default/original/2X/e/e1f4cba3dba15b10e20adc2f8e4a31f39b2f39b9.jpeg",
+      "https://forum.supercharge.info/uploads/default/original/2X/9/9a0f877204c16f868ba262593aa6f69f46629b36.jpeg"
+    ]
+  },
+  {
+    "tesla": "cadenazzosuperchargerq122",
+    "count": 4,
+    "model": "hoop",
+    "pattern": "row",
+    "observation": "Four open-frame posts in a row at the red bay dividers.",
+    "photos": [
+      "https://forum.supercharge.info/uploads/default/original/2X/3/3a6f5bd52a86304b6fe3bda82bd174907b82b6b8.jpeg",
+      "https://forum.supercharge.info/uploads/default/original/2X/b/b59c29c72a88232ee054ec65464e22d66d952d50.jpeg"
+    ]
+  },
+  {
+    "tesla": "300746",
+    "count": 4,
+    "model": "hoop",
+    "pattern": "split",
+    "observation": "Open-frame posts at different depths. Two equal rows and their directions are illustrative.",
+    "photos": [
+      "https://forum.supercharge.info/uploads/default/original/2X/0/06dfc7d7666984a58eb0d6199c5606d41856ed63.jpeg",
+      "https://forum.supercharge.info/uploads/default/original/2X/f/f3b37f1ced599d465083e051b881ef8fd4587103.jpeg"
+    ]
+  }
+]

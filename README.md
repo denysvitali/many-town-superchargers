@@ -2,7 +2,7 @@
 
 A European discovery index and an offline rendering experiment at Arbedo-Castione. [Initial country report](coverage.md) · [Source and reuse registry](sources.json)
 
-The first import found **1,815 open** locations across 32 countries, plus 12 expanding and three temporarily closed. The full 2,455 records include voting candidates and closed sites. Only one installation has a compiled layout here. Explore the mapped sites and both cars at [denysvitali.github.io/many-town-superchargers](https://denysvitali.github.io/many-town-superchargers/).
+The first import found **1,815 open** locations across 32 countries, plus 12 expanding and three temporarily closed. The full 2,455 records include voting candidates and closed sites. Arbedo has a full native scene. The [Find Us compiler](#find-us-3d-pipeline) also builds local 3D post layouts in batches. Explore the mapped sites and both cars at [denysvitali.github.io/many-town-superchargers](https://denysvitali.github.io/many-town-superchargers/).
 
 ## Build the index
 
@@ -23,6 +23,28 @@ The first run downloads the [Supercharge.info feed](https://supercharge.info/ser
 * `out/layout.json` is independent of the feed. It uses OSM node and way IDs, WGS84 decimal degrees and clockwise bearings from north. The input hash, evidence, geometry and review notes travel together. [Reviewed observations](overrides/286042.json) survive refresh. Identity or capacity changes stop the build.
 
 Keep the feed, derived inventory, point map and per-site deltas local. No redistribution grant was established for allSites. GitHub Actions runs checks on main and PRs, refreshes on Tuesdays, prints aggregate counts, and packages the separate OSM layout and sources with SHA-256 checksums. Scheduled builds also compile and validate the reference store. Manual runs exercise the renderers. Only the OSM explorer is published automatically.
+
+## Find Us 3D pipeline
+
+Run from the repository root with the Python environment above. The Rust binary uses curl for [Tesla Find Us](https://www.tesla.com/findus), invokes the existing procedural mesh exporter and writes glTF 2.0 scenes. Keep the whole snapshot local under `out/`, separate from Pages and release artifacts.
+
+```sh
+dir=out/findus
+cargo run --locked --bin findus -- fetch "$dir" world 25
+cargo run --locked --bin findus -- build "$dir"
+# Optional offline review in a WebGL 2 browser
+npm ci --prefix studio --ignore-scripts --no-audit --no-fund
+node studio/findus.mjs "$dir"
+```
+
+Open `review.html` in the snapshot directory. Pick a site and drag to orbit. The grid is one metre. Each scene contains the charger posts only. For other viewers, keep the two shared binary buffers beside the glTF files. `index.json` lists every imported location, its scene or review reason, and the source of the layout and hardware.
+
+* `fetch` caches [locations.json](https://www.tesla.com/api/findus/get-locations?locale=en_US) and requests up to 25 uncached charger details in this example, one at a time. Repeat to resume, then rebuild. Use a fresh directory for a new snapshot. Use `cn` in a separate directory for [Tesla China](https://www.tesla.cn/api/findus/get-locations). A failed HTTP request stops the batch. Previously saved records remain usable. Delete an incomplete detail file to retry it. Filenames use the SHA-256 of the exact Tesla slug.
+* These website endpoints can change or return 403. A browser-saved locations response can seed the same workflow. To build offline directly from English Find Us station pages instead, supply `pages.json` in a directory without `locations.json`. It is an array of captures like `[{"url":"https://www.tesla.com/findus/location/supercharger/example","name":"Example","lines":["4 Superchargers","Up to 250kW max"]}]`. Keep missing lines empty. Missing or ambiguous counts, restricted sites and known non-open sites are withheld.
+* To include mapped posts after regional extraction, run `python scripts/explorer.py out/osm-public/points/*.json --output out/osm.json` then `cargo run --locked --bin findus -- build "$dir" out/osm.json`. Alternatively pass `out/layout.json` for the native reference. The compiler requires a unique Tesla slug and matching post count. Mapped headings are derived and may face the wrong side. The first post defines local zero. Tesla search coordinates stay in the index. glTF axes are east, up and south.
+* [Three photo reviews](validation/stations.json) describe Arbedo-Castione, Cadenazzo and Locarno. The photographs remain external. A changed count disables the corresponding review. Without usable mapped posts the compiler estimates rows at 2.8 m spacing, aligned to a mapped station outline when available. Without photo evidence it uses the V2/V3 hoop through 250 kW and a V4 slab above that. Mixed installations, exact bay assignments and site surroundings need additional evidence.
+
+The Swiss pilot used 40 links captured from [Tesla’s Swiss list](https://www.tesla.com/findus/list/superchargers/Switzerland) and a Swiss OSM extract. Of 37 layouts with 428 stalls, 22 used mapped post positions, four used outline axes and 11 used estimated rows. Three links lacked counts. This sample does not establish nationwide coverage.
 
 ## Regional evidence
 
