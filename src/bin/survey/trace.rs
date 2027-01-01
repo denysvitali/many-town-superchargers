@@ -76,7 +76,11 @@ pub fn compile(trace: &V, count: usize, scale: f64) -> Option<Layout> {
             None => "paint",
             Some(value) => match value.as_str()? {
                 "paint" => "paint",
-                s @ ("greyPavers" | "unpainted") if row.get("capMetres").is_none() => s,
+                s @ ("greyPavers" | "redPavers" | "unpainted")
+                    if row.get("capMetres").is_none() =>
+                {
+                    s
+                }
                 _ => return None,
             },
         };
@@ -236,7 +240,7 @@ mod tests {
         let painted = compile(&t, 2, 0.125).unwrap();
         assert_eq!(list(&painted.paint).len(), 3);
         assert_eq!(painted.paint[1][1], true);
-        for style in ["greyPavers", "unpainted"] {
+        for style in ["greyPavers", "redPavers", "unpainted"] {
             t["rows"][0]["dividerStyle"] = json!(style);
             assert!(compile(&t, 2, 0.125).is_none());
             t["rows"][1]["dividerStyle"] = json!(style);

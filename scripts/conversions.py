@@ -6,6 +6,7 @@ import json
 import re
 import subprocess
 import time
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -70,7 +71,28 @@ def references(tags):
     return ids
 
 
-def conversion(site, previous, node, edit, current):
+def reduced_station(previous, node, edit):
+    """A mapper can leave a one-stall marker briefly before retagging it."""
+    before = previous.get("tags", {})
+    after = node.get("tags", {})
+    if not (
+        edit["version"] == 1 and node.get("visible") is not False
+        and previous["version"] > 1 and previous.get("changeset") == edit["changeset"]
+        and edit.get("uid") and edit["uid"] == previous.get("uid") == node.get("uid")
+        and before.get("amenity") == "charging_station" and after.get("man_made") == "charge_point"
+        and before.get("capacity") == after.get("capacity") == "1"
+        and (previous["lat"], previous["lon"]) == (node["lat"], node["lon"])
+        and references(before) == references(after) == references(edit.get("tags", {})) != set()
+    ):
+        return False
+    try:
+        elapsed = datetime.fromisoformat(node["timestamp"]) - datetime.fromisoformat(previous["timestamp"])
+        return 0 <= elapsed.total_seconds() <= 300
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def conversion(site, previous, node, edit, current, original=None):
     """Require a common edit, a nearby former Tesla station and an explicit link."""
     before = previous.get("tags", {})
     now = node.get("tags", {})
@@ -80,6 +102,21 @@ def conversion(site, previous, node, edit, current):
     ref, = refs
     if not re.fullmatch(r"[a-z0-9_-]+", ref):
         return None
+    split = node["changeset"] != edit["changeset"]
+    if split:
+        if original is None or not reduced_station(previous, node, edit):
+            return None
+        tags = original.get("tags", {})
+        if not (
+            original["id"] == previous["id"] and original["version"] + 1 == previous["version"]
+            and tags.get("amenity") == "charging_station" and genuine(tags)
+            and references(tags) == refs
+            and tags.get("capacity") == edit["tags"].get("capacity") == str(site.get("stalls"))
+            and site.get("stalls", 0) > 1
+            and distance(site["at"], [original["lat"], original["lon"]]) <= 50
+            and [node["lat"], node["lon"]] in [p[:2] for p in site.get("posts", [])]
+        ):
+            return None
     # Some older DC posts carried a generic Destination Charger name. Only
     # consider them when the explicit Supercharger ID and output agree.
     legacy = (before.get("name") == "Tesla Destination Charger"
@@ -89,7 +126,6 @@ def conversion(site, previous, node, edit, current):
     if not (
         previous["id"] == node["id"]
         and previous["version"] + 1 == node["version"]
-        and node["changeset"] == edit["changeset"]
         and site["id"] == f"way/{edit['id']}" == f"way/{current['id']}"
         and before.get("amenity") == "charging_station"
         and (genuine(before) or legacy)
@@ -133,8 +169,12 @@ def conversion(site, previous, node, edit, current):
         link = "post"
     else:
         return None
-    return dict(node=node["id"], nodeVersion=node["version"], wayVersion=edit["version"],
-                changeset=edit["changeset"], locationId=ref, link=link)
+    proof = dict(node=node["id"], nodeVersion=node["version"], wayVersion=edit["version"],
+                 changeset=edit["changeset"], locationId=ref, link=link)
+    if split:
+        proof.update(stationVersion=original["version"], reductionVersion=previous["version"],
+                     postChangeset=node["changeset"])
+    return proof
 
 
 def resolve(pairs, sites, load):
@@ -179,16 +219,20 @@ def resolve(pairs, sites, load):
         if change not in (first[w, 1]["changeset"], latest["changeset"]):
             more.extend((w, v) for v in range(2, min(latest["version"], 21)))
     versions = load("way", more)
+    reduced = [(n, transitions[n][0]["version"] - 1) for w, n in pairs.items()
+               if n in transitions and reduced_station(*transitions[n], first[w, 1])]
+    originals = load("node", reduced) if reduced else {}
     result = {}
     for (w, _), edit in {**first, **versions, **ways}.items():
         n = pairs[w]
         if n not in transitions:
             continue
         old, node = transitions[n]
-        if edit["changeset"] != node["changeset"]:
+        original = originals.get((n, old["version"] - 1))
+        if edit["changeset"] != node["changeset"] and original is None:
             continue
         key = f"way/{w}"
-        proof = conversion(sites[key], old, node, edit, ways[w, 0])
+        proof = conversion(sites[key], old, node, edit, ways[w, 0], original)
         if proof and not history[n] - {proof["locationId"]}:
             result[key] = proof
     return result

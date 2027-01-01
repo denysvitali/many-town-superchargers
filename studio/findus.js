@@ -70,9 +70,12 @@ async function open(site) {
     if (token !== request) return;
     model = next;
     model.traverse(obj => { if (obj.isMesh) obj.castShadow = true; });
-    for (const [[[x,z],[u,v]], accessible] of site.evidence.paint ?? []) {
+    for (const [[[x,z],[u,v]], accessible, style] of site.evidence.paint ?? []) {
+        if (style === 'unpainted') continue;
+        const color = style === 'redPavers' ? 0xa14d3c : style === 'greyPavers' ? 0xadaeab
+            : accessible ? 0xffcc44 : 0xffffff;
         const strip = new T.Mesh(new T.PlaneGeometry(Math.hypot(u-x, v-z), 0.11),
-            new T.MeshStandardMaterial({color: accessible ? 0xffcc44 : 0xffffff}));
+            new T.MeshStandardMaterial({color}));
         strip.position.set((x+u)/2, -0.01, (z+v)/2);
         strip.rotation.order = 'YXZ';
         strip.rotation.set(-Math.PI/2, -Math.atan2(v-z,u-x), 0);

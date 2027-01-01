@@ -1,6 +1,7 @@
 //! Offline site-level evidence only. Never assign inventory counts to individual posts.
 use super::{Path, Result, V, coord, fs, hash, json, list, precision, select};
 use std::collections::{BTreeMap, BTreeSet};
+use time::{Date, macros::format_description};
 
 const MAX_GAP_M: f64 = 300.;
 
@@ -385,6 +386,90 @@ pub(super) fn conflict(row: &V) -> bool {
         })
 }
 
+/// The only admissible discrepancy for a complete, separately measured
+/// replacement is a short OSM post list. Never merge it with the trace.
+pub(super) fn partial_mesh(row: &V, posts: usize, count: usize) -> Option<&'static str> {
+    if posts == 0
+        || posts >= count
+        || row["posts"] != posts
+        || row["capacity"] != count
+        || row["inventoryCapacity"] != count
+        || row["result"] != "review"
+        || row["status"] != "OPEN"
+        || list(&row["candidates"]).len() != 1
+        || row["issues"] != json!(["post count disagreement"])
+    {
+        return None;
+    }
+    let mut generations = row["breakdown"].as_object()?.iter().filter(|(kind, n)| {
+        !matches!(kind.as_str(), "accessible" | "trailerFriendly") && n.as_u64() != Some(0)
+    });
+    let (kind, n) = generations.next()?;
+    if *n != count || generations.next().is_some() {
+        return None;
+    }
+    match kind.as_str() {
+        "v2" | "v3" => Some("hoop"),
+        "v4" => Some("slab"),
+        _ => None,
+    }
+}
+
+/// Dated, site-wide observations may identify existing OSM posts. They never
+/// establish an inventory link or overrule a mixed or disputed assignment.
+pub(super) fn photo_mesh(
+    site: &V,
+    review: &V,
+    audit: Option<&V>,
+    sources: &[V],
+    today: Date,
+) -> Option<usize> {
+    let count = list(&site["posts"]).len();
+    let photo = &review["photoHardware"];
+    let kind = photo["type"].as_str()?;
+    let mesh = match kind {
+        "v2" | "v3" if site["v4"] != true => 0,
+        "v4" => 1,
+        _ => return None,
+    };
+    let row = audit?;
+    if count == 0
+        || site["stalls"] != count
+        || review["reported"] != count
+        || review["note"].as_str()?.trim().is_empty()
+        || row["posts"] != count
+        || row["capacity"] != count
+        || !list(&row["issues"]).is_empty()
+        || !(row["result"] == "unmatched" && list(&row["candidates"]).is_empty()
+            || model(row, count) == Some((kind, mesh)))
+    {
+        return None;
+    }
+    let published = Date::parse(
+        photo["published"].as_str()?,
+        format_description!("[year]-[month]-[day]"),
+    )
+    .ok()?;
+    let url = photo["source"].as_str()?;
+    if published > today
+        || url
+            .chars()
+            .any(|c| c.is_control() || c.is_whitespace() || c == '\\')
+        || !sources
+            .iter()
+            .filter_map(|s| s["photoPrefix"].as_str())
+            .any(|p| {
+                p.starts_with("https://")
+                    && p.ends_with('/')
+                    && url.starts_with(p)
+                    && url.len() > p.len()
+            })
+    {
+        return None;
+    }
+    Some(mesh)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -401,6 +486,81 @@ mod tests {
             "gps":{"latitude":1,"longitude":2},"stallCount":3,
             "stalls":{"urban":0,"v4":3,"accessible":1,"trailerFriendly":2}}]);
         (map, feed)
+    }
+
+    #[test]
+    fn partial_trace_needs_one_generation_and_only_a_post_shortfall() {
+        let (mut map, feed) = inputs();
+        map["sites"][0]["posts"] = json!([[1, 2, 0]]);
+        let row = &reconcile(&map, &feed).unwrap()["sites"][0];
+        assert_eq!(partial_mesh(row, 1, 3), Some("slab"));
+        assert!(conflict(row));
+        for (key, value) in [
+            ("posts", json!(2)),
+            ("status", json!("CLOSED")),
+            ("inventoryCapacity", json!(4)),
+            (
+                "issues",
+                json!(["different Tesla ID", "post count disagreement"]),
+            ),
+            ("breakdown", json!({"v3":2,"v4":1})),
+            ("candidates", json!([1, 2])),
+        ] {
+            let mut changed = row.clone();
+            changed[key] = value;
+            assert_eq!(partial_mesh(&changed, 1, 3), None);
+        }
+        assert_eq!(partial_mesh(row, 3, 3), None);
+    }
+
+    #[test]
+    fn dated_photos_identify_complete_mapped_banks_only() {
+        let (mut map, feed) = inputs();
+        map["sites"][0]["posts"] = json!([[1, 2, 0], [1, 2.0001, 0], [1, 2.0002, 0]]);
+        let site = &map["sites"][0];
+        let obs = json!({"note":"Checked both ends","reported":3,"photoHardware":{
+            "type":"v4","published":"2026-03-05","source":"https://example.org/opening/"}});
+        let sources = [json!({"photoPrefix":"https://example.org/"})];
+        let check = |review: &V, row: Option<&V>| {
+            photo_mesh(
+                site,
+                review,
+                row,
+                &sources,
+                time::macros::date!(2026 - 03 - 06),
+            )
+        };
+        let matched = reconcile(&map, &feed).unwrap();
+        let mut other = feed.clone();
+        other[0]["osmId"] = json!(55);
+        other[0]["locationId"] = json!("other");
+        let unmatched = reconcile(&map, &other).unwrap();
+        let row = &unmatched["sites"][0];
+        let known = &matched["sites"][0];
+        assert_eq!(check(&obs, Some(row)), Some(1));
+        assert_eq!(check(&obs, Some(known)), Some(1));
+        assert_eq!(check(&obs, None), None);
+        for (key, value) in [
+            ("source", "https://example.org.other/page"),
+            ("source", "https://example.org/"),
+            ("published", "2026-03-07"),
+            ("published", "2026-02-30"),
+            ("type", "mixed"),
+        ] {
+            let mut bad = obs.clone();
+            bad["photoHardware"][key] = json!(value);
+            assert_eq!(check(&bad, Some(row)), None);
+        }
+        let mut bad = obs.clone();
+        bad["photoHardware"]["type"] = json!("v3");
+        assert_eq!(check(&bad, Some(known)), None);
+        bad["reported"] = json!(2);
+        assert_eq!(check(&bad, Some(row)), None);
+        for result in ["ambiguous", "mixed", "review"] {
+            let mut changed = row.clone();
+            changed["result"] = json!(result);
+            assert_eq!(check(&obs, Some(&changed)), None);
+        }
     }
 
     #[test]

@@ -325,11 +325,15 @@ export class SiteScene {
         this.wall = this.finishes.wall;
         this.blue = this.paintwork.clone();
         this.blue.color.set('#3a72ac');
+        this.red = this.paintwork.clone();
+        this.red.color.set('#b43934');
         this.accessible = this.paintwork.clone();
         this.accessible.color.set('#edc24b');
         this.dividerBlocks = new T.MeshStandardMaterial({
             color:'#adaeab', roughness:.94, polygonOffset:true, polygonOffsetFactor:-5, polygonOffsetUnits:-24,
         });
+        this.redBlocks = this.dividerBlocks.clone();
+        this.redBlocks.color.set('#a14d3c');
         this.roof = this.finishes.roof;
         const trees = canvas(4096, 256, (g, w, h) => {
             const r = random('trees');
@@ -480,7 +484,9 @@ export class SiteScene {
         this.detail = new Detail();
         this.rng = random(site.id);
         const buildings = surroundings.buildings.map(b => ({ ...b, ring: b.ring.map(local) })).filter(b => b.ring.length > 2);
-        const posts = (site.posts ?? []).map(([lat, lon, turn]) => ({ at: local([lat, lon]), turn }));
+        const posts = (site.posts ?? []).map(([lat, lon, turn],i) => ({
+            at: local([lat, lon]), turn, footing:surroundings.footings?.[i],
+        }));
         const bays = (site.bays ?? []).map(b => b.map(local));
         this.posts = posts;
         this.area = (surroundings.frame ?? []).map(local);
@@ -514,7 +520,8 @@ export class SiteScene {
             this.detail.edge(...line.map(local), fence || kind === 'fence', kind);
         for (const {line,color} of surroundings.wheelStops ?? [])
             this.detail.wheelStop(...line.map(local),color === 'yellow');
-        for (const [i,j] of site.pairs ?? []) this.detail.plinth(posts[i].at,posts[j].at);
+        for (const [i,j] of site.pairs ?? [])
+            if (!posts[i].footing && !posts[j].footing) this.detail.plinth(posts[i].at,posts[j].at);
         for (const post of posts) this.detail.post(post, site.v4);
         this.woods((surroundings.woods ?? []).map(r => r.map(local)), buildings, bays,
             (surroundings.trees ?? []).map(local));
@@ -574,7 +581,10 @@ export class SiteScene {
             const surface = new T.ShapeGeometry(shape).rotateX(-Math.PI / 2);
             let grid;
             if (this.site.blockPaving) grid = blockPaving(surface,this.facing);
-            else if (this.site.pavers) grid = parkingGrid(surface, this.posts, this.facing);
+            else if (this.site.pavers) {
+                const axis = this.site.paverBearing;
+                grid = parkingGrid(surface, this.posts, axis === undefined ? this.facing : ahead(axis));
+            }
             if (grid) this.paving.push(grid);
             this.add(surface, grid ?? this.ground.lot);
         } else {
@@ -659,7 +669,6 @@ export class SiteScene {
             if (!groups.has(material)) groups.set(material,[]);
             groups.get(material).push(this.rectangle(a.clone().lerp(b,.5),direction.normalize(),width,length));
         };
-        const blocks = [];
         for (const [line, accessible, style = 'paint'] of this.site.paint ?? []) {
             if (style === 'paint') {
                 stripe(line, accessible ? this.accessible : this.paintwork,.105);
@@ -667,7 +676,10 @@ export class SiteScene {
             }
             const [a,b] = line.map(local);
             this.markEnds.push(a,b);
-            if (style !== 'greyPavers') continue;
+            if (style !== 'greyPavers' && style !== 'redPavers') continue;
+            const material = style === 'redPavers' ? this.redBlocks : this.dividerBlocks;
+            if (!groups.has(material)) groups.set(material,[]);
+            const blocks = groups.get(material);
             const axis = b.clone().sub(a), length = axis.length();
             const count = Math.max(1, Math.round(length/.2)), pitch = length/count;
             axis.normalize();
@@ -676,8 +688,7 @@ export class SiteScene {
                 blocks.push(this.rectangle(mid,axis,.11,pitch-.007));
             }
         }
-        if (blocks.length) groups.set(this.dividerBlocks,blocks);
-        const colors = {white:this.paintwork, yellow:this.accessible, blue:this.blue};
+        const colors = {white:this.paintwork, yellow:this.accessible, blue:this.blue, red:this.red};
         for (const {line,color,width} of surroundings.markings ?? []) stripe(line,colors[color],width);
         for (const [material,quads] of groups) this.quads(quads,.008,material);
         for (const kind of new Set((surroundings.stencils ?? []).map(mark => mark.kind))) {
@@ -853,7 +864,8 @@ export class SiteScene {
             this.camera.position.copy(this.overview.eye);
             this.controls.target.copy(this.overview.aim);
         } else {
-            const p = this.posts[0], f = this.facing;
+            const bearing = this.site.aisleBearing ?? this.site.paverBearing;
+            const p = this.posts[0], f = bearing === undefined ? this.facing : ahead(bearing);
             const along = side(f);
             // Aim into the row from its end, allowing more distance on narrow screens.
             const offsets = this.posts.slice(1).map(q => q.at.clone().sub(p.at))
@@ -906,12 +918,13 @@ export class SiteScene {
     stand(site, posts) {
         const one = new T.Vector3(1, 1, 1);
         this.instances(this.models[site.v4 ? 'slab' : 'hoop'], posts.map(p =>
-            new T.Matrix4().compose(new T.Vector3(p.at.x, 0, p.at.y), spin(p.turn), one)));
+            new T.Matrix4().compose(new T.Vector3(p.at.x, p.footing?.height ?? 0, p.at.y), spin(p.turn), one)));
     }
 
     frame(bays) {
         const bases = this.posts.map(p => new T.Vector3(p.at.x, 0, p.at.y));
-        const points = [...this.area.map(p => new T.Vector3(p.x, 0, p.y)), ...bases, ...bases.map(p => p.clone().setY(2)),
+        const points = [...this.area.map(p => new T.Vector3(p.x, 0, p.y)), ...bases,
+            ...bases.map((p,i) => p.clone().setY(2+(this.posts[i].footing?.height ?? 0))),
             ...bays.flat().map(p => new T.Vector3(p.x, 0, p.y)),
             ...(this.site.paint ?? []).flatMap(([line]) => line.map(([x,z]) => new T.Vector3(x,0,z)))];
         const bounds = new T.Box3().setFromPoints(points), focus = bounds.getCenter(new T.Vector3());

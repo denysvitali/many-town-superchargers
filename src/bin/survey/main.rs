@@ -92,6 +92,9 @@ fn apply_review(
         return true;
     }
     row["note"] = note["note"].clone();
+    if let Some(photo) = note.get("photoHardware") {
+        row["photoHardware"] = photo.clone();
+    }
     for url in list(&note["links"]).iter().filter_map(V::as_str) {
         if (url.starts_with("https://forum.supercharge.info/t/")
             || url.starts_with("https://tff-forum.de/t/"))
@@ -256,6 +259,18 @@ fn inspect(
     let mut evidence = json!({"positions":"OSM posts, derived headings","hardware":"illustrative",
         "osm":site["id"],"attribution":"© OpenStreetMap contributors, ODbL 1.0","review":[]});
     let trace = note.as_ref().map(|n| &n["trace"]).filter(|t| !t.is_null());
+    let partial = audit.and_then(|row| hardware::partial_mesh(row, posts.len(), count));
+    if partial.is_some() && image["visualOnly"] != true && image["sha256"].is_string() {
+        result["canReplaceIncomplete"] = json!(true);
+    }
+    let replace = partial.is_some_and(|mesh| {
+        result["canReplaceIncomplete"] == true
+            && result["reported"] == count
+            && result["note"]
+                .as_str()
+                .is_some_and(|s| !s.trim().is_empty())
+            && trace.is_some_and(|t| t["replaceIncomplete"] == true && t["model"] == mesh)
+    });
     let mut hold = conflict;
     if hardware::closed(site) {
         flags.push("OSM marks site closed".into());
@@ -263,7 +278,7 @@ fn inspect(
     } else if let Some(row) = audit {
         if hardware::conflict(row) {
             flags.push(format!("inventory review: {}", row["issues"]));
-            hold = true;
+            hold |= !replace;
         } else if count == posts.len()
             && let Some((name, mesh)) = hardware::model(row, count)
         {
@@ -274,10 +289,30 @@ fn inspect(
                 "status":"count matched, not photographically verified"});
         }
     }
+    if !hold && let Some(photo) = result.get("photoHardware") {
+        if let Some(mesh) = hardware::photo_mesh(
+            site,
+            &result,
+            audit,
+            sources,
+            time::OffsetDateTime::now_utc().date(),
+        ) {
+            model = mesh;
+            evidence["photoHardware"] = photo.clone();
+            evidence["hardware"] = json!(format!(
+                "{} · ground photos published {}",
+                photo["type"].as_str().unwrap(),
+                photo["published"].as_str().unwrap()
+            ));
+        } else {
+            flags.push("check photo source, date, count, hardware and inventory audit".into());
+            hold = true;
+        }
+    }
     let poses = if hold {
         flags.push("scene withheld pending review".into());
         None
-    } else if !posts.is_empty() {
+    } else if !posts.is_empty() && !replace {
         mapped(posts, count)
             .map_err(|_| flags.push("post count or position conflict".into()))
             .ok()
@@ -286,6 +321,13 @@ fn inspect(
             .then(|| trace::compile(t, count, view.metres / SIZE as f64))
             .flatten();
         if let Some(layout) = layout {
+            if replace {
+                flags.push(format!(
+                    "Separate trace of all {count} posts · {} mapped in OSM",
+                    posts.len()
+                ));
+                evidence["incompleteOsmPosts"] = json!(posts.len());
+            }
             result["trace"] = t.clone();
             flags.push("Approximate aerial trace · local only".into());
             if t["posts"].is_array() {

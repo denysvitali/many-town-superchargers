@@ -4,9 +4,9 @@ export function visibleRuns(a,b,posts,v4) {
     const length = a.distanceTo(b);
     if (length < .1) return [];
     const dir = b.clone().sub(a).divideScalar(length);
-    const radius = v4 ? .55 : .61;
     const gaps = [];
-    for (const {at} of posts) {
+    for (const {at,footing} of posts) {
+        const radius = footing ? Math.hypot(footing.width,footing.depth)/2 + .055 : v4 ? .55 : .61;
         const offset = at.clone().sub(a);
         const along = offset.dot(dir);
         const side = offset.cross(dir);

@@ -21,22 +21,39 @@ fn delta([x, y]: Point, [u, v]: Point) -> Point {
 // Sample nine cross-sections along a 4 m segment. Skip the outer 3 m of the image.
 pub fn candidates(gray: &GrayImage, ppm: f64) -> Vec<Line> {
     let mut hits = vec![];
-    let directions: Vec<_> = (0..36)
-        .map(|i| {
-            let (s, c) = (i as f64 * 5.).to_radians().sin_cos();
-            ([c, s], [-s, c])
-        })
-        .collect();
+    let directions: [(Point, Point); 36] = std::array::from_fn(|i| {
+        let (s, c) = (i as f64 * 5.).to_radians().sin_cos();
+        ([c, s], [-s, c])
+    });
     let margin = (3. * ppm).ceil() as u32;
     let sample = |[x, y]: Point| gray.get_pixel(x.round() as u32, y.round() as u32)[0] as i16;
+    // Every centre is a whole pixel. Reuse the two flank coordinates on each
+    // axis, rounding after translation just as for the off-centre samples.
+    let flanks = |i: u32, component: usize, stride: usize| {
+        directions.map(|(_, n)| {
+            let d = n[component] * (0.4 * ppm);
+            [i as f64 + d, i as f64 - d].map(|q| q.round() as usize * stride)
+        })
+    };
+    let columns: Vec<_> = (margin..gray.width().saturating_sub(margin))
+        .map(|x| (x, flanks(x, 0, 1)))
+        .collect();
+    let width = gray.width() as usize;
+    let pixels = gray.as_raw();
     for y in margin..gray.height().saturating_sub(margin) {
-        for x in margin..gray.width().saturating_sub(margin) {
-            let p = [x as f64, y as f64];
-            let centre = sample(p);
+        let rows = flanks(y, 1, width);
+        for (x, sides) in &columns {
+            let centre = pixels[y as usize * width + *x as usize];
             if centre < 145 {
                 continue;
             }
-            for &(axis, normal) in &directions {
+            let p = [*x as f64, y as f64];
+            for (i, &(axis, normal)) in directions.iter().enumerate() {
+                let [u, v] = sides[i];
+                let [a, b] = rows[i];
+                if pixels[a + u] > centre - 30 || pixels[b + v] > centre - 30 {
+                    continue;
+                }
                 let contrast = |q| {
                     sample(q)
                         - sample(shift(q, normal, 0.4 * ppm)).max(sample(shift(
@@ -45,19 +62,20 @@ pub fn candidates(gray: &GrayImage, ppm: f64) -> Vec<Line> {
                             -0.4 * ppm,
                         )))
                 };
-                if contrast(p) < 30 {
-                    continue;
-                }
                 let mut score = 0;
-                let mut good = 0;
+                let mut misses = 0;
                 for t in [-1., 1., -1.5, 1.5, -0.5, 0.5, -2., 2.] {
                     let v = contrast(shift(p, axis, t * ppm));
                     if v >= 25 {
                         score += v.min(90);
-                        good += 1;
+                    } else {
+                        misses += 1;
+                        if misses > 2 {
+                            break;
+                        }
                     }
                 }
-                if good >= 6 {
+                if misses <= 2 {
                     hits.push((score, p, axis, normal))
                 }
             }

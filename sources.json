@@ -106,6 +106,17 @@
     "survey":{"country":"Sweden","bounds":[11.85,57.62,12.06,57.8],"kind":"wms","version":"1.3.0","layer":"orto_2025"}
   },
   {
+    "provider":"Administration du cadastre et de la topographie · BD-L-ORTHO",
+    "url":"https://wmts1.geoportail.lu/opendata/service",
+    "license":"CC0 1.0","attribution":"ACT Luxembourg, BD-L-ORTHO 2026",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only",
+    "coverage":"Luxembourg","frequency":"2026-06-23 to 2026-06-24",
+    "use":"local orthophoto comparison, exterior only",
+    "terms":"https://data.public.lu/fr/datasets/bd-l-ortho-webservices-wms-et-wmts/",
+    "product":"https://data.public.lu/fr/datasets/orthophoto-officielle-du-grand-duche-de-luxembourg-edition-2026/",
+    "survey":{"country":"Luxembourg","bounds":[5.721,49.438,6.546,50.185],"kind":"wms","layer":"ortho_2026","version":"1.3.0"}
+  },
+  {
     "provider":"Espoon kaupunki · Ortokartta",
     "url":"https://kartat.espoo.fi/teklaogcweb/wms.ashx",
     "license":"Municipal open data, check terms before reuse","attribution":"Espoon kaupunki, Ortokartta, 30 cm",
@@ -456,7 +467,32 @@
     "coverage":"Arbedo-Castione","frequency":"unspecified","use":"capacity cross-check"
   },
   {
+    "provider":"EV Association Northern Ireland","url":"https://evani.uk/","photoPrefix":"https://evani.uk/",
+    "license":"individual photo rights unverified","attribution":"EVANI and credited contributors",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"Northern Ireland","frequency":"news reports",
+    "use":"private visual hardware comparison only"
+  },
+  {
+    "provider":"Northern Ireland Planning Portal","url":"https://planningregister.planningsystemni.gov.uk/",
+    "license":"case documents subject to copyright","attribution":"applicants and planning authorities",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"Northern Ireland","frequency":"per application",
+    "use":"visual comparison with proposals only"
+  },
+  {
+    "provider":"Aalto Energy","url":"https://aalto.energy/maps/",
+    "license":"individual photo rights unverified","attribution":"original photographers via Aalto Energy",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"world","frequency":"per listing",
+    "use":"private ground photo comparison only"
+  },
+  {
+    "provider":"Autotoday","url":"https://autotoday.fi/","photoPrefix":"https://autotoday.fi/",
+    "license":"individual photo rights unverified","attribution":"Autotoday and credited photographers",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"Finland","frequency":"news reports",
+    "use":"private visual hardware comparison only"
+  },
+  {
     "provider":"Supercharge.info forum","url":"https://forum.supercharge.info/t/supercharger-arbedo-castione-switzerland/2934",
+    "photoPrefix":"https://forum.supercharge.info/t/",
     "license":"forum contributions CC BY-NC-SA 3.0, image rights unverified","attribution":"original authors and forum",
     "redistribution":"blocked","derivatives":"no images or textures","coverage":"Europe",
     "topics":{
@@ -465,7 +501,7 @@
     },"frequency":"per post","use":"visual reference only"
   },
   {
-    "provider":"TFF Forum","url":"https://tff-forum.de/",
+    "provider":"TFF Forum","url":"https://tff-forum.de/","photoPrefix":"https://tff-forum.de/t/",
     "license":"individual author rights, image rights unverified","attribution":"original authors and TFF Forum",
     "redistribution":"blocked","derivatives":"no images or textures","coverage":"Europe","frequency":"per post","use":"visual reference only",
     "topics":{

@@ -17,6 +17,32 @@ class Conversions(unittest.TestCase):
     def proof(self):
         return conversion(self.site, self.old, self.node, self.way, self.way)
 
+    def test_single_point_correction_follows_a_documented_reduction(self):
+        self.site["posts"] = [[1, 2, 90]]
+        self.way["uid"] = 5
+        reduced = dict(self.old, version=6, changeset=7, uid=5,
+                       tags=dict(self.tags, capacity="1"), timestamp="2026-05-01T11:45:00Z")
+        final = dict(reduced, version=7, changeset=8, timestamp="2026-05-01T11:47:00Z",
+                     tags={"man_made": "charge_point", "ref:tesla": "test", "capacity": "1"})
+        data = {"node": {0: final, 6: reduced, 5: self.old}, "way": {0: self.way, 1: self.way}}
+
+        def lookup(kind, keys):
+            return {(n, v): data[kind][v] for n, v in keys}
+
+        def run():
+            return resolve({2: 1}, {"way/2": self.site}, lookup)
+
+        proof = run()["way/2"]
+        self.assertEqual((proof["link"], proof["changeset"], proof["postChangeset"]), ("post", 7, 8))
+        for obj, key, value in [(final, "uid", 9), (final, "lat", 1.00001),
+                                (final, "timestamp", "2026-05-02T11:47:00Z"),
+                                (reduced["tags"], "capacity", "2"), (self.old["tags"], "capacity", "3"),
+                                (self.old["tags"], "ref:tesla", "another"), (self.site, "posts", [])]:
+            old = obj[key]
+            obj[key] = value
+            self.assertEqual(run(), {})
+            obj[key] = old
+
     def test_deleted_requires_common_edit_no_contradictions_and_local_evidence(self):
         self.assertEqual(self.proof()["link"], "deleted")
         for key, value in [("changeset", 8), ("id", 2), ("version", 7)]:

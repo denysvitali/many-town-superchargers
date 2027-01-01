@@ -35,6 +35,8 @@ for (const s of index.sites) {
         [x, z, -360 * Math.atan2(sin, cos) / Math.PI]);
     const site = { id:s.id, slug:s.slug, region:s.region, name:s.name, posts, metric:true, v4:s.evidence.model === 'slab',
         paint:s.evidence.paint, source:s.evidence.attribution ?? 'OpenStreetMap' };
+    const firstRow = s.trace?.rows?.[0];
+    if (firstRow) site.aisleBearing = posts[0][2] - (firstRow.facingOffsetDegrees ?? 0);
     const origin = s.trace?.rows?.[0].posts[0] ?? s.trace?.posts?.[0].point ?? s.posts[0];
     const local = point => point.map((v,i) => (v-origin[i])*s.metres/s.size);
     const mapped = !s.trace && explorer.get(s.id);
@@ -76,6 +78,16 @@ for (const s of index.sites) {
         assert(s.trace || s.image?.sha256 || sketch.source, 'Context sketches require aerial evidence');
         if (sketch.source) site.source = sketch.source;
         if (sketch.pavers) site.pavers = true;
+        if (sketch.paverBearing !== undefined) {
+            const bearing = sketch.paverBearing;
+            assert(sketch.pavers === true && Number.isFinite(bearing) && bearing >= 0 && bearing < 360);
+            site.paverBearing = bearing;
+        }
+        if (sketch.aisleBearing !== undefined) {
+            const bearing = sketch.aisleBearing;
+            assert(Number.isFinite(bearing) && bearing >= 0 && bearing < 360);
+            site.aisleBearing = bearing;
+        }
         const inImage = p => Array.isArray(p) && p.length === 2
             && p.every(x => Number.isFinite(x) && x >= 0 && x <= s.size);
         if (sketch.surfaces) {
@@ -104,13 +116,26 @@ for (const s of index.sites) {
             assert(['white','yellow'].includes(color));
             return {line:measuredSpan(line),color};
         });
+        if (sketch.footings) {
+            assert(Array.isArray(sketch.footings));
+            context.footings = [];
+            for (const {post,width,depth,height} of sketch.footings) {
+                assert(Number.isInteger(post) && post >= 0 && post < posts.length);
+                assert(!context.footings[post], 'Duplicate post footing');
+                assert([width,depth,height].every(Number.isFinite));
+                assert(width >= (site.v4 ? .22 : .9) && width <= 2.5);
+                assert(depth >= (site.v4 ? .68 : .36) && depth <= 2.5);
+                assert(height > 0 && height <= .75);
+                context.footings[post] = {width,depth,height};
+            }
+        }
         context.stencils = (sketch.stencils ?? []).map(({line,kind}) => {
             assert(['riservato','evPlug'].includes(kind));
             return {line:measuredSpan(line),kind};
         });
         for (const {line,color='white',width=.105} of sketch.markings ?? []) {
             assert.equal(line.length,2);
-            assert(['yellow','white','blue'].includes(color));
+            assert(['yellow','white','blue','red'].includes(color));
             assert(Number.isFinite(width) && width > 0 && width <= .6);
             context.markings.push({line:line.map(local),color,width});
         }

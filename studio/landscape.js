@@ -286,7 +286,8 @@ export class Detail {
     post(p, slab) {
         const turn=-p.turn*Math.PI/180;
         this.put('shade',box(p.at.x,.009,p.at.y,slab?1.45:2.1,1,slab?1.95:1.35,turn));
-        this.put('footing',box(p.at.x,.013,p.at.y,slab ? .49 : 1,.026,slab ? .86 : .48,turn));
+        const {width,depth,height} = p.footing ?? {width:slab ? .49 : 1, depth:slab ? .86 : .48, height:.026};
+        this.put('footing',box(p.at.x,height/2,p.at.y,width,height,depth,turn));
     }
 
     finish(stage) {

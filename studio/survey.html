@@ -37,13 +37,14 @@ canvas{width:100%;height:100%;display:block}label{cursor:pointer}label input{acc
 <p id="guide"></p><small>Amber segments may also be cars, rooftops or ordinary parking. Inspect the original and dated ground photos before drawing conclusions.</small>
 <details id="editor">
 <summary>Trace from this aerial</summary>
+<p id="partial"><label><input type="checkbox" id="replace"> I checked every post against ground photos. Use this entire trace for the private preview and retain the incomplete OSM layer for comparison.</label></p>
 <p>Click the rear and aisle ends of the first divider, then the post and the next divider. Repeat in order. Use a new row after a gap. Only mark features supported by the image and ground photos.</p>
 <div class="controls">
 <select id="model" aria-label="Post style"><option value="">Select hardware</option><option value="slab">Slab</option><option value="hoop">Hoop</option></select>
 <label><input type="checkbox" id="individual"> Posts only</label>
 <label>Post faces <select id="facing"><option value="0">Aisle</option><option value="-90">90° left</option><option value="90">90° right</option><option value="180">Away from aisle</option></select></label>
 <label><input type="checkbox" id="access"> Accessible row</label>
-<label>Dividers <select id="divider"><option value="paint">Painted</option><option value="greyPavers">Grey paving strips</option><option value="unpainted">Unpainted edges</option></select></label>
+<label>Dividers <select id="divider"><option value="paint">Painted</option><option value="greyPavers">Grey paving strips</option><option value="redPavers">Red paving strips</option><option value="unpainted">Unpainted edges</option></select></label>
 <label>Aisle cap (m) <input type="number" id="cap" min="0.2" max="1.5" step="0.05" placeholder="None" style="width:86px"></label>
 <button id="row">New row</button><button id="undo">Undo</button>
 </div><output id="step"></output>
@@ -85,11 +86,13 @@ function update(){
     $('access').disabled=!row;
     $('access').checked=row?.accessible??false;
     $('model').value=trace?.model??'';
+    $('replace').checked=!!trace?.replaceIncomplete;
     canvas.style.cursor=$('editor').open&&(row||posts)?'crosshair':'default';
     draw();
 }
 $('editor').ontoggle=update;
 $('model').onchange=()=>{trace.model=$('model').value};
+$('replace').onchange=()=>{trace.replaceIncomplete=$('replace').checked};
 $('individual').onchange=()=>{
     const mode=$('individual').checked?'posts':'rows';
     trace={model:trace.model,[mode]:[]};
@@ -175,7 +178,7 @@ function draw(){
     if($('trace').checked)for(const row of trace?.rows??[]){
         for(const line of row.edges){
             if(line.length===2){
-                const color=row.dividerStyle==='greyPavers'?'#bbd9ff':row.dividerStyle==='unpainted'?'#98ecda':row.accessible?'#ffdb50':'#ff99d8';
+                const color=row.dividerStyle==='redPavers'?'#ff795b':row.dividerStyle==='greyPavers'?'#bbd9ff':row.dividerStyle==='unpainted'?'#98ecda':row.accessible?'#ffdb50':'#ff99d8';
                 path(line,color,2.3);
                 if(row.capMetres){
                     const [[a,b],[x,y]]=line;
@@ -208,7 +211,8 @@ function show(){
     $('info').hidden=!current;$('credit').textContent='';
     if(!current)return;
     const s=current;
-    $('editor').hidden=!s.image||s.image.visualOnly||!!s.posts.length;
+    $('partial').hidden=!s.canReplaceIncomplete;
+    $('editor').hidden=!s.image||s.image.visualOnly||(!!s.posts.length&&!s.canReplaceIncomplete);
     if(!$('editor').hidden){
         if(!traces.has(s.id))traces.set(s.id,structuredClone(s.trace??{rows:[]}));
         trace=traces.get(s.id);
@@ -259,16 +263,22 @@ for(const id of ['note','reported','layoutHold'])$(id).oninput=()=>drafts.set(cu
 $('save').onclick=()=>{
     if(!$('reported').reportValidity())return;
     const started=trace?.rows?.length||trace?.posts?.length;
+    if(started && current.posts.length && (!trace.replaceIncomplete ||
+        $('reported').valueAsNumber!==current.count || !$('note').value.trim())){
+        $('editor').open=true;
+        alert('Confirm the full trace and record the count and evidence for the missing posts.');
+        return;
+    }
     if(started && (!trace.model || tracedCount()!==current.count ||
         (trace.posts?trace.posts.some(p=>!Number.isFinite(p.bearing)):$('row').disabled))){
         $('editor').open=true;
         alert('Select hardware and complete every post and facing or every bay before exporting.');
         return;
     }
-    const {id,slug,fingerprint,links}=current;
+    const {id,slug,fingerprint,links,photoHardware}=current;
     const a=document.createElement('a');
     a.download=slug+'.json';
-    a.href=URL.createObjectURL(new Blob([JSON.stringify({id,fingerprint,links,trace:started?trace:undefined,...review()},null,2)],{type:'application/json'}));
+    a.href=URL.createObjectURL(new Blob([JSON.stringify({id,fingerprint,links,photoHardware,trace:started?trace:undefined,...review()},null,2)],{type:'application/json'}));
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 filter(location.hash.slice(1));
