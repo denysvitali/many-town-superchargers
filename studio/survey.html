@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<title>Supercharger survey · Local review</title>
+<style>
+*{box-sizing:border-box}
+body{font:15px/1.45 system-ui;margin:auto;padding:20px;background:#11191b;color:#edf4f3;max-width:1440px}
+header,nav,.controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:16px}h1{font-size:21px;margin:0}h2{font-size:23px;margin:4px 0}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,32%);gap:18px}
+figure{margin:0}aside{padding:18px;background:#1b272a;border-radius:12px;align-self:start}
+input,select,textarea,button{font:inherit;max-width:100%;border:1px solid #435254;background:#243337;color:inherit;border-radius:7px;padding:7px}
+textarea{width:100%;min-height:120px}button{cursor:pointer}a{color:#87e7e0}small,figcaption,#stats{color:#b0c2c2}
+#frame{background:#253437;position:relative;overflow:hidden;border-radius:10px;aspect-ratio:1;width:min(100%,78vh);margin:auto}
+canvas{width:100%;height:100%;display:block}label{cursor:pointer}label input{accent-color:#59cfbf}
+.controls{margin:10px 0}#flags{color:#ffcf82}#facts{font-weight:600}#search{width:160px}
+#osmLayer{color:#66fff5}#light{color:#ffc86c}nav{margin:15px 0}#site{width:100%}#note{margin:10px 0}
+@media(max-width:820px){main{grid-template-columns:1fr}body{padding:10px}}
+</style>
+<header><h1>Supercharger survey</h1><span id="stats"></span><small>Local review only</small></header>
+<main><figure><div id="frame"><canvas width="960" height="960"></canvas></div>
+<div class="controls">
+<label id="osmLayer"><input type="checkbox" id="geometry" checked> OSM geometry</label>
+<label style="color:#affc84"><input type="checkbox" id="matches" checked> Near bay edges</label>
+<label id="light"><input type="checkbox" id="marks"> Possible markings</label>
+<label><input type="checkbox" id="photo" checked> Aerial</label>
+</div><figcaption id="credit"></figcaption></figure>
+<aside>
+<div class="controls"><input type="search" id="search" placeholder="Filter sites" aria-label="Filter sites"><button id="prev" aria-label="Previous">←</button><button id="next" aria-label="Next">→</button></div>
+<select id="site" aria-label="Site"></select>
+<section id="info">
+<h2 id="name"></h2><small id="id"></small><p id="facts"></p><p id="flags"></p>
+<nav><a id="osm" target="_blank" rel="noreferrer">OpenStreetMap</a><a id="forum" target="_blank" rel="noreferrer">Forum search</a><a id="scene">3D review</a></nav>
+<p id="guide"></p><small>Amber segments may also be cars, rooftops or ordinary parking. Inspect the original and dated ground photos before drawing conclusions.</small>
+<h3>Field notes</h3>
+<div id="sources"></div>
+<label>Reported stall count <input type="number" id="reported" min="1" step="1" style="width:90px"></label>
+<textarea id="note" aria-label="Field notes" placeholder="Describe what the imagery supports and what is obscured. Include dates and forum links."></textarea>
+<button id="save">Export review</button>
+<p><small>Save the JSON in this batch’s reviews folder and rebuild. A change to the imagery or OSM record invalidates the review.</small></p>
+</section></aside></main>
+<script type="application/json" id="data">__DATA__</script>
+<script>
+const $ = id => document.getElementById(id);
+const {sites, attribution} = JSON.parse($('data').textContent);
+const canvas = document.querySelector('canvas'), g = canvas.getContext('2d');
+const select = $('site'), drafts = new Map();
+let filtered, current, image;
+$('stats').textContent = [sites.length+' sites', sites.filter(s=>s.image).length+' aerials', sites.filter(s=>s.scene).length+' scenes'].join('  /  ');
+function draw(){
+    g.fillStyle='#253437'; g.fillRect(0,0,960,960);
+    if(!current)return;
+    if($('photo').checked && image?.naturalWidth) g.drawImage(image,0,0);
+    function path(points,color,width){
+        g.beginPath();
+        for(const [x,y] of points)g.lineTo(x,y);
+        if(points.length>2)g.closePath();
+        g.lineWidth=width;g.strokeStyle=color;g.stroke();
+    }
+    if($('marks').checked)for(const line of current.lines??[])path(line,'#ffbc39',3);
+    if($('geometry').checked){
+        path(current.outline,'#6efff5',3);
+        g.setLineDash([5,3]);
+        for(const bay of current.bays)path(bay,'#6efff5',2);
+        g.setLineDash([]);
+        for(const [x,y] of current.posts){
+            g.beginPath();g.arc(x,y,5,0,Math.PI*2);g.fillStyle='#60ffea';g.fill();g.strokeStyle='#002926';g.stroke();
+        }
+    }
+    if($('matches').checked)for(const line of current.matches)path(line,'#affc84',4);
+    g.fillStyle='#0b161bdf';g.fillRect(15,898,200,46);
+    g.fillStyle='#fff';g.font='18px system-ui';
+    g.fillText('10 m',30,923);g.fillRect(30,931,80,3);g.fillText('N ↑',153,928);
+}
+function show(){
+    current=filtered[select.selectedIndex];image=null;draw();
+    $('info').hidden=!current;$('credit').textContent='';
+    if(!current)return;
+    const s=current;
+    if(s.image){
+        image=new Image();image.onload=draw;image.src=s.image.file;
+    }
+    $('name').textContent=s.name;
+    $('id').textContent=s.region+' · '+s.id;
+    $('facts').textContent=(s.count||'Unknown')+' stalls · '+s.posts.length+' mapped posts · '+s.bays.length+' bay polygons';
+    $('flags').textContent=s.flags.join(' · ');
+    $('osm').href='https://www.openstreetmap.org/'+s.id;
+    $('forum').href='https://forum.supercharge.info/search?q='+encodeURIComponent((s.name||'').replace(/tesla|supercharger/ig,'').trim()||s.region);
+    $('scene').hidden=!s.scene;$('scene').href='review.html#'+s.slug;
+    $('guide').textContent=s.image?(s.matches.length+' segments near mapped bay edges. '+s.lines.length+' other possible lines across this 120 m view.'): 'No aerial loaded. Only mapped geometry is available.';
+    $('credit').textContent=[s.image?.attribution,s.image?.date,attribution,'ODbL 1.0'].filter(Boolean).join(' · ');
+    const draft=drafts.get(s.id)??s;
+    $('note').value=draft.note??'';
+    $('reported').value=draft.reported??'';
+    $('sources').replaceChildren();
+    for(const url of s.links??[]){
+        const a=document.createElement('a');a.textContent=new URL(url).hostname.replace(/^www\./,'');
+        a.href=url;a.rel='noreferrer';a.target='_blank';$('sources').append(a,' ');
+    }
+}
+function filter(){
+    const q=$('search').value.toLowerCase();
+    filtered=sites.filter(s=>[s.name,s.region,s.id,...s.flags].join(' ').toLowerCase().includes(q));
+    select.replaceChildren(...filtered.map(s=>new Option(s.region+' · '+s.name)));
+    show();
+}
+$('search').oninput=filter;select.onchange=show;
+for(const id of ['geometry','marks','photo','matches'])$(id).onchange=draw;
+for(const id of ['prev','next'])$(id).onclick=()=>{
+    if(!filtered.length)return;
+    select.selectedIndex=(select.selectedIndex+filtered.length+(id==='next'?1:-1))%filtered.length;show();
+};
+function review(){return {note:$('note').value,reported:$('reported').valueAsNumber}}
+$('reported').oninput=$('note').oninput=()=>drafts.set(current.id,review());
+$('save').onclick=()=>{
+    if(!$('reported').reportValidity())return;
+    const {id,slug,fingerprint,links}=current;
+    const a=document.createElement('a');
+    a.download=slug+'.json';
+    a.href=URL.createObjectURL(new Blob([JSON.stringify({id,fingerprint,links,...review()},null,2)],{type:'application/json'}));
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+filter();
+</script></html>

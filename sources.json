@@ -1,5 +1,29 @@
 [
   {
+    "provider":"Mestna občina Ljubljana","url":"https://gis2.ljubljana.si/arcgis/rest/services/Podloge/DOF_2025/MapServer",
+    "license":"check regional terms before reuse","attribution":"Ljubljana DOF 2025",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"Mestna občina Ljubljana","frequency":"2025","use":"local orthophoto comparison",
+    "survey":{"country":"Slovenia","bounds":[14.39,45.99,14.59,46.11],"kind":"export"}
+  },
+  {
+    "provider":"Autonomous Province of Bolzano – South Tyrol","url":"https://geoservices.buergernetz.bz.it/mapproxy/ows",
+    "license":"check regional terms before reuse","attribution":"Autonome Provinz Bozen – Südtirol, Orthofoto 2023",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"Autonomous Province of Bolzano – South Tyrol","frequency":"2023","use":"local orthophoto comparison",
+    "survey":{"country":"Italy","bounds":[10.35,46.175,12.525,47.142],"kind":"wms","layer":"p_bz-Orthoimagery:Aerial-2023-RGB"}
+  },
+  {
+    "provider":"Bayerische Vermessungsverwaltung","url":"https://geoservices.bayern.de/od/wms/dop/v1/dop40",
+    "license":"CC BY 4.0","attribution":"Datenquelle: Bayerische Vermessungsverwaltung – www.geodaten.bayern.de",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"Bayerische Vermessungsverwaltung","frequency":"rolling","use":"local orthophoto comparison",
+    "survey":{"country":"Germany","bounds":[10.2,47.75,12.8,49.7],"kind":"wms","layer":"by_dop40c"}
+  },
+  {
+    "provider":"basemap.at","url":"https://maps.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857",
+    "license":"check regional terms before reuse","attribution":"basemap.at Orthofoto, österreichische Bundesländer",
+    "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"basemap.at","frequency":"rolling","use":"local orthophoto comparison",
+    "survey":{"country":"Austria","bounds":[8.78,46.35,17.5,49.04],"kind":"wmts"}
+  },
+  {
     "provider":"Tesla Find Us","url":"https://www.tesla.com/findus",
     "license":"No database grant confirmed","attribution":"Tesla",
     "redistribution":"blocked","derivatives":"local research only","coverage":"world including regional tesla.cn feed",
@@ -83,7 +107,33 @@
   {
     "provider":"Supercharge.info forum","url":"https://forum.supercharge.info/t/supercharger-arbedo-castione-switzerland/2934",
     "license":"forum contributions CC BY-NC-SA 3.0, image rights unverified","attribution":"original authors and forum",
-    "redistribution":"blocked","derivatives":"no images or textures","coverage":"Arbedo-Castione, Cadenazzo and Locarno (validation/stations.json)","frequency":"per post","use":"visual reference only"
+    "redistribution":"blocked","derivatives":"no images or textures","coverage":"Europe",
+    "topics":{
+      "node/7782276743":"https://forum.supercharge.info/t/supercharger-ljubljana-slovenia/3909",
+      "way/1391101556":"https://forum.supercharge.info/t/supercharger-turkheim-bayern-germany/1451"
+    },"frequency":"per post","use":"visual reference only"
+  },
+  {
+    "provider":"TFF Forum","url":"https://tff-forum.de/",
+    "license":"individual author rights, image rights unverified","attribution":"original authors and TFF Forum",
+    "redistribution":"blocked","derivatives":"no images or textures","coverage":"Europe","frequency":"per post","use":"visual reference only",
+    "topics":{
+      "node/7782276743":"https://tff-forum.de/t/achtung-supercharger-ljubljana/283706/225",
+      "node/11948521495":"https://tff-forum.de/t/supercharger-in-italien-baufortschritt/5758/1371",
+      "node/12117426582":"https://tff-forum.de/t/supercharger-in-italien-baufortschritt/5758/1461",
+      "node/4243973705":"https://tff-forum.de/t/supercharger-im-urlaubs-reiseverkehr/189817/431",
+      "way/1171084777":"https://tff-forum.de/t/supercharger-in-deutschland-teil-1/100662/542",
+      "way/1189622938":"https://tff-forum.de/t/supercharger-in-deutschland-baufortschritt-teil-3/204366/3421",
+      "way/1499317532":"https://tff-forum.de/t/supercharger-in-oesterreich-baufortschritt-teil-3/378979/1391",
+      "way/1389325631":"https://tff-forum.de/t/supercharger-in-oesterreich-baufortschritt-teil-2/148488/2311",
+      "way/1389327384":"https://tff-forum.de/t/supercharger-in-deutschland-baufortschritt-teil-3/204366/3279"
+    }
+  },
+  {
+    "provider":"GoingElectric","url":"https://www.goingelectric.de/stromtankstellen/",
+    "license":"individual photo rights unverified","attribution":"original authors and GoingElectric",
+    "redistribution":"blocked","derivatives":"no images or textures","coverage":"Europe","frequency":"per listing","use":"visual reference only",
+    "topics":{"node/7782276743":"https://www.goingelectric.de/stromtankstellen/Slowenien/Ljubljana/Supercharger-Four-Points-by-Sheraton-Pot-za-Brdom-4/5564/"}
   },
   {
     "provider":"Open Charge Map","url":"https://openchargemap.org/about/terms","license":"mixed contributor and third-party terms",

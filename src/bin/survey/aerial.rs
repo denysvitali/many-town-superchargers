@@ -1,0 +1,203 @@
+//! Square Web Mercator views. All pixel coordinates use the upper left edge as zero.
+use super::{Result, V, hash};
+use image::{ImageFormat, RgbImage, codecs::jpeg::JpegEncoder};
+use std::{f64::consts::PI, fs, path::Path, process::Command};
+
+pub const SIZE: u32 = 960;
+const R: f64 = 6378137.;
+const WORLD: f64 = 2. * PI * R;
+
+pub fn coord(p: &V) -> Result<[f64; 2]> {
+    let lat = p[0]
+        .as_f64()
+        .filter(|x| x.abs() <= 85.)
+        .ok_or("invalid latitude")?;
+    let lon = p[1]
+        .as_f64()
+        .filter(|x| x.abs() <= 180.)
+        .ok_or("invalid longitude")?;
+    Ok([lat, lon])
+}
+fn project([lat, lon]: [f64; 2]) -> [f64; 2] {
+    [R * lon.to_radians(), R * lat.to_radians().tan().asinh()]
+}
+pub struct View {
+    left: f64,
+    top: f64,
+    step: f64,
+    pub metres: f64,
+}
+impl View {
+    pub fn new(at: [f64; 2], metres: f64) -> Self {
+        let [x, y] = project(at);
+        let d = metres / 2. / at[0].to_radians().cos();
+        Self {
+            left: x - d,
+            top: y + d,
+            step: 2. * d / SIZE as f64,
+            metres,
+        }
+    }
+    pub fn pixel(&self, point: &V) -> Result<[f64; 2]> {
+        let [x, y] = project(coord(point)?);
+        Ok([(x - self.left) / self.step, (self.top - y) / self.step])
+    }
+    fn requests(&self, p: &V) -> Vec<(String, Option<(i32, i32)>)> {
+        let base = p["url"].as_str().unwrap();
+        let span = self.step * SIZE as f64;
+        let bbox = format!(
+            "{:.3},{:.3},{:.3},{:.3}",
+            self.left,
+            self.top - span,
+            self.left + span,
+            self.top
+        );
+        let s = &p["survey"];
+        let url = match s["kind"].as_str().unwrap() {
+            "export" => format!(
+                "{base}/export?bbox={bbox}&bboxSR=3857&imageSR=3857&size={SIZE},{SIZE}&format=jpg&f=image"
+            ),
+            "wms" => format!(
+                "{base}?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS={}&STYLES=&SRS=EPSG:3857&BBOX={bbox}&WIDTH={SIZE}&HEIGHT={SIZE}&FORMAT=image/jpeg",
+                s["layer"].as_str().unwrap()
+            ),
+            "wmts" => {
+                let (u, v, scale) = self.tile();
+                let mut urls = vec![];
+                for j in v.floor() as i32..=(v + scale * SIZE as f64).floor() as i32 {
+                    for i in u.floor() as i32..=(u + scale * SIZE as f64).floor() as i32 {
+                        urls.push((format!("{base}/18/{j}/{i}.jpeg"), Some((i, j))));
+                    }
+                }
+                return urls;
+            }
+            _ => unreachable!(),
+        };
+        vec![(url, None)]
+    }
+    fn tile(&self) -> (f64, f64, f64) {
+        let f = (1 << 18) as f64 / WORLD;
+        (
+            (self.left + WORLD / 2.) * f,
+            (WORLD / 2. - self.top) * f,
+            self.step * f,
+        )
+    }
+    pub fn obtain(&self, p: &V, dir: &Path, budget: &mut usize) -> Result<V> {
+        let requests = self.requests(p);
+        let urls: Vec<_> = requests.iter().map(|r| &r.0).collect();
+        let key = hash(format!(
+            "v1:{}:{}:{}:{urls:?}",
+            self.left, self.top, self.step
+        ));
+        let name = format!("images/{key}.jpg");
+        let file = dir.join(&name);
+        let bytes = if file.exists() {
+            let bytes = fs::read(&file)?;
+            decode(&bytes, SIZE)?;
+            bytes
+        } else {
+            if *budget == 0 {
+                return Err("aerial not cached".into());
+            }
+            *budget -= 1;
+            let (u, v, k) = self.tile();
+            let mut raster = RgbImage::new(SIZE, SIZE);
+            for (url, tile) in &requests {
+                let r = Command::new("curl")
+                    .args([
+                        "-fsS",
+                        "--proto",
+                        "=https",
+                        "--max-time",
+                        "30",
+                        "--max-filesize",
+                        "8000000",
+                        "-A",
+                        "many-town-superchargers/1.0 (local orthophoto review)",
+                        url,
+                    ])
+                    .output()?;
+                if !r.status.success() {
+                    if String::from_utf8_lossy(&r.stderr).contains("429") {
+                        *budget = 0;
+                    }
+                    return Err(String::from_utf8_lossy(&r.stderr).trim().to_string().into());
+                }
+                if let Some((i, j)) = tile {
+                    let t = decode(&r.stdout, 256)?;
+                    for (x, y, pixel) in raster.enumerate_pixels_mut() {
+                        let a = ((u - *i as f64 + (x as f64 + 0.5) * k) * 256.).floor() as i32;
+                        let b = ((v - *j as f64 + (y as f64 + 0.5) * k) * 256.).floor() as i32;
+                        if (0..256).contains(&a) && (0..256).contains(&b) {
+                            *pixel = *t.get_pixel(a as u32, b as u32)
+                        }
+                    }
+                } else {
+                    raster = decode(&r.stdout, SIZE)?
+                }
+            }
+            let mut bytes = vec![];
+            JpegEncoder::new_with_quality(&mut bytes, 95).encode_image(&raster)?;
+            let tmp = file.with_extension("part");
+            fs::write(&tmp, &bytes)?;
+            fs::rename(tmp, &file)?;
+            bytes
+        };
+        Ok(
+            serde_json::json!({"file":name,"sha256":hash(bytes),"urls":urls,"provider":p["provider"],"attribution":p["attribution"],"date":p["frequency"]}),
+        )
+    }
+}
+fn decode(bytes: &[u8], size: u32) -> Result<RgbImage> {
+    let reader = image::ImageReader::with_format(std::io::Cursor::new(bytes), ImageFormat::Jpeg);
+    if reader.into_dimensions()? != (size, size) {
+        return Err("unexpected raster size".into());
+    }
+    let img = image::load_from_memory_with_format(bytes, ImageFormat::Jpeg)?.to_rgb8();
+    if img.pixels().all(|p| p == img.get_pixel(0, 0)) {
+        return Err("blank raster".into());
+    }
+    Ok(img)
+}
+pub fn provider<'a>(sources: &'a [V], country: &str, [y, x]: [f64; 2]) -> Option<&'a V> {
+    sources.iter().find(|p| {
+        let s = &p["survey"];
+        let b = &s["bounds"];
+        s["country"] == country
+            && b[0].as_f64().unwrap() <= x
+            && b[1].as_f64().unwrap() <= y
+            && b[2].as_f64().unwrap() >= x
+            && b[3].as_f64().unwrap() >= y
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn north_up_and_wms_axis_order() {
+        let view = View::new([0., 0.], 120.);
+        assert_eq!(view.pixel(&json!([0, 0])).unwrap(), [480., 480.]);
+        let [x, y] = view.pixel(&json!([0.0001, 0.0001])).unwrap();
+        assert!(x > 480. && y < 480.);
+        let p = json!({"url":"https://example.org","survey":{"layer":"a","kind":"wms"}});
+        assert!(
+            view.requests(&p)[0]
+                .0
+                .contains("BBOX=-60.000,-60.000,60.000,60.000")
+        );
+        assert!(coord(&json!([86, 10])).is_err());
+    }
+
+    #[test]
+    fn bounded_by_region_and_country() {
+        let sources = [json!({"survey":{"country":"A","bounds":[2,3,4,5]}})];
+        assert!(provider(&sources, "A", [4., 3.]).is_some());
+        assert!(provider(&sources, "B", [4., 3.]).is_none());
+        assert!(provider(&sources, "A", [4., 5.]).is_none());
+        assert!(decode(b"service error", 256).is_err());
+    }
+}

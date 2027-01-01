@@ -1,6 +1,6 @@
 //! Local-only batch compiler. Discovery positions never enter scene generation.
 mod feed;
-mod scene;
+use superchargers::scene;
 
 use serde_json::{Value as V, json};
 use std::{collections::BTreeMap, env, error::Error, fs, path::Path};

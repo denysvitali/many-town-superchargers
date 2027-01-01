@@ -1,0 +1,324 @@
+//! Private OSM and orthophoto review. Never synthesize missing pedestals.
+mod aerial;
+mod markings;
+use aerial::{SIZE, View, coord};
+use serde_json::{Value as V, json};
+use sha2::{Digest, Sha256};
+use std::{collections::BTreeSet, env, fs, path::Path, process::Command};
+use superchargers::scene::{Template, mapped};
+
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+fn hash(bytes: impl AsRef<[u8]>) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+const PILOT: [&str; 10] = [
+    "node/7782276743", // Ljubljana
+    "node/11948521495",
+    "node/12117426582",
+    "node/4243973705", // South Tyrol
+    "way/1171084777",
+    "way/1189622938",
+    "way/1391101556", // Bavaria
+    "way/1499317532",
+    "way/1389325631",
+    "way/1389327384", // Austria
+];
+fn read(path: &Path) -> Result<V> {
+    Ok(serde_json::from_slice(&fs::read(path)?)?)
+}
+fn select<'a>(doc: &'a V, query: &str) -> Result<Vec<&'a V>> {
+    if doc["license"] != "ODbL-1.0"
+        || !doc["attribution"]
+            .as_str()
+            .unwrap_or("")
+            .contains("OpenStreetMap")
+    {
+        return Err("expected OSM explorer sites.json".into());
+    }
+    let sites = doc["sites"].as_array().ok_or("missing sites")?;
+    let countries: V = serde_json::from_str(include_str!("../../../countries.json"))?;
+    let mut selected = vec![];
+    let mut seen = BTreeSet::new();
+    let terms = if query == "pilot" {
+        PILOT.to_vec()
+    } else {
+        query.split(',').collect()
+    };
+    for term in terms {
+        let mut found = false;
+        for s in sites {
+            let id = s["id"].as_str().ok_or("missing OSM ID")?;
+            if term == "all"
+                || term == id
+                || (term == "IE" && s["region"] == "Ireland & Northern Ireland")
+                || countries.get(term) == Some(&s["region"])
+            {
+                found = true;
+                if !seen.insert(id) {
+                    return Err(format!("duplicate selection {id}").into());
+                }
+                selected.push(s)
+            }
+        }
+        if !found {
+            return Err(format!("no match for {term}").into());
+        }
+    }
+    Ok(selected)
+}
+fn list(v: &V) -> &[V] {
+    v.as_array().map_or(&[], |v| v.as_slice())
+}
+// A stale review may contain a real conflict. Keep the scene on hold
+// until the evidence has been checked against the new map and image.
+fn apply_review(
+    row: &mut V,
+    note: Option<&V>,
+    flags: &mut Vec<String>,
+    links: &mut Vec<String>,
+) -> bool {
+    let Some(note) = note else { return false };
+    if note["fingerprint"] != row["fingerprint"]
+        || note["id"] != row["id"]
+        || !note["note"].is_string()
+    {
+        flags.push("stale review".into());
+        return true;
+    }
+    row["note"] = note["note"].clone();
+    for url in list(&note["links"]).iter().filter_map(V::as_str) {
+        if (url.starts_with("https://forum.supercharge.info/t/")
+            || url.starts_with("https://tff-forum.de/t/"))
+            && !links.iter().any(|l| l == url)
+        {
+            links.push(url.to_string());
+        }
+    }
+    if !note["reported"].is_null() {
+        let Some(n) = note["reported"].as_u64().filter(|n| *n > 0) else {
+            flags.push("invalid reported count".into());
+            return true;
+        };
+        row["reported"] = json!(n);
+        if row["count"] != n {
+            flags.push(format!("review reports {n} stalls"));
+            return true;
+        }
+    }
+    false
+}
+fn inspect(
+    site: &V,
+    sources: &[V],
+    dir: &Path,
+    budget: &mut usize,
+    models: &[Template; 2],
+) -> Result<V> {
+    let at = coord(&site["at"])?;
+    let country = site["region"].as_str().ok_or("missing region")?;
+    let posts = list(&site["posts"]);
+    let bays = list(&site["bays"]);
+    let count = site["stalls"].as_u64().unwrap_or(0) as usize;
+    let view = View::new(at, 120.);
+    let dots = posts
+        .iter()
+        .map(|p| view.pixel(p))
+        .collect::<Result<Vec<_>>>()?;
+    let ring = |points: &V| {
+        list(points)
+            .iter()
+            .map(|p| view.pixel(p))
+            .collect::<Result<Vec<_>>>()
+    };
+    let spaces = bays.iter().map(ring).collect::<Result<Vec<_>>>()?;
+    let outline = ring(&site["outline"])?;
+    let mut flags = Vec::<String>::new();
+    if dots
+        .iter()
+        .chain(spaces.iter().flatten())
+        .chain(&outline)
+        .flatten()
+        .any(|x| !(0.0..SIZE as f64).contains(x))
+    {
+        flags.push("mapped geometry outside frame".into());
+    }
+    if !bays.is_empty() && bays.len() != count {
+        flags.push("bay count differs".into())
+    }
+    let mut image = V::Null;
+    if let Some(p) = aerial::provider(sources, country, at) {
+        match view.obtain(p, dir, budget) {
+            Ok(v) => image = v,
+            Err(e) => flags.push(format!("{}: {e}", p["provider"])),
+        }
+    } else {
+        flags.push("no configured aerial coverage".into())
+    }
+    let lines = if let Some(name) = image["file"].as_str() {
+        let gray = image::open(dir.join(name))?.into_luma8();
+        markings::candidates(&gray, SIZE as f64 / view.metres)
+    } else {
+        vec![]
+    };
+    let (matches, lines): (Vec<_>, Vec<_>) = lines
+        .into_iter()
+        .partition(|&line| markings::near_edge(line, &spaces, SIZE as f64 / view.metres));
+    let key = hash(site["id"].as_str().unwrap());
+    let fingerprint = hash(json!([site, image["sha256"], view.metres, SIZE]).to_string());
+    let mut result = json!({"name":site["name"].as_str().unwrap_or(site["id"].as_str().unwrap()),"id":site["id"],"region":country,
+        "count":count,"slug":key,"image":image,"metres":view.metres,"size":SIZE,
+        "matches":matches,"lines":lines,"posts":dots,"bays":spaces,"outline":outline,"fingerprint":fingerprint,"at":at});
+    let id = site["id"].as_str().unwrap();
+    let mut links: Vec<_> = sources
+        .iter()
+        .filter_map(|p| p["topics"][id].as_str())
+        .map(String::from)
+        .collect();
+    let note_path = dir.join("reviews").join(format!("{key}.json"));
+    let note = note_path.exists().then(|| read(&note_path)).transpose()?;
+    let conflict = apply_review(&mut result, note.as_ref(), &mut flags, &mut links);
+    result["links"] = json!(links);
+    let model = usize::from(site["v4"] == true);
+    let evidence = json!({"positions":"OSM posts, derived headings","model":(["hoop","slab"][model]),"hardware":"illustrative",
+        "osm":site["id"],"attribution":"© OpenStreetMap contributors, ODbL 1.0","review":[]});
+    if posts.is_empty() {
+        flags.push("no mapped posts".into())
+    } else if conflict {
+        flags.push("scene withheld pending review".into())
+    } else if let Ok(poses) = mapped(posts, count) {
+        let file = format!("scenes/{key}.gltf");
+        let scene = models[model].render(&poses, &evidence);
+        fs::write(dir.join(&file), serde_json::to_vec(&scene)?)?;
+        result["scene"] = json!(file);
+        result["evidence"] = evidence;
+    } else {
+        flags.push("post count or position conflict".into())
+    }
+    result["flags"] = json!(flags);
+    Ok(result)
+}
+fn main() -> Result<()> {
+    let args: Vec<_> = env::args().skip(1).collect();
+    if !(args.len() == 3 || args.len() == 5 && args[3] == "--fetch") {
+        return Err(
+            "usage: survey SITES.json BATCH pilot|all|CC,CC|node/ID,way/ID [--fetch N]".into(),
+        );
+    }
+    let mut budget = args.get(4).map(|n| n.parse()).transpose()?.unwrap_or(0);
+    let batch = &args[1];
+    if batch.is_empty()
+        || !batch
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    {
+        return Err("invalid batch name".into());
+    }
+    let dir = Path::new("out/surveys").join(batch);
+    let doc = read(Path::new(&args[0]))?;
+    let selection = select(&doc, &args[2])?;
+    let sources: Vec<V> = serde_json::from_str(include_str!("../../../sources.json"))?;
+    for sub in ["scenes", "images", "reviews"] {
+        fs::create_dir_all(dir.join(sub))?
+    }
+    let scenes = dir.join("scenes");
+    if !Command::new("python3")
+        .args(["scripts/chargers.py", "--output"])
+        .arg(&scenes)
+        .status()?
+        .success()
+    {
+        return Err("could not build post meshes".into());
+    }
+    let models = [
+        Template::load(&scenes, "hoop")?,
+        Template::load(&scenes, "slab")?,
+    ];
+    // Clear only the generated per-site outputs, including previously
+    // accepted sites now withheld due to a conflicting review.
+    for entry in fs::read_dir(&scenes)? {
+        let path = entry?.path();
+        if path.extension().is_some_and(|e| e == "gltf")
+            && path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .is_some_and(|s| s.len() == 64 && s.bytes().all(|c| c.is_ascii_hexdigit()))
+        {
+            fs::remove_file(path)?;
+        }
+    }
+    let mut rows = vec![];
+    for site in selection {
+        let item = inspect(site, &sources, &dir, &mut budget, &models)?;
+        eprintln!(
+            "{} {} · {} posts · {} · {}",
+            site["region"],
+            item["name"],
+            list(&item["posts"]).len(),
+            if item["image"].is_null() {
+                "no image"
+            } else {
+                "aerial"
+            },
+            item["flags"]
+        );
+        rows.push(item)
+    }
+    let index = json!({"version":1,"source":"OSM survey","distribution":"local only","attribution":doc["attribution"],"updated":doc["updated"],"sites":rows});
+    fs::write(dir.join("index.json"), serde_json::to_vec_pretty(&index)?)?;
+    let viewer = dir.join("review.html");
+    if viewer.exists() {
+        fs::remove_file(viewer)?;
+    }
+    if rows.iter().any(|r| r["scene"].is_string())
+        && !Command::new("node")
+            .arg("studio/findus.mjs")
+            .arg(&dir)
+            .status()?
+            .success()
+    {
+        return Err("viewer build failed, run npm ci --prefix studio".into());
+    }
+    let data = index.to_string().replace('<', "\\u003c");
+    fs::write(
+        dir.join("index.html"),
+        include_str!("../../../studio/survey.html").replace("__DATA__", &data),
+    )?;
+    println!(
+        "{} sites · {} aerials · {} scenes · {}",
+        rows.len(),
+        rows.iter().filter(|s| !s["image"].is_null()).count(),
+        rows.iter().filter(|s| s["scene"].is_string()).count(),
+        dir.display()
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn reviews_cannot_override_geometry_or_inject_links() {
+        let mut row = json!({"id":"node/1","fingerprint":"a","count":2});
+        let mut note = json!({"id":"node/1","fingerprint":"b","reported":3,"note":"pending","links":["javascript:void(0)","https://tff-forum.de/t/a/1"]});
+        let mut flags = vec![];
+        let mut links = vec![];
+        assert!(apply_review(&mut row, Some(&note), &mut flags, &mut links));
+        assert!(row["note"].is_null());
+        note["fingerprint"] = json!("a");
+        assert!(apply_review(&mut row, Some(&note), &mut flags, &mut links));
+        assert_eq!(row["count"], 2);
+        assert_eq!(links, ["https://tff-forum.de/t/a/1"]);
+        note["reported"] = json!(2);
+        assert!(!apply_review(&mut row, Some(&note), &mut flags, &mut links));
+    }
+    #[test]
+    fn ordered_subset_requires_attribution_and_unique_ids() {
+        let mut doc = json!({"license":"ODbL-1.0","attribution":"OpenStreetMap contributors",
+            "sites":[{"id":"node/1","region":"Italy"},{"id":"way/2","region":"Germany"}]});
+        assert_eq!(select(&doc, "DE,IT").unwrap()[0]["id"], "way/2");
+        assert!(select(&doc, "node/1,IT").is_err());
+        assert!(select(&doc, "DE,missing").is_err());
+        doc["attribution"] = V::Null;
+        assert!(select(&doc, "all").is_err());
+    }
+}

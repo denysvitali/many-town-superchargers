@@ -108,6 +108,7 @@ async function start() {
     if (!available.length) throw Error('No renderable sites. Check index.json.');
     for (const s of available) menu.add(new Option(s.name || s.slug));
     menu.onchange = () => open(available[menu.selectedIndex]).catch(failed);
+    menu.selectedIndex = Math.max(0, available.findIndex(s => s.slug === location.hash.slice(1)));
     menu.onchange();
 }
 function failed(error) { note.textContent = error.message; }

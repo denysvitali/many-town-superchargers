@@ -24,6 +24,27 @@ The first run downloads the [Supercharge.info feed](https://supercharge.info/ser
 
 Keep the feed, derived inventory, point map and per-site deltas local. No redistribution grant was established for allSites. GitHub Actions runs checks on main and PRs, refreshes on Tuesdays, prints aggregate counts, and packages the separate OSM layout and sources with SHA-256 checksums. Scheduled builds also compile and validate the reference store. Manual runs exercise the renderers. Only the OSM explorer is published automatically.
 
+## European layout survey
+
+Use the project skill `$survey-superchargers` for aerial and forum review. With the Python environment above and Node 22, run from the repository root.
+
+```sh
+mkdir -p out
+curl -fsSL https://denysvitali.github.io/many-town-superchargers/sites.json -o out/published-sites.json
+npm ci --prefix studio --ignore-scripts --no-audit --no-fund
+cargo build --release --locked --bin survey
+target/release/survey out/published-sites.json pilot pilot --fetch 10
+target/release/survey out/published-sites.json europe all
+```
+
+The arguments are an OSM explorer snapshot, a local batch name and a selector. Use `pilot` for Ljubljana, three sites in South Tyrol, three in Bavaria and three in Austria. Use `all`, comma-separated country codes like `IT,DE,AT` or exact OSM IDs like `way/1171084777` for other batches. An existing explorer export works offline. Reuse the same batch and selector to rebuild from cache. Each batch owns its images, reviews and generated scenes.
+
+Open `out/surveys/pilot/index.html` locally. The Rust compiler projects the map onto a north-up 120 m square. It searches for parallel bright segments 2.1–3.9 m apart. Green highlights candidates within 65 cm of a long mapped bay edge. Inspect the plain image too. Resolution, shadows, roofs, age and alignment can produce missed or false matches. These hints never generate paint or post coordinates. The 3D viewer uses complete, distinct OSM post positions with derived headings and illustrative hardware.
+
+Use discussion links and browser-mcp to check dated ground photos. Save **Export review** to the batch’s `reviews/` directory under the suggested filename, then rerun without `--fetch`. The compiler withholds a preview on a conflicting reported count or a changed map record or image until reviewed again. The JSON index records sources, hashes, flags and results. The review is local to that batch.
+
+Only `--fetch N` enables imagery requests for up to N uncached sites. Austria may need several tiles per site. Coverage is limited to the registered extents in [sources.json](sources.json). Dates marked rolling have unknown capture dates. For a refresh move the old JPEG out of the batch before fetching again. Keep the entire survey directory private and forum pictures external. The Pages build reads none of these outputs.
+
 ## Find Us 3D pipeline
 
 Run from the repository root with the Python environment above. The Rust binary uses curl for [Tesla Find Us](https://www.tesla.com/findus), invokes the existing procedural mesh exporter and writes glTF 2.0 scenes. Keep the whole snapshot local under `out/`, separate from Pages and release artifacts.

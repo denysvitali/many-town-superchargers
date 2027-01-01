@@ -1,8 +1,8 @@
 //! All poses in metres, east and north, clockwise heading from north.
 //! The only geographic input here is an individual surveyed post.
-use super::{Result, V};
-use serde_json::json;
+use serde_json::{Value as V, json};
 use std::{fs, path::Path};
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Pose(pub f64, pub f64, pub f64);

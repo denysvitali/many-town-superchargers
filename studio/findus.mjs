@@ -9,7 +9,8 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const dir = resolve(process.argv[2]);
 const read = path => JSON.parse(readFileSync(resolve(dir, path), 'utf8'));
 const templates = {}, scenes = [];
-for (const { name, slug, count, scene, evidence } of read('index.json').sites) {
+const index = read('index.json');
+for (const { name, slug, count, scene, evidence } of index.sites) {
     if (!scene) continue;
     assert.match(scene, /^scenes\/[0-9a-f]{64}\.gltf$/);
     const doc = read(scene);
@@ -33,6 +34,7 @@ assert(!/<\/script/i.test(js));
 const data = JSON.stringify({ scenes, templates }).replaceAll('<', '\\u003c');
 const license = readFileSync(resolve(root, 'node_modules/three/LICENSE'), 'utf8');
 const page = readFileSync(resolve(root, 'findus.html'), 'utf8')
+    .replace('<title>Find Us', index.source === 'OSM survey' ? '<title>OSM survey' : '<title>Find Us')
     .replace('__DATA__', () => data).replace('__JS__', () => js)
     .replace('__LICENSE__', () => license);
 writeFileSync(resolve(dir, 'review.html'), page);

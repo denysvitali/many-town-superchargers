@@ -1,0 +1,4 @@
+interface:
+  display_name: "Survey Superchargers"
+  short_description: "Compare OSM layouts with aerials and forum photos"
+  default_prompt: "Use $survey-superchargers to review European charging layouts and report discrepancies."
