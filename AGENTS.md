@@ -2,6 +2,10 @@
 
 Build and maintain a photorealistic, geographically accurate 3D map of every Tesla Supercharger worldwide. Automate discovery, evidence collection, reconstruction and verification so new sites and upgrades can be mapped without hand-building each scene.
 
+Europe is the first milestone. Prioritize every open or expanding European site before expanding the reconstruction campaign worldwide. Maintain the existing global map throughout.
+
+Read PROGRESS.md at the start of each mapping session. Update it after each batch with the snapshot date, scope, verified counts, remaining gaps and next work. Keep partial coverage separate from completed sites.
+
 A site is complete only when current evidence verifies charger count, models, positions, orientation and mounting, the full parking layout including ordinary rows, markings and access lanes, and the surrounding buildings, equipment and landscaping. Compare overhead and eye-level renders with dated aerial imagery and site photos. Use as-built plans where available.
 
 Keep missing sites, map-only entries, approximate scenes and unresolved discrepancies in the work queue. Track verified sites against the worldwide inventory. A successful deployment or a coverage report does not complete this goal. Improve the pipeline and rerun it across affected sites.
