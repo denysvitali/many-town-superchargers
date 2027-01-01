@@ -45,7 +45,7 @@
     "provider":"OpenStreetMap","url":"https://www.openstreetmap.org/copyright",
     "license":"ODbL-1.0","attribution":"© OpenStreetMap contributors, https://www.openstreetmap.org/copyright",
     "redistribution":"with credit and license","derivatives":"offer derived database under ODbL","coverage":"world","frequency":"continuous","use":"geometry, public site map",
-    "query":"https://overpass-api.de/api/interpreter"
+    "query":"https://overpass-api.de/api/interpreter","map":"https://api.openstreetmap.org/api/0.6/map.json"
   },
   {
     "provider":"OpenFreeMap","url":"https://openfreemap.org/",

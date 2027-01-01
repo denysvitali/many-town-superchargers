@@ -1,6 +1,6 @@
 import unittest
 
-from world import extract, merge
+from world import add_parking, extract, merge, parking_query
 
 
 def snapshot(*elements):
@@ -43,3 +43,16 @@ class WorldTest(unittest.TestCase):
             {"type": "way", "id": 5, "tags": station(5, 3)["tags"], "center": {"lat": -1, "lon": 3}},
         ))
         self.assertEqual({s["id"] for s in found}, {"node/1", "way/5"})
+
+    def test_neighbouring_spaces_do_not_become_chargers(self):
+        site = {"id": "way/2", "at": [0, 0], "posts": [[0, 0, 90]], "stalls": 1}
+        self.assertIn("way(id:2)", parking_query([site]))
+        ring = [{"lat": y, "lon": x} for x, y in
+                [(0, 0), (0, .000045), (.000022, .000045), (.000022, 0), (0, 0)]]
+        way = {"geometry": ring, "tags": {"amenity": "parking_space"}}
+        add_parking([site], snapshot(way, way | {"tags": way["tags"] | {"parking_space": "charging"}}))
+        self.assertEqual(len(site["parkingSpaces"]), 1)
+        self.assertEqual(site["stalls"], 1)
+        self.assertNotIn("bays", site)
+        add_parking([site], snapshot(way | {"tags": {"amenity": "parking"}}))
+        self.assertEqual(len(site["parkingLots"]), 1)

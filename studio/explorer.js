@@ -202,7 +202,7 @@ function show() {
     const counts = [posts && `${posts} ${posts === 1 ? 'post' : 'posts'}`, bays && `${bays} ${bays === 1 ? 'bay' : 'bays'}`]
         .filter(Boolean).join(' and ');
     $('note').textContent = localFeed ? site.status + ' · Supercharge.info snapshot' : posts
-        ? `OpenStreetMap shows ${counts}. Hardware, facing and finishes are approximate.`
+        ? `OpenStreetMap shows ${counts}. Hardware, facing and finishes are approximate.${(site.parkingSpaces || (bays && !site.pavers)) ? ' Lines show mapped space boundaries.' : ''}`
         : `OpenStreetMap shows ${counts || (site.outline ? 'the station boundary' : 'the station location')}. Individual post locations are missing.`;
     const [lat, lon] = site.at;
     panel.querySelector('.links').replaceChildren(
@@ -263,7 +263,7 @@ function surroundings([lat, lon]) {
     const buildings = features('building').flatMap(({ geometry: g, properties: p }) =>
         (g.type === 'MultiPolygon' ? g.coordinates : [g.coordinates]).map(([ring]) => ring.slice(0, -1))
             .filter(ring => near(ring) && fresh(ring))
-            .map(ring => ({ ring: flip(ring), height: p.render_height ?? 5, base: p.render_min_height ?? 0 })));
+            .map(ring => ({ ring: flip(ring), height: p.render_height ?? 5, base: p.render_min_height ?? 0, kind:p.subclass ?? p.class })));
     const roads = features('transportation').filter(f => f.geometry.type.endsWith('LineString') && f.properties.brunnel !== 'tunnel')
         .flatMap(({ geometry: g, properties: p }) => (g.type === 'LineString' ? [g.coordinates] : g.coordinates)
             .filter(line => near(line) && fresh(line) && !/rail|transit|ferry|aerialway|construction/.test(p.class))
@@ -271,7 +271,10 @@ function surroundings([lat, lon]) {
     const woods = features('landcover').filter(f=>f.properties.class === 'wood')
         .flatMap(({geometry:g}) => (g.type==='MultiPolygon' ? g.coordinates : [g.coordinates])
             .filter(p=>p.length===1 && near(p[0]) && fresh(p[0])).map(p=>flip(p[0])));
-    return { buildings, roads, woods };
+    const parking = features('landuse').filter(f => f.properties.class === 'parking')
+        .flatMap(({geometry:g}) => (g.type==='MultiPolygon' ? g.coordinates : [g.coordinates])
+            .filter(p=>p.length===1 && near(p[0]) && fresh(p[0])).map(p=>flip(p[0])));
+    return { buildings, roads, woods, parking };
 }
 
 let scene;
@@ -297,6 +300,24 @@ async function render(site, settled, toggle) {
                 camera.textContent = low ? 'Overview' : 'Eye level';
             };
             toggle.after(camera);
+            if (scene.markEnds.length) {
+                const lot = el('button', 'Parking lot', {type:'button'});
+                lot.onclick = () => {
+                    if (document.body.dataset.scene !== 'on') toggle.click();
+                    scene.parkingView();
+                    camera.textContent = 'Eye level';
+                };
+                camera.after(lot);
+            }
+            if (scene.facades.length) {
+                const buildings = el('button', 'Site view', {type:'button'});
+                buildings.onclick = () => {
+                    if (document.body.dataset.scene !== 'on') toggle.click();
+                    scene.siteView();
+                    camera.textContent = 'Eye level';
+                };
+                camera.after(buildings);
+            }
         }
     } catch (error) {
         console.error(error);

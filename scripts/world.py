@@ -6,11 +6,11 @@ import subprocess
 from collections import Counter
 from pathlib import Path
 
-from shapely import Point, STRtree
+from shapely import Point, Polygon, STRtree
 from shapely.geometry import shape
 
 from explorer import distance, genuine, sites
-from regional import is_tesla, write
+from regional import bay_corners, is_tesla, write
 
 API = "https://overpass-api.de/api/interpreter"
 INDEX = "https://download.geofabrik.de/index-v1.json"
@@ -133,17 +133,71 @@ def merge(regional, data, index):
                 sites=sorted(ids.values(), key=lambda s: s["id"]))
 
 
+def parking_query(sites):
+    # One bounded query around OSM objects, never a polyline connecting station pins.
+    groups = []
+    for kind in ("node", "way", "relation"):
+        ids = [s["id"].split("/")[1] for s in sites
+               if s.get("posts") and re.fullmatch(kind + r"/[0-9]+", s["id"])]
+        if ids:
+            groups.append(kind + "(id:" + ",".join(ids) + ");")
+    if not groups:
+        return None
+    return ("[out:json][timeout:65];(" + "".join(groups)
+            + ')->.stations;way(around.stations:75)["amenity"~"^(parking_space|parking)$"];out geom;')
+
+
+def add_parking(sites, data):
+    """Keep ordinary surface spaces separate from station capacity and bay matching."""
+    if data.get("remark") or "openstreetmap.org" not in data["osm3s"]["copyright"]:
+        raise ValueError("incomplete parking response")
+    mapped = [s for s in sites if s.get("posts")]
+    for item in data["elements"]:
+        tags = item.get("tags", {})
+        geom = item.get("geometry", [])
+        if (len(geom) < 4 or not all(geom) or geom[0] != geom[-1]
+                or tags.get("location") in ("underground", "indoor") or tags.get("level", "0") != "0"):
+            continue
+        ring = [[p["lat"], p["lon"]] for p in geom[:-1]]
+        lot = tags.get("amenity") == "parking"
+        if lot:
+            if tags.get("parking", "surface") != "surface" or not Polygon(ring).is_valid:
+                continue
+        else:
+            if (tags.get("amenity") != "parking_space"
+                    or tags.get("parking_space", "normal") not in ("normal", "disabled", "parent")
+                    or tags.get("capacity", "1") != "1" or "capacity:charging" in tags):
+                continue
+            ring = bay_corners(ring)
+            if not ring:
+                continue
+        for site in mapped:
+            if abs(site["at"][0] - ring[0][0]) > (.006 if lot else .0015):
+                continue
+            if lot:
+                if min(distance(site["at"], p) for p in ring) < 130 or Polygon(ring).covers(Point(site["at"])):
+                    site.setdefault("parkingLots", []).append(ring)
+            elif any(distance(post[:2], ring[0]) < 85 for post in site["posts"]):
+                site.setdefault("parkingSpaces", []).append(ring)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("regional", type=Path)
     parser.add_argument("--overpass", type=Path)
     parser.add_argument("--regions", type=Path)
+    parser.add_argument("--parking", type=Path)
     parser.add_argument("--output", type=Path, default=Path("out/site/sites.json"))
     args = parser.parse_args()
     data = (json.loads(args.overpass.read_text()) if args.overpass else
             download(API, "-G", "--data-urlencode", "data=" + QUERY))
     index = json.loads(args.regions.read_text()) if args.regions else download(INDEX)
     result = merge(json.loads(args.regional.read_text()), data, index)
+    query = parking_query(result["sites"])
+    if args.parking:
+        add_parking(result["sites"], json.loads(args.parking.read_text()))
+    elif query and not args.overpass:
+        add_parking(result["sites"], download(API, "-G", "--data-urlencode", "data=" + query))
     counts = Counter(s["region"] for s in result["sites"])
     if len(result["sites"]) < 5000 or len(counts) < 40:
         raise ValueError("worldwide snapshot incomplete, keeping previous deployment")

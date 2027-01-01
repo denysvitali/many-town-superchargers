@@ -1,5 +1,6 @@
 //! Private OSM and orthophoto review. Never synthesize missing pedestals.
 mod aerial;
+mod context;
 mod markings;
 mod precision;
 mod profile;
@@ -226,15 +227,19 @@ fn inspect(
 }
 fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
-    let usage = "usage: survey SITES.json BATCH pilot|all|CC,CC|node/ID,way/ID [--fetch N] [--require-cm 1..100]";
+    let usage = "usage: survey SITES.json BATCH pilot|all|CC,CC|node/ID,way/ID [--fetch N] [--context N] [--require-cm 1..100]";
     if args.len() < 3 || (args.len() - 3) % 2 != 0 {
         return Err(usage.into());
     }
     let mut fetch = None;
+    let mut neighbourhood = None;
     let mut strict = None;
     for pair in args[3..].as_chunks::<2>().0 {
         match pair[0].as_str() {
             "--fetch" if fetch.is_none() => fetch = Some(pair[1].parse()?),
+            "--context" if neighbourhood.is_none() => {
+                neighbourhood = Some(pair[1].parse::<usize>()?)
+            }
             "--require-cm" if strict.is_none() => {
                 let n = pair[1].parse::<u32>()?;
                 if !(1..=100).contains(&n) {
@@ -244,6 +249,10 @@ fn main() -> Result<()> {
             }
             _ => return Err(usage.into()),
         }
+    }
+    let mut remaining = neighbourhood.unwrap_or(0);
+    if remaining > 10 {
+        return Err("use a small neighbourhood batch (up to 10)".into());
     }
     let mut budget = fetch.unwrap_or(0);
     let batch = &args[1];
@@ -265,7 +274,7 @@ fn main() -> Result<()> {
     let doc = read(Path::new(&args[0]))?;
     let selection = select(&doc, &args[2])?;
     let sources: Vec<V> = serde_json::from_str(include_str!("../../../sources.json"))?;
-    for sub in ["scenes", "images", "reviews", "checks", "forms"] {
+    for sub in ["scenes", "images", "reviews", "checks", "forms", "osm"] {
         fs::create_dir_all(dir.join(sub))?
     }
     let scenes = dir.join("scenes");
@@ -296,7 +305,8 @@ fn main() -> Result<()> {
     }
     let mut rows = vec![];
     for site in selection {
-        let item = inspect(site, &sources, &dir, &mut budget, &models)?;
+        let mut item = inspect(site, &sources, &dir, &mut budget, &models)?;
+        context::add(&mut item, &dir, &mut remaining, &sources)?;
         eprintln!(
             "{} {} · {} posts · {} · {}",
             site["region"],

@@ -24,9 +24,18 @@ for (const s of index.sites) {
         [x, z, -360 * Math.atan2(sin, cos) / Math.PI]);
     const site = { id:s.id, name:s.name, posts, metric:true, v4:s.evidence.model === 'slab',
         paint:s.evidence.paint, source:s.evidence.attribution ?? 'OpenStreetMap' };
-    const context = { buildings:[], woods:[], roads:[], edges:[] };
+    const g = s.surroundings ?? {};
     const origin = s.trace?.rows[0].posts[0] ?? s.posts[0];
     const local = point => point.map((v,i) => (v-origin[i])*s.metres/s.size);
+    const context = {
+        buildings:(g.buildings ?? []).map(b => ({...b,ring:b.ring.map(local)})),
+        roads:(g.roads ?? []).map(r => ({...r,line:r.line.map(local)})),
+        woods:(g.woods ?? []).map(r => r.map(local)),
+        parkingSpaces:(g.parkingSpaces ?? []).map(r => r.map(local)),
+        parking:(g.parking ?? []).map(r => r.map(local)),
+        trees:(g.trees ?? []).map(local), lights:(g.lights ?? []).map(local),
+        edges:[], rooflights:[], islands:[], markings:[],
+    };
     if (!s.trace) {
         site.bays = s.bays.filter(b => b.length === 4).map(b => b.map(local));
         if (s.outline.length >= 3) site.outline = s.outline.map(local);
@@ -36,10 +45,27 @@ for (const s of index.sites) {
         const sketch = read(path);
         assert.equal(sketch.id, s.id);
         assert.equal(sketch.fingerprint, s.fingerprint);
-        assert(s.trace, 'Context sketches require a traced aerial');
+        assert(s.trace || s.image?.sha256 || sketch.source, 'Context sketches require aerial evidence');
+        if (sketch.source) site.source = sketch.source;
+        if (sketch.pavers) site.pavers = true;
+        for (const ring of sketch.parking ?? []) context.parking.push(ring.map(local));
         if (sketch.lot) site.outline = sketch.lot.map(local);
-        for (const {ring,height} of sketch.buildings ?? [])
-            context.buildings.push({ring:ring.map(local),height,base:0});
+        for (const {ring,height,kind,id} of sketch.buildings ?? []) {
+            if (id) context.buildings = context.buildings.filter(b => b.id !== id);
+            context.buildings.push({ring:ring.map(local),height,kind,base:0});
+        }
+        if (sketch.markings?.length) context.parkingSpaces = [];
+        for (const {line,color='white',width=.105} of sketch.markings ?? []) {
+            assert.equal(line.length,2);
+            assert(['yellow','white','blue'].includes(color));
+            assert(Number.isFinite(width) && width > 0 && width <= .6);
+            context.markings.push({line:line.map(local),color,width});
+        }
+        for (const ring of sketch.islands ?? []) context.islands.push(ring.map(local));
+        for (const {line,height} of sketch.rooflights ?? [])
+            context.rooflights.push({line:line.map(local),height});
+        for (const point of sketch.trees ?? []) context.trees.push(local(point));
+        for (const point of sketch.lights ?? []) context.lights.push(local(point));
         for (const ring of sketch.woods ?? []) context.woods.push(ring.map(local));
         for (const {line,fence} of sketch.edges ?? []) {
             assert.equal(line.length,2);
@@ -72,7 +98,7 @@ footer{bottom:12px;text-shadow:0 1px 3px black;font-size:12px}
 output{top:48%;justify-content:center;text-shadow:0 1px 3px black;pointer-events:none}
 </style>
 <canvas></canvas>
-<nav><select aria-label="Site"></select><button id="view">Overview</button><button id="light">Dusk</button></nav>
+<nav><select aria-label="Site"></select><button id="view">Eye level</button><button id="buildings">Site view</button><button id="lot">Parking lot</button><button id="light">Dusk</button></nav>
 <output></output><footer></footer>
 <script type="application/json" id="data">${data}</script>
 <!-- ${license} -->

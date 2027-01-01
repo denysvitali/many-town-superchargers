@@ -50,10 +50,45 @@ export function finishes(canvas, random) {
     foliage.colorSpace=T.SRGBColorSpace;
     const leaves = new T.MeshStandardMaterial({ map:foliage, color:'#97ab6a', alphaTest:.43,
         alphaToCoverage:true, side:T.DoubleSide, roughness:1 });
+    const panel = color => new T.MeshStandardMaterial({
+        map:stucco, color, bumpMap:stucco, bumpScale:.016, roughness:.84, side:T.DoubleSide,
+    });
+    // Recess shadows, a roller blind and reflections from the HDR environment.
+    const panes = canvas(256,256,(g,w,h) => {
+        const glass = g.createLinearGradient(0,0,0,h);
+        for (const [t,c] of [[0,'#20292d'],[.16,'#7896aa'],[.6,'#476273'],[.68,'#3c5361'],[1,'#1b262e']])
+            glass.addColorStop(t,c);
+        g.fillStyle = glass;
+        g.fillRect(0,0,w,h);
+        for (let y=10; y<80; y+=5) {
+            g.fillStyle='#a0a8a955'; g.fillRect(0,y,w,2);
+            g.fillStyle='#131f2433'; g.fillRect(0,y+2,w,1);
+        }
+        for (const x of [0,244]) {
+            g.fillStyle='#131a2188'; g.fillRect(x,0,12,h);
+        }
+    });
+    panes.colorSpace = T.SRGBColorSpace;
+    const glass = new T.MeshStandardMaterial({map:panes,roughness:.12,metalness:.62,envMapIntensity:2.2});
+    const wallShade = canvas(64,64,g => {
+        const gradient = g.createLinearGradient(0,0,0,64);
+        gradient.addColorStop(0,'#180e0300');
+        gradient.addColorStop(.5,'#180e0399');
+        gradient.addColorStop(1,'#180e0300');
+        g.fillStyle=gradient;
+        g.fillRect(0,0,64,64);
+    });
+    const lamp = material('#fff5df');
+    lamp.emissive.set('#ffd393');
     return {
-        wall: new T.MeshStandardMaterial({map:stucco,roughness:.93,side:T.DoubleSide}),
+        wall: panel('#b6b4af'), graphite: panel('#58595d'), sand: panel('#ccbda5'),
+        lamp:block(lamp), shadowGlass:block(material('#182433',.23,.42)),
+        metal:block(material('#81878a',.43,.6)), bronze:block(material('#876247',.48,.48)),
+        ledge:block(material('#d5d0c6',.85)),
         trim:block(material('#adaea9',.55,.22)), footing:block(material('#8e8981')),
-        reveal:block(material('#384144',.52,.33)), glass:block(material('#354453',.17,.64)),
+        reveal:block(material('#384144',.52,.33)), glass:block(glass),
+        skirt:{geometry:new T.PlaneGeometry().rotateX(-Math.PI/2),
+            material:new T.MeshBasicMaterial({map:wallShade,transparent:true,depthWrite:false})},
         shade:{geometry:new T.PlaneGeometry().rotateX(-Math.PI/2),
             material:new T.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false,
                 polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-32})},
@@ -71,28 +106,69 @@ export class Detail {
         this.parts.get(name).push(transform);
     }
 
-    wall(a, b, low, high, outward, canopy, r) {
-        const length=a.distanceTo(b);
-        if(length<.35 || length>170 || a.length()>105 || this.parts.get('glass')?.length>1200)return;
-        const x=(b.x-a.x)/length, z=(b.y-a.y)/length;
-        const at = (name, t, y, w, h, d, offset) =>
+    wall(a, b, low, high, outward, canopy, r, kind) {
+        const length = a.distanceTo(b);
+        if (length < .35 || length > 180 || a.length() > 140 || (this.parts.get('trim')?.length ?? 0) > 5000) return;
+        const x = (b.x-a.x)/length, z = (b.y-a.y)/length;
+        const at = (name, t, y, w, h, d, offset = 0) =>
             this.put(name, box(a.x+x*t-z*offset*outward,y,a.y+z*t+x*offset*outward,w,h,d,-Math.atan2(z,x)));
-        at('trim',length/2,high,length+.06,.16,.26,0);
-        if(canopy)return;
-        at('footing',length/2,low+.16,length,.32,.09,0);
-        if(high-low<4 || length<3.5)return;
-        const floors=Math.min(10, Math.max(1,Math.round((high-low)/3.5)));
-        const n=Math.min(28,Math.floor(length/3.3)), step=length/n;
-        for(let j=0;j<floors;j++) for(let i=0;i<n;i++){
-            const t=(i+.5)*step, y=low+1.68+(high-low)*j/floors;
-            if(y+1>high || (j===0 && r()<.15)) continue;
-            const w=Math.min(2.3,step*.61);
-            at('reveal',t,y,w,1.57,.10,.042);
-            at('glass',t,y,w-.16,1.4,.02,.096);
-            at('trim',t,y,.052,1.47,.045,.12);
-            at('trim',t,y-.8,w+.14,.078,.23,.085);
-            at('trim',t,y+.79,w+.1,.058,.2,.07);
+        at('trim',length/2,high,length+.06,.16,.26);
+        if (canopy) return;
+        if (!low) at('skirt',length/2,.012,length,1,1.4);
+        at('footing',length/2,low+.16,length,.32,.09);
+        if (length < 3.5) return;
+        at('metal',.18,(high+low)/2,.095,high-low,.11,.09);
+        at('reveal',length/2,high-.23,length,.07,.16);
+        const lobby = ['hotel','office','retail','commercial'].includes(kind);
+        const service = ['casino','service','industrial','warehouse','garage','garages'].includes(kind) || high-low < 4;
+        if (service) {
+            // Ventilated cladding and louvres on opaque service walls.
+            const bays = Math.ceil(length/2.2);
+            for (let i=1; i<bays; i++)
+                at('metal',length*i/bays,(high+low)/2,.042,high-low,.085,.04);
+            if (length > 5 && high-low > 2.5) {
+                const t = length*1.5/bays;
+                at('reveal',t,low+1.45,1.3,1.7,.15,.06);
+                for (let i=0; i<15; i++) at('metal',t,low+.68+i*.11,1.2,.045,.17,.1);
+            }
+            return;
         }
+        const floors = Math.min(12, Math.max(1,Math.floor((high-low)/3.05)));
+        const n = Math.min(36,Math.floor(length/(lobby ? 2.5 : 3.3))), step=length/n;
+        for (let j=0; j<floors; j++) {
+            const floor = low+(high-low)*j/floors;
+            const storefront = !j && lobby;
+            if (j) at('ledge',length/2,floor,length,.15,.28);
+            for (let i=0; i<n; i++) {
+                const t = (i+.5)*step;
+                const w = storefront ? step-.04 : Math.min(2.5,step*.68);
+                const h = storefront ? 2.73 : 1.65;
+                const y = floor+(storefront ? 1.4 : 1.78);
+                at('reveal',t,y,w,h,.13,.05);
+                at(r()<.35 ? 'shadowGlass' : 'glass',t,y,w-.14,h-.14,.025,.115);
+                at('trim',t,y,.047,h,.05,.14);
+                at('trim',t,y-h/2,w+.07,.078,.24,.085);
+                at('trim',t,y+h/2,w+.07,.058,.21,.07);
+                if (storefront || lobby) at('bronze',i*step,floor+1.5,.12,3,.34,.16);
+            }
+            if (storefront) at('metal',length/2,floor+2.9,length,.14,1.25,.6);
+        }
+    }
+
+    roof(a,b,height) {
+        // Rooflight on a measured line, aligned to the roof instead of world axes.
+        const span = a.distanceTo(b);
+        if (span < .2 || span > 20) return;
+        const p = a.clone().lerp(b,.5), angle = -Math.atan2(b.y-a.y,b.x-a.x);
+        this.put('metal',box(p.x,height+.12,p.y,span,.24,1.1,angle));
+        this.put('ledge',box(p.x,height+.29,p.y,span-.1,.13,.98,angle));
+    }
+
+    light(p) {
+        this.put('footing',box(p.x,.25,p.y,.3,.5,.3));
+        this.put('metal',box(p.x,3,p.y,.095,6,.095));
+        this.put('reveal',box(p.x,6,p.y,.68,.12,.38));
+        this.put('lamp',box(p.x,5.93,p.y,.65,.03,.35));
     }
 
     tree(p, h, r) {
