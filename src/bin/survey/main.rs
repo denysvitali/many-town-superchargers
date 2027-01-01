@@ -1,6 +1,7 @@
 //! Private OSM and orthophoto review. Never synthesize missing pedestals.
 mod aerial;
 mod markings;
+mod trace;
 use aerial::{SIZE, View, coord};
 use serde_json::{Value as V, json};
 use sha2::{Digest, Sha256};
@@ -178,21 +179,44 @@ fn inspect(
     let note = note_path.exists().then(|| read(&note_path)).transpose()?;
     let conflict = apply_review(&mut result, note.as_ref(), &mut flags, &mut links);
     result["links"] = json!(links);
-    let model = usize::from(site["v4"] == true);
-    let evidence = json!({"positions":"OSM posts, derived headings","model":(["hoop","slab"][model]),"hardware":"illustrative",
+    let mut model = usize::from(site["v4"] == true);
+    let mut evidence = json!({"positions":"OSM posts, derived headings","hardware":"illustrative",
         "osm":site["id"],"attribution":"© OpenStreetMap contributors, ODbL 1.0","review":[]});
-    if posts.is_empty() {
-        flags.push("no mapped posts".into())
-    } else if conflict {
-        flags.push("scene withheld pending review".into())
-    } else if let Ok(poses) = mapped(posts, count) {
+    let trace = note.as_ref().map(|n| &n["trace"]).filter(|t| !t.is_null());
+    let poses = if conflict {
+        flags.push("scene withheld pending review".into());
+        None
+    } else if !posts.is_empty() {
+        mapped(posts, count)
+            .map_err(|_| flags.push("post count or position conflict".into()))
+            .ok()
+    } else if let Some(t) = trace {
+        let layout = image["sha256"]
+            .as_str()
+            .and_then(|_| trace::compile(t, count, view.metres / SIZE as f64));
+        if let Some(layout) = layout {
+            result["trace"] = t.clone();
+            flags.push("Approximate aerial trace · local only".into());
+            model = layout.model;
+            evidence["positions"] = json!("Approximate aerial trace · local only");
+            evidence["attribution"] = image["attribution"].clone();
+            evidence["paint"] = layout.paint;
+            Some(layout.poses)
+        } else {
+            flags.push("incomplete or invalid aerial trace".into());
+            None
+        }
+    } else {
+        flags.push("no mapped posts".into());
+        None
+    };
+    if let Some(poses) = poses {
+        evidence["model"] = json!(["hoop", "slab"][model]);
         let file = format!("scenes/{key}.gltf");
         let scene = models[model].render(&poses, &evidence);
         fs::write(dir.join(&file), serde_json::to_vec(&scene)?)?;
         result["scene"] = json!(file);
         result["evidence"] = evidence;
-    } else {
-        flags.push("post count or position conflict".into())
     }
     result["flags"] = json!(flags);
     Ok(result)

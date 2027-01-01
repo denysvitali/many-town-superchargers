@@ -133,7 +133,10 @@
     "provider":"GoingElectric","url":"https://www.goingelectric.de/stromtankstellen/",
     "license":"individual photo rights unverified","attribution":"original authors and GoingElectric",
     "redistribution":"blocked","derivatives":"no images or textures","coverage":"Europe","frequency":"per listing","use":"visual reference only",
-    "topics":{"node/7782276743":"https://www.goingelectric.de/stromtankstellen/Slowenien/Ljubljana/Supercharger-Four-Points-by-Sheraton-Pot-za-Brdom-4/5564/"}
+    "topics":{
+      "node/4243973705":"https://www.goingelectric.de/stromtankstellen/Italien/Brennero/Supercharger-Raststaette-Lanz-Brenner-A22/9151/",
+      "node/4778195249":"https://www.goingelectric.de/stromtankstellen/Oesterreich/Liezen/Supercharger-Gesaeuse-Strasse-14/17419/",
+      "node/7782276743":"https://www.goingelectric.de/stromtankstellen/Slowenien/Ljubljana/Supercharger-Four-Points-by-Sheraton-Pot-za-Brdom-4/5564/"}
   },
   {
     "provider":"Open Charge Map","url":"https://openchargemap.org/about/terms","license":"mixed contributor and third-party terms",
