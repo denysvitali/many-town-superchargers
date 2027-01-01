@@ -16,7 +16,7 @@ def require(ok, reason):
         raise ValueError(reason)
 
 
-def assignment(candidates):
+def assignment(candidates, *, allow_partial=False):
     """Find a one-to-one assignment, independent of OSM insertion order."""
     owner = {}
 
@@ -31,8 +31,18 @@ def assignment(candidates):
         return False
 
     for node in sorted(candidates, key=lambda k: (len(candidates[k]), k)):
-        require(assign(node, set()), "no supported bay assignment")
+        require(assign(node, set()) or allow_partial, "no supported bay assignment")
     return {node: bay for bay, node in owner.items()}
+
+
+def bay_ends(poly):
+    """Midpoints of the short edges. Posts often stand beside a corner."""
+    corners = list(poly.minimum_rotated_rectangle.exterior.coords)
+    edges = sorted(
+        (math.dist(a, b), ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+        for a, b in itertools.pairwise(corners)
+    )
+    return [e[1] for e in edges[:2]]
 
 
 def reviewed_row(posts, bearing):
@@ -121,15 +131,7 @@ def compile_site(source, config):
             )
             spaces[key] = poly
     require(len(spaces) == len(posts), "parking count changed")
-    # Match end edges, not centres. A post can stand beside the corner of a bay.
-    ends = {}
-    for key, poly in spaces.items():
-        corners = list(poly.minimum_rotated_rectangle.exterior.coords)
-        edges = sorted(
-            (math.dist(a, b), ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
-            for a, b in itertools.pairwise(corners)
-        )
-        ends[key] = [e[1] for e in edges[:2]]
+    ends = {key: bay_ends(poly) for key, poly in spaces.items()}
     points = {k: Point(xy(p)) for k, p in posts.items()}
     candidates = {}
     for key, pt in points.items():

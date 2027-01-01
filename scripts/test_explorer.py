@@ -4,7 +4,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from chargers import hoop, slab
-from explorer import build, genuine, sites
+from explorer import build, genuine, layout, sites
+from regional import bay_corners
 from vehicles import Model
 
 
@@ -75,6 +76,57 @@ class ExplorerTest(unittest.TestCase):
         (site,) = sites([doc])
         self.assertEqual(site["axis"], 90)
         self.assertNotIn("posts", site)
+
+    def test_nearby_chargers_need_evidence(self):
+        stations = [
+            station("node/1", 0, **{"ref:tesla": "a"}),
+            station("node/2", 25, **{"ref:tesla": "b"}),
+        ]
+        posts = [post(4, 10, **{"ref:tesla": "b"})]
+        points = [{"node": 5, "lat_lon": [0, 1 / 111320]}]
+        a, b = sites([extract("austria", stations, posts, points)])
+        self.assertNotIn("posts", a)
+        self.assertNotIn("stalls", a)
+        self.assertEqual(len(b["posts"]), 1)
+
+    def test_bays_are_not_reused_between_posts(self):
+        def corner(x, y):
+            return [y / 111132, x / 111320]
+
+        # Both posts are closest to the south bay. Only the second can reach north.
+        posts = [corner(-1, 0), corner(1, 0)]
+        bays = [
+            [corner(0, 0), corner(2, 0), corner(2, -5), corner(0, -5)],
+            [corner(1, 1), corner(3, 1), corner(3, 6), corner(1, 6)],
+        ]
+        headings, spaces = layout([0, 0], posts, bays, None)
+        self.assertEqual(headings, [180, 0])
+        self.assertEqual(spaces, bays)
+
+    def test_split_bay_edge(self):
+        def corner(x, y):
+            return [y / 111132, x / 111320]
+
+        bay = [corner(0, 0), corner(2, 0), corner(2, 5), corner(0, 5)]
+        split = [*bay[:2], corner(2.01, 2), *bay[2:]]
+        self.assertEqual(bay_corners(split), bay)
+        split[2] = corner(3, 2)
+        self.assertIsNone(bay_corners(split))
+
+    def test_count_only_keeps_boundary_and_excludes_unrelated_bays(self):
+        def box(x):
+            return [[y / 111132, (x + dx) / 111320] for dx, y in [(0, 0), (2, 0), (2, 5), (0, 5)]]
+
+        outline = box(0) + [box(0)[0]]
+        station_area = station("way/1", 1, capacity="1") | {"outline": outline}
+        (site,) = sites([extract("austria", [station_area], bays=[box(0), box(30)])])
+        self.assertEqual(site["outline"], outline)
+        self.assertEqual(len(site["bays"]), 1)
+        self.assertNotIn("posts", site)
+        (site,) = sites([extract("austria", [station("node/1", 1, capacity="16")], bays=[box(30)])])
+        self.assertEqual(site["stalls"], 16)
+        self.assertNotIn("posts", site)
+        self.assertNotIn("bays", site)
 
     def test_posts_face_outward(self):
         # Inward panels shade themselves once the scene casts shadows.

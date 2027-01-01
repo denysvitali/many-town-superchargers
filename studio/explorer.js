@@ -9,7 +9,7 @@ const LISTED = 80;
 const plain = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const lngLat = site => [site.at[1], site.at[0]];
 const title = site => site.name ?? 'Supercharger';
-const facts = site => [site.stalls && `${site.stalls} ${site.stalls === 1 ? 'stall' : 'stalls'}`, site.kw && `${site.kw} kW`]
+const facts = site => [site.posts?.length && '3D', site.stalls && `${site.stalls} ${site.stalls === 1 ? 'stall' : 'stalls'}`, site.kw && `${site.kw} kW`]
     .filter(Boolean).join(' · ');
 
 function el(tag, text, props = {}) {
@@ -42,6 +42,17 @@ function addLayers() {
     map.addSource('sites', {
         type: 'geojson', data: collection([]), cluster: true, clusterRadius: 38, clusterMaxZoom: 9,
         attribution: 'Sites © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="sites.json">ODbL data</a>',
+    });
+    map.addSource('outlines', {
+        type: 'geojson',
+        data: collection(sites.filter(s => s.outline).map(s => ({
+            type: 'Feature', properties: {},
+            geometry: { type: 'Polygon', coordinates: [s.outline.map(([a, b]) => [b, a])] },
+        }))),
+    });
+    map.addLayer({
+        id: 'outlines', type: 'line', source: 'outlines', minzoom: 16,
+        paint: { 'line-color': '#d3222c', 'line-width': 2 },
     });
     map.addSource('bays', {
         type: 'geojson',
@@ -83,12 +94,12 @@ function addLayers() {
             'circle-color': '#d3222c', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2,
             'circle-radius': ['interpolate', ['linear'], ['coalesce', ['get', 'stalls'], 4], 4, 6, 40, 12],
             // Step aside for the individual posts.
-            'circle-opacity': ['step', ['zoom'], 1, 18, 0],
-            'circle-stroke-opacity': ['step', ['zoom'], 1, 18, 0],
+            'circle-opacity': ['step', ['zoom'], 1, 18, ['case', ['get', 'mapped'], 0, 1]],
+            'circle-stroke-opacity': ['step', ['zoom'], 1, 18, ['case', ['get', 'mapped'], 0, 1]],
         },
     });
     map.addLayer({
-        id: 'posts', type: 'circle', source: 'posts', minzoom: 16, maxzoom: 18,
+        id: 'posts', type: 'circle', source: 'posts', minzoom: 16,
         paint: {
             'circle-color': '#fff', 'circle-stroke-color': '#d3222c', 'circle-stroke-width': 3,
             'circle-radius': ['interpolate', ['linear'], ['zoom'], 16, 2, 18, 5],
@@ -112,7 +123,7 @@ function filter(move) {
     const region = $('region').value;
     shown = sites.filter(s => (!region || s.region === region) && words.every(w => s.text.includes(w)));
     map.getSource('sites')?.setData(collection(shown.map(s =>
-        point(s.at, { id: s.id, stalls: s.stalls }))));
+        point(s.at, { id: s.id, stalls: s.stalls, mapped: Boolean(s.posts?.length) }))));
     if (move) {
         const bounds = shown.reduce((b, s) => b.extend(lngLat(s)), new maplibre.LngLatBounds());
         const all = !region && !words.length;
@@ -166,25 +177,48 @@ function show() {
         cell.append(el('dt', name), el('dd', value));
         return cell;
     }));
-    $('note').textContent = site.posts
-        ? `Posts stand where ${site.posts.length === site.stalls ? 'all' : site.posts.length} `
-            + `${site.stalls ? `of the ${site.stalls} are` : 'are'} mapped.`
-        : site.stalls
-            ? 'Only the number of posts is mapped, so their arrangement is a guess.'
-            : 'Neither the posts nor their number are mapped here.';
-    $('note').textContent += ' Paving, facades and parked cars are illustrative.';
-    $('guess').hidden = Boolean(site.posts);
+    const posts = site.posts?.length ?? 0, bays = site.bays?.length ?? 0;
+    const counts = [posts && `${posts} ${posts === 1 ? 'post' : 'posts'}`, bays && `${bays} ${bays === 1 ? 'bay' : 'bays'}`]
+        .filter(Boolean).join(' and ');
+    $('note').textContent = posts
+        ? `OpenStreetMap shows ${counts}. Hardware, facing and finishes are approximate.`
+        : `OpenStreetMap shows ${counts || (site.outline ? 'the station boundary' : 'the station location')}. Individual post locations are missing.`;
     const [lat, lon] = site.at;
     panel.querySelector('.links').replaceChildren(
         link('Directions', `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`),
         ...(site.web ? [link('Tesla', site.web)] : []),
         link('OpenStreetMap', `https://www.openstreetmap.org/${site.id}`),
     );
+    const inset = narrow.matches
+        ? { top: 140, left: 20, right: 20, bottom: innerHeight - panel.getBoundingClientRect().top + 12 }
+        : padding();
+    function showMap() {
+        const points = [...(site.posts ?? []), ...(site.bays ?? []).flat(), ...(site.outline ?? [])];
+        map.jumpTo({ center: [lon, lat], zoom: 17, padding: inset });
+        if (!points.length) return;
+        const bounds = points.reduce((b, [y, x]) => b.extend([x, y]), new maplibre.LngLatBounds());
+        // The camera padding already reserves the panel and map controls.
+        map.fitBounds(bounds, { padding: 30, maxZoom: 20, animate: false });
+    }
+    if (!posts) {
+        scene?.close();
+        delete document.body.dataset.scene;
+        showMap();
+        return;
+    }
+    const toggle = el('button', 'Show map', { type: 'button', hidden: true });
+    panel.querySelector('.links').prepend(toggle);
+    toggle.onclick = () => {
+        const useMap = document.body.dataset.scene === 'on';
+        document.body.dataset.scene = useMap ? 'map' : 'on';
+        toggle.textContent = useMap ? 'Show 3D' : 'Show map';
+        if (useMap) showMap();
+    };
     // Register first: tiles for the new view are only requested by the move itself.
     const settled = Promise.race([map.once('idle'), new Promise(done => { setTimeout(done, 9000); })]);
     map.jumpTo({ center: [lon, lat], zoom: 16, padding: padding() });
     map.triggerRepaint();
-    render(site, settled);
+    render(site, settled, toggle);
 }
 
 // The map already holds the buildings and roads around the site in its vector tiles.
@@ -208,8 +242,8 @@ function surroundings([lat, lon]) {
 }
 
 let scene;
-async function render(site, settled) {
-    const current = () => location.hash.slice(1) === site.id;
+async function render(site, settled, toggle) {
+    const current = () => toggle.isConnected && decodeURIComponent(location.hash.slice(1)) === site.id;
     const stage = $('scene');
     document.body.dataset.scene = 'loading';
     try {
@@ -219,7 +253,10 @@ async function render(site, settled) {
         scene ??= new SiteScene(stage);
         const panel = document.querySelector('aside').getBoundingClientRect();
         scene.inset = narrow.matches ? { left: 0, bottom: innerHeight - panel.top } : { left: panel.right, bottom: 0 };
-        if (await scene.open(site, surroundings(site.at)) && current()) document.body.dataset.scene = 'on';
+        if (await scene.open(site, surroundings(site.at)) && current()) {
+            document.body.dataset.scene = 'on';
+            toggle.hidden = false;
+        }
     } catch (error) {
         console.error(error);
         if (!current()) return;

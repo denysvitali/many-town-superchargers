@@ -30,7 +30,6 @@ a{color:inherit}
 #time [aria-pressed=true]{background:#1c2327;color:#fff}
 #credit{position:fixed;z-index:2;right:16px;bottom:12px;font-size:11px;color:#fff;text-shadow:0 1px 3px #000c;display:none}
 [data-scene=on] #credit{display:block}
-#guess{display:inline-block;margin:10px 0 0;padding:3px 10px;border-radius:20px;background:#ffe3a8;color:#5b3d00;font-size:12px;font-weight:600}
 header{position:fixed;z-index:2;top:max(16px,env(safe-area-inset-top));left:var(--gap);width:340px;display:flex;align-items:center;justify-content:space-between}
 .brand{display:flex;align-items:center;gap:9px;font-size:18px;font-weight:650;letter-spacing:-.8px}
 .brand svg{width:33px;height:26px;fill:none;stroke:currentColor;stroke-width:3.3}
@@ -55,6 +54,7 @@ dl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
 dl div{background:#17252d0a;border-radius:10px;padding:8px 10px}
 dt{font-size:11px;color:var(--soft)}
 dd{margin:0;font-weight:600;font-size:16px}
+.links button{padding:0;text-decoration:underline;font-weight:600}
 .links{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:13px}
 #message{margin:0;padding:14px 16px}
 .maplibregl-ctrl-attrib{font-size:11px}
@@ -90,7 +90,7 @@ dd{margin:0;font-weight:600;font-size:16px}
 <aside>
   <section id="site" aria-live="polite" hidden>
     <button id="close" aria-label="Close site details">×</button>
-    <h1></h1><div class="meta"></div><div id="guess" hidden>Estimated layout</div><dl></dl><div class="meta" id="note"></div><div class="links"></div>
+    <h1></h1><div class="meta"></div><dl></dl><div class="meta" id="note"></div><div class="links"></div>
   </section>
   <form role="search">
     <input id="search" type="search" placeholder="Search sites" aria-label="Search sites" autocomplete="off">

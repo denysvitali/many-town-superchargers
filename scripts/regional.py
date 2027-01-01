@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import osmium
+from shapely import Polygon
 
 FIELDS = (
     "ref",
@@ -112,6 +113,21 @@ def stations(source):
     return sorted((s for s in found if "lat_lon" in s), key=lambda s: s["id"])
 
 
+def bay_corners(ring):
+    """Drop redundant OSM nodes along straight edges, keeping the surveyed corners."""
+    if len(ring) < 4:
+        return None
+    local = [xy(ring[0], p) for p in ring]
+    poly = Polygon(local)
+    if not poly.is_valid or not 7 < poly.area < 28:
+        return None
+    corners = list(poly.simplify(0.05).exterior.coords)[:-1]
+    if len(corners) == 4:
+        original = dict(zip(local, ring))
+        return [original[c] for c in corners]
+    return None
+
+
 def surroundings(source, places):
     """Charging bays and unbranded posts within 100 m of a known site."""
     grid = defaultdict(list)
@@ -133,7 +149,7 @@ def surroundings(source, places):
     for item in osmium.FileProcessor(source, kinds).with_filter(tags):
         t = item.tags
         if item.is_way():
-            if t.get("parking_space") == "charging" or "capacity:charging" in t:
+            if item.is_closed() and (t.get("parking_space") == "charging" or "capacity:charging" in t):
                 rings.append([n.ref for n in item.nodes][:-1])
         elif t.get("man_made") == "charge_point":
             p = [item.location.lat, item.location.lon]
@@ -148,7 +164,8 @@ def surroundings(source, places):
         )
         corners = {n.id: [n.location.lat, n.location.lon] for n in nodes}
     bays = [[corners[n] for n in ring] for ring in rings if all(n in corners for n in ring)]
-    return {"points": points, "bays": [b for b in bays if len(b) == 4 and near(b[0])]}
+    spaces = [bay_corners(b) for b in bays if b and near(b[0])]
+    return {"points": points, "bays": [b for b in spaces if b]}
 
 
 def write(path, data):

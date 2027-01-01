@@ -1,11 +1,10 @@
-// A rendered view of one Supercharger site. Posts, bays, buildings and roads come from
-// OpenStreetMap. Paving, parked cars, facades and the horizon are dressing.
+// Only mapped posts and bays enter the public scene.
 import * as T from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 
-const SPACING = 2.9, BAY = [2.7, 5], KERB = 0.11, UP = new T.Vector3(0, 1, 0);
+const UP = new T.Vector3(0, 1, 0);
 const WIDTHS = {
     motorway: 11, trunk: 9, primary: 8, secondary: 7.5, tertiary: 7, minor: 6, service: 4.5, track: 3, path: 1.8,
 };
@@ -36,17 +35,6 @@ function random(seed) {
         n ^= n + Math.imul(n ^ n >>> 7, n | 61);
         return ((n ^ n >>> 14) >>> 0) / 4294967296;
     };
-}
-
-// The right number of posts in an assumed arrangement, where OSM has no positions.
-function estimate(site) {
-    const count = site.stalls ?? 0, turn = (site.axis ?? 90) + 90, f = ahead(turn), s = side(f);
-    const ranks = count > 12 ? 2 : 1, length = Math.ceil(count / ranks);
-    return Array.from({ length: count }, (_, i) => {
-        const back = i >= length, along = (i % length - (length - 1) / 2) * SPACING;
-        const at = s.clone().multiplyScalar(along).addScaledVector(f, ranks === 1 ? 0 : back ? -0.7 : 0.7);
-        return { at, turn: back ? turn + 180 : turn };
-    });
 }
 
 function canvas(w, h, draw) {
@@ -125,11 +113,11 @@ export class SiteScene {
                 });
                 return parts;
             };
-            const [asphalt, bumps, concrete, joints, grass, hoop, slab, white, grey] = await Promise.all([
+            const [asphalt, bumps, concrete, joints, grass, hoop, slab] = await Promise.all([
                 map('asphalt', true), map('asphalt-normal'), map('concrete', true), map('concrete-normal'),
-                map('grass', true), model('hoop'), model('slab'), model('highland-white'), model('model3'),
+                map('grass', true), model('hoop'), model('slab'),
             ]);
-            this.models = { hoop, slab, cars: [white, grey] };
+            this.models = { hoop, slab };
             this.surfaces(asphalt, bumps, concrete, joints, grass);
         })();
     }
@@ -157,13 +145,12 @@ export class SiteScene {
         };
         const bump = new T.Vector2(0.8, 0.8);
         this.ground = {
+            base: new T.MeshStandardMaterial({ color: '#c1bfb8', roughness: 1 }),
             grass: ground({ map: grass, color: new T.Color(1.5, 2.1, 1.15), roughness: 1 }, 3.2, 0),
             road: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#b9babb', roughness: 0.9 }, 3, 2),
             path: ground({ map: concrete, normalMap: joints, normalScale: bump, color: new T.Color(1.15, 1.2, 1.3), roughness: 0.85 }, 1.8, 1),
             lot: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#9fa1a4', roughness: 0.88 }, 3, 3),
-            kerb: ground({ map: concrete, normalMap: joints, normalScale: bump, color: new T.Color(1.25, 1.34, 1.5), roughness: 0.85 }, 1.5, 0),
         };
-        this.kerbside = new T.MeshStandardMaterial({ color: '#a5a49f', roughness: 0.9 });
         const worn = canvas(512, 512, (g, w, h) => {
             g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
             const r = random('paint');
@@ -176,51 +163,7 @@ export class SiteScene {
             color: '#dadad4', alphaMap: worn, transparent: true, roughness: 0.7, depthWrite: false,
             polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -24,
         });
-        const soft = canvas(128, 256, (g, w, h) => {
-            g.filter = 'blur(13px)'; g.fillStyle = '#fff'; g.fillRect(26, 28, w - 52, h - 56);
-        });
-        this.contact = new T.MeshBasicMaterial({
-            color: '#000', alphaMap: soft, transparent: true, opacity: 0.72, depthWrite: false, toneMapped: false,
-            polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -30,
-        });
-        const facade = (wall, glass, panel) => {
-            const r = random(wall), colour = canvas(512, 512, (g, w, h) => {
-                g.fillStyle = wall; g.fillRect(0, 0, w, h);
-                for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${r() > 0.5 ? '255,255,255' : '0,0,0'},.035)`; g.fillRect(r() * w, r() * h, 3, 3); }
-                if (panel) for (let x = 0; x < w; x += 16) { g.fillStyle = 'rgba(0,0,0,.13)'; g.fillRect(x, 0, 5, h); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x + 6, 0, 4, h); }
-                else for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
-                    const x = 62 + i * 256, y = 66 + j * 256;
-                    g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(x - 7, y - 7, 146, 138);
-                    g.fillStyle = '#3c4043'; g.fillRect(x - 4, y - 4, 140, 132);
-                    const shade = g.createLinearGradient(0, y, 0, y + 124);
-                    shade.addColorStop(0, '#1b2126'); shade.addColorStop(1, glass);
-                    g.fillStyle = shade; g.fillRect(x, y, 63, 124); g.fillRect(x + 69, y, 63, 124);
-                    g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x - 10, y + 130, 152, 6);
-                }
-            });
-            colour.colorSpace = T.SRGBColorSpace;
-            // Roughness in green, metalness in blue. Panes reflect the sky.
-            const gloss = panel ? null : canvas(512, 512, (g, w, h) => {
-                g.fillStyle = 'rgb(0,225,0)'; g.fillRect(0, 0, w, h);
-                g.fillStyle = 'rgb(0,18,150)';
-                for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) { g.fillRect(62 + i * 256, 66 + j * 256, 63, 124); g.fillRect(131 + i * 256, 66 + j * 256, 63, 124); }
-            });
-            const lit = panel ? null : canvas(1024, 1024, (g, w, h) => {
-                g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
-                for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if (r() < 0.3) {
-                    g.fillStyle = ['#ffcf8a', '#ffe0b0', '#ffbf70'][Math.floor(r() * 3)];
-                    g.fillRect(62 + i * 256, 66 + j * 256, 63, 124); g.fillRect(131 + i * 256, 66 + j * 256, 63, 124);
-                }
-            });
-            if (lit) { lit.colorSpace = T.SRGBColorSpace; lit.repeat.set(0.5, 0.5); }
-            return new T.MeshStandardMaterial({
-                emissiveMap: lit, emissive: lit ? '#ffffff' : '#000000', emissiveIntensity: 0,
-                map: colour, roughnessMap: gloss, metalnessMap: gloss, metalness: gloss ? 1 : 0.15, roughness: gloss ? 1 : 0.55,
-                side: T.DoubleSide,
-            });
-        };
-        this.walls = [facade('#d9d4c8', '#4c5860'), facade('#c3b6a3', '#414c54'), facade('#e6e5e1', '#55626b')];
-        this.shed = facade('#aeb4b8', '', true);
+        this.wall = new T.MeshStandardMaterial({ color: '#d8d6ce', roughness: 0.9, side: T.DoubleSide });
         this.roof = new T.MeshStandardMaterial({ color: '#77756f', roughness: 0.95, side: T.DoubleSide });
         const trees = canvas(4096, 256, (g, w, h) => {
             const r = random('trees');
@@ -282,12 +225,6 @@ export class SiteScene {
             material.emissive.set('#ff0410');
             material.emissiveIntensity = look.lamps === 1 ? 5 : 0;
         }
-        for (const parts of this.models.cars) for (const { material } of parts) if (material.emissiveIntensity && material.emissive.getHex()) {
-            material.userData.full ??= material.emissiveIntensity;
-            material.emissiveIntensity = material.userData.full * look.lamps;
-        }
-        // Some windows are lit in the evening.
-        for (const wall of this.walls) wall.emissiveIntensity = look.lamps === 1 ? 2.6 : 0;
         this.paint();
     }
 
@@ -318,8 +255,8 @@ export class SiteScene {
         list.forEach((quad, n) => {
             quad.forEach(p => { position.push(p.x, y, p.y); });
             const w = quad[0].distanceTo(quad[1]), h = quad[1].distanceTo(quad[2]);
-            const fit = material === this.contact ? [1, 1] : [w / 2, h / 2], from = material === this.contact ? 0 : n * 0.37;
-            uv.push(from, from, from + fit[0], from, from + fit[0], from + fit[1], from, from + fit[1]);
+            const from = n * 0.37;
+            uv.push(from, from, from + w / 2, from, from + w / 2, from + h / 2, from, from + h / 2);
             index.push(4 * n, 4 * n + 1, 4 * n + 2, 4 * n, 4 * n + 2, 4 * n + 3);
         });
         const g = new T.BufferGeometry();
@@ -361,23 +298,14 @@ export class SiteScene {
         const [lat0, lon0] = site.at, east = 111320 * Math.cos(radians(lat0));
         const local = ([lat, lon]) => new T.Vector2((lon - lon0) * east, (lat0 - lat) * 111132);
         const buildings = surroundings.buildings.map(b => ({ ...b, ring: b.ring.map(local) })).filter(b => b.ring.length > 2);
-        let posts = site.posts?.map(([lat, lon, turn]) => ({ at: local([lat, lon]), turn })) ?? estimate(site);
-        let bays = (site.bays ?? []).map(b => b.map(local));
-        if (!bays.length) {
-            // Without mapped bays the facing is a guess. Prefer the side without buildings.
-            const bay = p => p.at.clone().addScaledVector(ahead(p.turn), 0.7 + BAY[1] / 2);
-            const blocked = list => list.filter(p => buildings.some(b => inside(bay(p), b.ring))).length;
-            const other = posts.map(p => ({ ...p, turn: p.turn + 180 }));
-            if (blocked(other) < blocked(posts)) posts = other;
-            bays = posts.map(p => this.rectangle(bay(p), ahead(p.turn), ...BAY));
-        }
+        const posts = site.posts.map(([lat, lon, turn]) => ({ at: local([lat, lon]), turn }));
+        const bays = (site.bays ?? []).map(b => b.map(local));
         this.posts = posts;
-        this.facing = posts.length ? ahead(posts[0].turn) : new T.Vector2(0, 1);
-        this.lay(posts, bays, surroundings.roads.map(r => ({ ...r, line: r.line.map(local) })));
+        this.facing = ahead(posts[0].turn);
+        this.lay(site.outline?.map(local), bays, surroundings.roads.map(r => ({ ...r, line: r.line.map(local) })));
         this.build(buildings, posts, bays);
         this.stand(site, posts);
-        this.frame();
-        this.park(site, posts, bays);
+        this.frame(bays);
         this.resize();
         await this.light(this.time);
         // Compile before the fade, so that the first frame does not stall it.
@@ -385,9 +313,9 @@ export class SiteScene {
         return request === this.request;
     }
 
-    lay(posts, bays, roads) {
+    lay(outline, bays, roads) {
         const field = new T.PlaneGeometry(1600, 1600).rotateX(-Math.PI / 2);
-        this.add(field, this.ground.grass);
+        this.add(field, outline ? this.ground.grass : this.ground.base);
         const ring = new T.CylinderGeometry(300, 300, 21, 96, 1, true);
         ring.attributes.uv.array.forEach((v, i, a) => { if (i % 2 === 0) a[i] = v * 2; });
         const trees = this.add(ring, this.horizon, { receive: false });
@@ -406,13 +334,13 @@ export class SiteScene {
             for (const q of strip) this.quads([q], 0, kind === 'path' ? this.ground.path : this.ground.road);
             for (const q of centre) this.quads([q], 0, this.paintwork);
         }
-        if (!posts.length) return;
-        const f = this.facing, s = side(f), all = [...posts.map(p => p.at), ...bays.flat()];
-        const range = d => [Math.min(...all.map(p => p.dot(d))), Math.max(...all.map(p => p.dot(d)))];
-        const [u0, u1] = range(s), [v0, v1] = range(f), back = posts.some(p => ahead(p.turn).dot(f) < -0.5) ? 9 : 2.2;
-        const corner = (u, v) => s.clone().multiplyScalar(u).addScaledVector(f, v);
-        this.quads([[corner(u0 - 7, v0 - back), corner(u1 + 7, v0 - back), corner(u1 + 7, v1 + 9), corner(u0 - 7, v1 + 9)]], 0, this.ground.lot);
-        // Wheel-worn lines along both long sides of each bay, closed at the post.
+        if (outline) {
+            const shape = new T.Shape(outline.map(p => new T.Vector2(p.x, -p.y)));
+            this.add(new T.ShapeGeometry(shape).rotateX(-Math.PI / 2), this.ground.lot);
+        } else {
+            for (const bay of bays) this.quads([bay], 0, this.ground.lot);
+        }
+        // Mark the two long edges of each mapped space.
         const lines = [];
         for (const bay of bays) {
             const sides = bay.map((p, i) => [p, bay[(i + 1) % bay.length]]).sort((a, b) => b[0].distanceTo(b[1]) - a[0].distanceTo(a[1]));
@@ -422,13 +350,6 @@ export class SiteScene {
             }
         }
         for (const q of lines) this.quads([q], 0, this.paintwork);
-        // A raised kerb carries the posts.
-        posts.forEach((p, i) => {
-            const box = new T.BoxGeometry(SPACING + 0.35, KERB, 1.15);
-            const edge = this.kerbside, m = this.add(box, [edge, edge, this.ground.kerb, edge, edge, edge], { cast: true });
-            m.position.set(p.at.x, KERB / 2 - 0.002 * (i % 2), p.at.y).addScaledVector(new T.Vector3(ahead(p.turn).x, 0, ahead(p.turn).y), -0.12);
-            m.quaternion.copy(spin(p.turn));
-        });
     }
 
     build(buildings, posts, bays) {
@@ -440,21 +361,16 @@ export class SiteScene {
             // Canopies and overhanging storeys are generalised to one footprint. Keep the bays open.
             const over = [...posts.map(p => p.at), ...centres].some(p => inside(p, ring));
             const low = over ? Math.max(base, 4.2) : base, top = Math.max(height, low + (over ? 0.35 : 2.6));
-            const position = [], uv = [], sheds = area > 700 && top < 13;
-            let run = 0;
+            const position = [];
             ring.forEach((a, i) => {
-                const b = ring[(i + 1) % ring.length], length = a.distanceTo(b), cells = sheds ? length / 6 : Math.max(1, Math.round(length / 3.3)) / 2;
-                for (const [p, y, u] of [[a, low, 0], [b, low, 1], [b, top, 1], [a, low, 0], [b, top, 1], [a, top, 0]]) {
+                const b = ring[(i + 1) % ring.length];
+                for (const [p, y] of [[a, low], [b, low], [b, top], [a, low], [b, top], [a, top]])
                     position.push(p.x, y, p.y);
-                    uv.push(run + u * cells, (y - low) / (sheds ? 6 : 6.4));
-                }
-                run += Math.ceil(cells);
             });
             const g = new T.BufferGeometry();
             g.setAttribute('position', new T.Float32BufferAttribute(position, 3));
-            g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
             g.computeVertexNormals();
-            this.obstacles.push(this.add(g, sheds || over && top < 6 ? this.shed : this.walls[Math.floor(area) % 3], { cast: true }));
+            this.obstacles.push(this.add(g, this.wall, { cast: true }));
             for (const y of over ? [low, top] : [top]) {
                 const lid = new T.ShapeGeometry(new T.Shape(ring.map(p => new T.Vector2(p.x, -p.y)))).rotateX(-Math.PI / 2);
                 this.add(lid, this.roof, { cast: true }).position.y = y;
@@ -465,54 +381,49 @@ export class SiteScene {
     stand(site, posts) {
         const one = new T.Vector3(1, 1, 1);
         this.instances(this.models[site.v4 ? 'slab' : 'hoop'], posts.map(p =>
-            new T.Matrix4().compose(new T.Vector3(p.at.x, KERB, p.at.y), spin(p.turn), one)));
+            new T.Matrix4().compose(new T.Vector3(p.at.x, 0, p.at.y), spin(p.turn), one)));
     }
 
-    park(site, posts, bays) {
-        const r = random(site.id), groups = [[], []], shade = [], one = new T.Vector3(1, 1, 1);
-        const limit = innerWidth < 760 ? 3 : 6;
-        const eye = new T.Vector2(this.camera.position.x, this.camera.position.z), sorted = bays.map(bay => {
-            const centre = bay.reduce((m, p) => m.add(p), new T.Vector2()).divideScalar(bay.length);
-            const post = posts.reduce((a, b) => a.at.distanceTo(centre) < b.at.distanceTo(centre) ? a : b);
-            return { centre, post };
-        }).sort((a, b) => a.centre.distanceTo(eye) - b.centre.distanceTo(eye));
-        let parked = 0;
-        sorted.forEach(({ centre, post }, i) => {
-            // Leave the nearest bays free, so that the posts are in view.
-            if (i < Math.min(3, sorted.length - 1) || parked >= limit || r() > 0.55) return;
-            // The charge port is at the rear left, so cars back in.
-            const turn = post.turn, at = centre.clone().addScaledVector(ahead(turn), 0.15 + (r() - 0.5) * 0.3);
-            groups[r() < 0.5 ? 0 : 1].push(new T.Matrix4().compose(new T.Vector3(at.x, 0, at.y), spin(turn + (r() - 0.5) * 2.4), one));
-            shade.push(this.rectangle(at, ahead(turn), 2.35, 5.3));
-            parked++;
-        });
-        groups.forEach((matrices, i) => { if (matrices.length) this.instances(this.models.cars[i], matrices); });
-        for (const q of shade) this.quads([q], 0, this.contact);
-    }
-
-    frame() {
-        const f = this.facing, s = side(f), list = this.posts.filter(p => ahead(p.turn).dot(f) > 0.5)
-            .sort((a, b) => a.at.dot(s) - b.at.dot(s)).slice(0, 5);
-        const middle = list.reduce((m, p) => m.add(p.at), new T.Vector2()).divideScalar(list.length || 1);
-        const focus = new T.Vector3(middle.x, 1.02, middle.y).addScaledVector(new T.Vector3(f.x, 0, f.y), 0.6);
-        const narrow = innerWidth < 760, span = Math.max(4, list.length * SPACING);
+    frame(bays) {
+        const bases = this.posts.map(p => new T.Vector3(p.at.x, 0, p.at.y));
+        const points = [...bases, ...bases.map(p => p.clone().setY(2)),
+            ...bays.flat().map(p => new T.Vector3(p.x, 0, p.y))];
+        const bounds = new T.Box3().setFromPoints(points), focus = bounds.getCenter(new T.Vector3());
+        // Fit all mapped corners in the space above or beside the details panel.
+        const scale = Math.tan(radians(this.camera.fov / 2)) * 0.85 / innerHeight;
+        const width = scale * (innerWidth - this.inset.left), height = scale * (innerHeight - this.inset.bottom);
         const ray = new T.Raycaster();
-        let view;
-        this.angle = null;
-        search: for (const scale of [1, 0.8, 0.62]) for (const angle of [-0.62, -0.35, -0.95, 0.3, 0.7]) {
-            const d = f.clone().rotateAround(new T.Vector2(), angle), reach = (narrow ? 1.25 : 0.72) * span * scale + 3.4;
-            const eye = new T.Vector3(focus.x + d.x * reach, 1.72, focus.z + d.y * reach);
-            view ??= eye;
-            this.angle ??= angle;
-            const to = eye.clone().sub(focus);
-            ray.set(focus, to.clone().normalize());
-            ray.far = to.length() + 1;
-            if (!ray.intersectObjects(this.obstacles, false).length) { view = eye; this.angle = angle; break search; }
+        let best = Infinity;
+        search: for (const rise of [0.8, 1.6, 3]) for (const angle of [-1, 1, -0.55, 0.55, 2.15, -2.15]) {
+            const d = this.facing.clone().rotateAround(new T.Vector2(), angle);
+            const back = new T.Vector3(d.x, rise, d.y).normalize();
+            const right = new T.Vector3().crossVectors(UP, back).normalize();
+            const up = new T.Vector3().crossVectors(back, right);
+            let distance = 9;
+            for (const point of points) {
+                const delta = point.clone().sub(focus);
+                distance = Math.max(distance, delta.dot(back) +
+                    Math.max(Math.abs(delta.dot(right)) / width, Math.abs(delta.dot(up)) / height));
+            }
+            const eye = focus.clone().addScaledVector(back, distance);
+            let blocked = 0;
+            for (const point of points) {
+                const to = eye.clone().sub(point);
+                ray.far = to.length();
+                ray.set(point, to.normalize());
+                if (ray.intersectObjects(this.obstacles, false).length && ++blocked >= best) break;
+            }
+            if (blocked < best) {
+                best = blocked;
+                this.angle = angle;
+                this.camera.position.copy(eye);
+                this.controls.maxDistance = Math.max(70, distance * 1.5);
+                if (!blocked) break search;
+            }
         }
-        this.camera.position.copy(view);
         this.controls.target.copy(focus);
         this.controls.update();
-        const reach = Math.min(60, Math.max(16, this.posts.length * SPACING * 0.7 + 8));
+        const reach = Math.max(16, bounds.getSize(new T.Vector3()).length() / 2 + 8);
         this.sun.target.position.copy(focus);
         this.sun.target.updateMatrixWorld();
         Object.assign(this.sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 220 });

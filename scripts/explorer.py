@@ -8,6 +8,9 @@ import re
 from collections import Counter
 from pathlib import Path
 
+from shapely import Point, Polygon
+
+from layout import assignment, bay_ends
 from regional import tesla_id, write, xy
 
 # Geofabrik extract names that differ from the lower case country name.
@@ -84,25 +87,34 @@ def axis(outline):
     return round(math.degrees(math.atan2(x, y)) % 180)
 
 
-def facings(posts, bays):
-    """Compass bearing from each post towards its car, and how it was found."""
+def layout(origin, posts, bays, area):
+    """Match each mapped bay to at most one post, allowing incomplete rows."""
+    points = [xy(origin, p) for p in posts]
+    candidates = {i: [] for i in range(len(posts))}
+    ends, spaces = [], []
+    for bay in bays:
+        poly = Polygon([xy(origin, p) for p in bay])
+        if not poly.is_valid:
+            continue
+        pair = bay_ends(poly)
+        close = False
+        for i, point in enumerate(points):
+            gap = min(math.dist(point, end) for end in pair)
+            if gap < 2.2:
+                candidates[i].append((gap, len(ends)))
+                close = True
+        if close or (area is not None and area.contains(Polygon(bay).centroid)):
+            ends.append(pair)
+            spaces.append(bay)
+
+    for choices in candidates.values():
+        choices.sort()
+    matches = assignment(candidates, allow_partial=True)
     result = []
     for i, p in enumerate(posts):
-        best = None
-        for bay in bays:
-            ring = [xy(p, c) for c in bay]
-            sides = list(zip(ring, ring[1:] + ring[:1]))
-            sides.sort(key=lambda s: math.dist(*s))
-            centre = [sum(v) / 4 for v in zip(*ring)]
-            # Cars reach the post over either short end of the bay.
-            for a, b in sides[:2]:
-                end = [(u + v) / 2 for u, v in zip(a, b)]
-                gap = math.hypot(*end)
-                if gap < 2.6 and (not best or gap < best[0]):
-                    turn = math.degrees(math.atan2(centre[0] - end[0], centre[1] - end[1]))
-                    best = gap, turn % 360
-        if best:
-            result.append(round(best[1]))
+        if i in matches:
+            a, b = sorted(ends[matches[i]], key=lambda end: math.dist(points[i], end))
+            result.append(round(math.degrees(math.atan2(b[0] - a[0], b[1] - a[1])) % 360, 3))
             continue
         # Otherwise stand square to the line through the closest neighbour.
         others = [xy(p, q) for j, q in enumerate(posts) if j != i]
@@ -111,7 +123,7 @@ def facings(posts, bays):
             result.append(round((math.degrees(math.atan2(x, y)) + 90) % 180))
         else:
             result.append(0)
-    return result
+    return result, spaces
 
 
 def sites(docs):
@@ -123,7 +135,10 @@ def sites(docs):
         for other in result:
             gap = distance(other["lat_lon"], s["lat_lon"])
             same = ref and ref == other["ref"]
+            if ref and other["ref"] and not same:
+                continue
             if gap < 40 or (same and gap < 300):
+                other["ref"] = other["ref"] or ref
                 other["tags"] = s["tags"] | other["tags"]
                 break
         else:
@@ -139,8 +154,10 @@ def sites(docs):
             (distance(s["lat_lon"], p["lat_lon"]), s["id"], s)
             for s in result
             if abs(s["lat_lon"][0] - p["lat_lon"][0]) < 0.01
+            and not (ref and s["ref"] and ref != s["ref"])
         ]
-        near = [n for n in near if n[0] < (300 if ref and ref == n[2]["ref"] else 120)]
+        identified = [n for n in near if ref and ref == n[2]["ref"] and n[0] < 300]
+        near = identified or [n for n in near if n[0] < 120]
         if near:
             min(near)[2]["posts"].append(p)
         elif "version" in p:
@@ -180,7 +197,23 @@ def describe(site):
     tags = site["tags"]
     sockets = [number(v) for k, v in tags.items() if re.fullmatch(r"socket:[a-z0-9_]+", k)]
     stalls = number(tags.get("capacity")) or max(filter(None, sockets), default=None)
-    places = [p["lat_lon"] for p in site["posts"]]
+    outline = site.get("outline")
+    area = Polygon(outline) if outline and len(outline) >= 4 and outline[0] == outline[-1] else None
+    if area is not None and not area.is_valid:
+        area = None
+    # Proximity to a station pin alone cannot identify an unbranded charger.
+    branded = [p["lat_lon"] for p in site["posts"] if p["tags"]]
+    places = []
+    for post in site["posts"]:
+        p = post["lat_lon"]
+        if post["tags"]:
+            places.append(p)
+        elif area is not None:
+            if area.covers(Point(p)):
+                places.append(p)
+        elif any(distance(p, q) < 4 for q in branded):
+            places.append(p)
+    headings, bays = layout(site["lat_lon"], places, site.get("bays", []), area)
     powers = [power(t) for t in (tags, *(p["tags"] for p in site["posts"]))]
     kw = max(filter(None, powers), default=None)
     link = tags.get("website", "")
@@ -190,15 +223,16 @@ def describe(site):
         "name": tags.get("name") or tags.get("addr:city"),
         "region": site["region"],
         "address": address(tags),
-        "stalls": stalls or len(site["posts"]) or None,
+        "stalls": stalls or len(places) or None,
         "kw": kw,
         "hours": tags.get("opening_hours"),
         "web": link if re.match(r"https://(www\.)?tesla\.com/", link) else None,
         "posts": [
             [*(round(v, 7) for v in place), turn]
-            for place, turn in zip(places, facings(places, site.get("bays", [])))
+            for place, turn in zip(places, headings)
         ],
-        "bays": [[[round(v, 7) for v in c] for c in bay] for bay in site.get("bays", [])],
+        "bays": [[[round(v, 7) for v in c] for c in bay] for bay in bays],
+        "outline": outline if area is not None else None,
         "axis": axis(site["outline"]) if site.get("outline") and not places else None,
         "v4": (kw or 0) > 250 or site.get("ref") in V4,
     }
