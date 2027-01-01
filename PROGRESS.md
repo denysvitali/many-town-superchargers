@@ -104,6 +104,18 @@ Most conflicts look like old OSM capacities, duplicate objects or swapped motorw
 
 The search for open orthophotos found one useful source. The [Channel Coastal Observatory](https://coastalmonitoring.org/CCO_OGL.pdf) WMS covers four stations with frames from the opening year or later. These are Exeter services, Exeter, Darts Farm and Dover. It serves EPSG:27700 only, so the survey needs that projection with the OSTN15 grid shift before the source can be registered. Environment Agency and Northern Irish open imagery predates the stations it covers. No usable open source was found for Scotland, Wales or Ireland.
 
+### Central and South-East Europe · 2027-01-01
+
+Four sites have new approximate traces covering 30 posts. They are Čestlice (8 V4), Krško (8 V3), Žirovnica (8 V3) and Kozina (6 V2). Overlays, overhead views and eye-level views were compared with the aerials. Many ordinary bays and much of the landscaping are missing. Čestlice’s reader side could be reversed, and Žirovnica’s eighth post rests on a kerb shadow and one photo. Kozina’s ground photos are undated.
+
+Another 31 mapped sites have notes that explain why they cannot be traced yet. The usual causes are hidden posts, an aerial older than the site, or comparison-only imagery in Croatia. Olomouc is on hold after a rebuild in late 2025.
+
+All 16 count or identity conflicts have notes. Dated reports support the inventory at Fót, Szigetszentmiklós, Jastrebarsko, Aydın and İstanbul Gürpınar. Edirne and İstanbul Asia show expansions whose completion is unconfirmed. The other nine remain open. The 11 stations missing from OSM were not researched in this batch.
+
+Bulgaria has a working orthophoto WMS in EPSG:32635, but its licence is unclear. Wrocław’s open 5 cm imagery predates its station. Slovakia’s service still returns 503. No usable source was found for the rest of Poland, Romania, Serbia, Greece or Turkey.
+
+The traces above and the UK notes are in the country batches. `europe-14` does not include them until the next combined survey.
+
 ## Next work
 
 1. Reconcile 505 active sites without a clean OSM match. Of these, 178 have no identifier candidate, 18 are ambiguous and 309 need conflict review. Check specific station references, historical moves and disagreements between the OSM and inventory counts.
