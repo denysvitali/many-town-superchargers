@@ -61,3 +61,47 @@ test('the wall cap ends at the observed height and the base meets the ground',()
     assert.ok(Math.abs(base[13]+base[5]/2-cap[13]+cap[5]/2)<1e-9);
     assert.equal(cap[13]+cap[5]/2,3.2);
 });
+
+test('recorded paver dashes keep their own axes, widths and gaps', async()=>{
+    const {SiteScene} = await import('./scene.js');
+    const parts = new Map();
+    const scene = Object.assign(Object.create(SiteScene.prototype),{
+        paintwork:{},dividerBlocks:{},redBlocks:{},darkBlocks:{},ground:{},
+        posts:[],site:{paint:[[[[0,0],[1,0]],false,'unpainted']]},
+        quads(lines,y,material) { if (lines.length) parts.set(material,lines); },
+    });
+    scene.parkingMarks({markings:[
+        {line:[[0,0],[0,.4]],color:'darkPavers',width:.16},
+        {line:[[0,1],[0,1.2]],color:'darkPavers',width:.16},
+        {line:[[0,0],[1,0]],color:'white',width:.1},
+    ]},p=>new Vector2(...p));
+    assert.equal(parts.size,2);
+    assert.equal(parts.get(scene.paintwork).length,1);
+    const blocks = parts.get(scene.darkBlocks);
+    assert.equal(blocks.length,3);
+    assert.equal(blocks[0][0].distanceTo(blocks[0][1]),.16);
+    assert.ok(blocks[1].every(p=>p.y<.4));
+    assert.ok(blocks[2].every(p=>p.y>1));
+    assert.equal(scene.markEnds.length,8);
+});
+
+test('water at a neighbouring hotel cannot pull the parking camera off the lot',async()=>{
+    const {SiteScene} = await import('./scene.js');
+    const shapes = [];
+    const scene = Object.assign(Object.create(SiteScene.prototype),{
+        ground:{artificialTurf:{}},site:{},posts:[],paintwork:{},
+        add(geometry,material) { shapes.push({geometry,material}); },
+        quads(lines) { assert.equal(lines.length,0); },
+    });
+    const local = p=>new Vector2(...p);
+    const surfaces = [
+        {material:'poolWater',ring:[[41,2],[52,2],[52,7],[41,7]]},
+        {material:'artificialTurf',ring:[[0,1],[12,1],[12,2],[0,2]]},
+    ];
+    scene.surfacePatches(surfaces,local);
+    assert.equal(shapes.length,2);
+    assert.equal(shapes[0].material.normalMap.image.width,128);
+    assert.equal(shapes[1].material,scene.ground.artificialTurf);
+    scene.parkingMarks({surfaces},local);
+    assert.deepEqual(scene.markEnds,surfaces[1].ring.map(local));
+});

@@ -483,6 +483,13 @@
     "use":"visual comparison with dated public footage on the original site only"
   },
   {
+    "provider":"Društvo e-Mobilnost Slovenija (DeMS)","url":"https://dems.si/en/en-public-charging-infrastructure-evaluation-2026/",
+    "photoPrefix":"https://dems.si/en/en-public-charging-infrastructure-evaluation-2026/",
+    "license":"individual photo rights unverified","attribution":"DeMS field teams and credited contributors",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"Slovenia","frequency":"September to November 2026 field survey",
+    "use":"private visual comparison with the published site assessments and photographs only"
+  },
+  {
     "provider":"EV Association Northern Ireland","url":"https://evani.uk/","photoPrefix":"https://evani.uk/",
     "license":"individual photo rights unverified","attribution":"EVANI and credited contributors",
     "redistribution":"blocked","derivatives":"no assets","coverage":"Northern Ireland","frequency":"news reports",

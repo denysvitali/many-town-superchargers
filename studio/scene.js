@@ -96,14 +96,35 @@ function canvas(w, h, draw) {
     return t;
 }
 
-function aggregate() {
-    // Coarse tan gravel, a few millimetres per texel. Avoid repeated seams
+// ShapeGeometry has metre UVs. Periodic waves keep the pool normals
+// continuous across repeated two-metre squares in a traced water surface.
+function poolWater() {
+    const size = 128, normals = new Uint8Array(size*size*4);
+    for (let y=0;y<size;y++) for (let x=0;x<size;x++) {
+        const a = x*2*Math.PI/size, b = y*2*Math.PI/size;
+        const u = Math.cos(3*a+5*b), v = Math.cos(11*a-2*b), w = Math.cos(4*a-15*b);
+        normals.set([128+6*u+11*v+2*w,128+10*u-2*v-7*w,254,255],(y*size+x)*4);
+    }
+    const normalMap = new T.DataTexture(normals,size,size);
+    normalMap.wrapS = normalMap.wrapT = T.RepeatWrapping;
+    normalMap.repeat.set(.5,.5);
+    normalMap.generateMipmaps = true;
+    normalMap.magFilter = T.LinearFilter;
+    normalMap.minFilter = T.LinearMipmapLinearFilter;
+    normalMap.needsUpdate = true;
+    return new T.MeshStandardMaterial({color:'#36acc1',normalMap,roughness:.16,
+        polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-16});
+}
+
+function aggregate(grey) {
+    // Coarse gravel, a few millimetres per texel. Avoid repeated seams
     // by wrapping the small stones at both edges of the texture.
     const texture = canvas(384,384,(g,w,h) => {
         const r = random('gravel');
-        g.fillStyle = '#887969';
+        g.fillStyle = grey ? '#575a5c' : '#887969';
         g.fillRect(0,0,w,h);
-        const shades = ['#b5a18a','#c8bda9','#928677','#ac9d89','#d4c9b6','#a59b8a'];
+        const shades = grey ? ['#727477','#87888a','#68696b','#a5a5a5','#95969a','#65676c']
+            : ['#b5a18a','#c8bda9','#928677','#ac9d89','#d4c9b6','#a59b8a'];
         for (let i=0;i<22000;i++) {
             const x = r()*w, y = r()*h, radius = .8+2.4*r(), angle = Math.PI*r();
             g.fillStyle = shades[Math.floor(r()*shades.length)];
@@ -192,19 +213,39 @@ function parkingGrid(geometry, posts, facing) {
     });
 }
 
-// Continuous herringbone laid along the aisle. Keep the station boundary intact.
-function blockPaving(geometry, facing) {
+// Alternating half courses interlock along the narrow waist of each double-T.
+function doubleT(g, w, h, r) {
+    const dx = w/24, dy = h/16;
+    const border = [[-.6,0],[.6,0],[.6,.18],[.4,.32],[.4,.68],[.6,.82],
+        [.6,1],[-.6,1],[-.6,.82],[-.4,.68],[-.4,.32],[-.6,.18]];
+    g.lineJoin = 'round';
+    g.strokeStyle = '#686862';
+    g.lineWidth = 1.5;
+    for (let i=0;i<=24;i++) for (let j=-1;j<16;j++) {
+        const y = j+(i%2)/2, v = 158+Math.floor(28*r());
+        g.fillStyle = 'rgb('+v+','+(v-3)+','+(v-9)+')';
+        g.beginPath();
+        for (const [u,t] of border) g.lineTo((i+u)*dx,(y+t)*dy);
+        g.closePath();
+        g.fill();
+        g.stroke();
+    }
+}
+
+// Continuous paving on the observed axis, with herringbone as the default.
+function blockPaving(geometry, facing, interlocking=false) {
     const {position,uv} = geometry.attributes;
     const along = side(facing);
     for (let i=0;i<position.count;i++) {
         const p = new T.Vector2(position.getX(i),position.getZ(i));
-        uv.setXY(i,p.dot(along)/3.2,p.dot(facing)/3.2);
+        uv.setXY(i,p.dot(along)/(interlocking ? 3.3 : 3.2),p.dot(facing)/3.2);
     }
     const map = canvas(1024,1024,(g,w,h) => {
         const r = random('block paving');
         g.fillStyle='#625e55';
         g.fillRect(0,0,w,h);
-        for (let x=-1;x<32;x++) for (let y=-1;y<32;y++) {
+        if (interlocking) doubleT(g,w,h,r);
+        else for (let x=-1;x<32;x++) for (let y=-1;y<32;y++) {
             const index = (x+y+4)%4;
             if (index%2) continue;
             const v = 125+Math.floor(r()*31);
@@ -339,7 +380,7 @@ export class SiteScene {
             return m;
         };
         const bump = new T.Vector2(0.8, 0.8);
-        this.makeGravel = () => ground({map:aggregate(),normalMap:bumps,
+        this.makeGravel = grey => ground({map:aggregate(grey),normalMap:bumps,
             normalScale:new T.Vector2(1.4,1.4),roughness:1},1.9,4);
         const lawn = { map:grass, color:new T.Color(1.5,2.1,1.15), roughness:1 };
         this.ground = {
@@ -348,6 +389,8 @@ export class SiteScene {
             // At shallow angles the asphalt slope bias can exceed the curb
             // height. Raised islands belong above the lot in the same layers.
             island: ground(lawn,3.2,4),
+            concrete: ground({map:concrete,color:new T.Color(1.25,1.25,1.22),roughness:.87},2.5,4),
+            artificialTurf: ground({...lawn,color:new T.Color(.95,3.9,1.8)},1.4,4),
             road: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#b9babb', roughness: 0.9 }, 3, 2),
             redAsphalt: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#c47160', roughness: 0.9 }, 3, 4),
             greenAsphalt: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#58a87e', roughness: 0.9 }, 3, 4),
@@ -373,11 +416,15 @@ export class SiteScene {
         this.blue.color.set('#3a72ac');
         this.red = this.paintwork.clone();
         this.red.color.set('#b43934');
+        this.green = this.paintwork.clone();
+        this.green.color.set('#24945a');
         this.accessible = this.paintwork.clone();
         this.accessible.color.set('#edc24b');
         this.dividerBlocks = new T.MeshStandardMaterial({
             color:'#adaeab', roughness:.94, polygonOffset:true, polygonOffsetFactor:-5, polygonOffsetUnits:-24,
         });
+        this.darkBlocks = this.dividerBlocks.clone();
+        this.darkBlocks.color.set('#484948');
         this.redBlocks = this.dividerBlocks.clone();
         this.redBlocks.color.set('#a14d3c');
         this.roof = this.finishes.roof;
@@ -642,24 +689,28 @@ export class SiteScene {
     // A reviewed grass grid has no automatic red inserts beneath the chargers.
     surfacePatches(patches,local) {
         const groups = new Map();
-        for (const {ring,material} of patches ?? []) {
-            if (!groups.has(material)) groups.set(material,[]);
-            groups.get(material).push(new T.Shape(ring.map(local).map(p => new T.Vector2(p.x,-p.y))));
+        for (const {ring,material,bearing} of patches ?? []) {
+            const key = material + '/' + (bearing ?? '');
+            if (!groups.has(key)) groups.set(key,{finish:material,bearing,shapes:[]});
+            groups.get(key).shapes.push(new T.Shape(ring.map(local).map(p => new T.Vector2(p.x,-p.y))));
         }
-        for (const [finish,shapes] of groups) {
+        for (const {finish,bearing,shapes} of groups.values()) {
             const geometry = new T.ShapeGeometry(shapes).rotateX(-Math.PI/2);
-            if (finish === 'gravel') this.ground.gravel ??= this.makeGravel();
-            if (['redAsphalt','greenAsphalt','blueAsphalt','gravel'].includes(finish)) {
+            if (finish === 'gravel' || finish === 'greyGravel')
+                this.ground[finish] ??= this.makeGravel(finish === 'greyGravel');
+            if (finish === 'poolWater') this.ground.poolWater ??= poolWater();
+            if (['redAsphalt','greenAsphalt','blueAsphalt','gravel','greyGravel','concrete','artificialTurf','poolWater'].includes(finish)) {
                 this.add(geometry,this.ground[finish]);
                 continue;
             }
-            const mat = finish === 'grassGrid' ? parkingGrid(geometry,[],this.facing)
-                : blockPaving(geometry,this.facing);
+            const axis = bearing === undefined ? this.facing : ahead(bearing);
+            const mat = finish === 'grassGrid' ? parkingGrid(geometry,[],axis)
+                : blockPaving(geometry,axis,finish === 'interlocking' || finish === 'darkInterlocking');
             if (!mat) {
                 geometry.dispose();
                 continue;
             }
-            if (finish === 'darkPaving') mat.color.set('#8b8d91');
+            if (finish === 'darkPaving' || finish === 'darkInterlocking') mat.color.set('#8b8d91');
             mat.polygonOffsetFactor = -4;
             mat.polygonOffsetUnits = -18;
             this.paving.push(mat);
@@ -671,7 +722,8 @@ export class SiteScene {
     parkingMarks(surroundings,local) {
         const groups = new Map();
         this.markEnds = this.site.blockPaving || this.site.pavers ? (this.site.outline ?? []).map(local) : [];
-        for (const {ring} of surroundings.surfaces ?? []) this.markEnds.push(...ring.map(local));
+        for (const {ring,material} of surroundings.surfaces ?? [])
+            if (material !== 'poolWater') this.markEnds.push(...ring.map(local));
         for (const {line} of surroundings.wheelStops ?? []) this.markEnds.push(...line.map(local));
         const dividers = new Map();
         const ordinary = this.site.parkingSpaces ?? surroundings.parkingSpaces ?? [];
@@ -713,40 +765,40 @@ export class SiteScene {
             const length = direction.length();
             if (length < .02) return;
             this.markEnds.push(a,b);
-            if (!groups.has(material)) groups.set(material,[]);
-            groups.get(material).push(this.rectangle(a.clone().lerp(b,.5),direction.normalize(),width,length));
-        };
-        for (const [line, accessible, style = 'paint'] of this.site.paint ?? []) {
-            if (style === 'paint') {
-                stripe(line, accessible ? this.accessible : this.paintwork,.105);
-                continue;
-            }
-            const [a,b] = line.map(local);
-            this.markEnds.push(a,b);
-            if (style !== 'greyPavers' && style !== 'redPavers') continue;
-            const material = style === 'redPavers' ? this.redBlocks : this.dividerBlocks;
+            if (!material) return; // A measured edge can be unpainted.
             if (!groups.has(material)) groups.set(material,[]);
             const blocks = groups.get(material);
-            const axis = b.clone().sub(a), length = axis.length();
-            const count = Math.max(1, Math.round(length/.2)), pitch = length/count;
-            axis.normalize();
+            const pavers = material === this.dividerBlocks || material === this.redBlocks || material === this.darkBlocks;
+            const count = pavers ? Math.max(1,Math.round(length/.2)) : 1;
+            const pitch = length/count;
+            direction.normalize();
             for (let i=0; i<count; i++) {
-                const mid = a.clone().addScaledVector(axis,(i+.5)*pitch);
-                blocks.push(this.rectangle(mid,axis,.11,pitch-.007));
+                const mid = a.clone().addScaledVector(direction,(i+.5)*pitch);
+                blocks.push(this.rectangle(mid,direction,width,pitch-(pavers ? .007 : 0)));
             }
+        };
+        const colors = {white:this.paintwork, yellow:this.accessible, blue:this.blue, red:this.red, green:this.green,
+            greyPavers:this.dividerBlocks, redPavers:this.redBlocks, darkPavers:this.darkBlocks};
+        for (const [line, accessible, style = 'paint'] of this.site.paint ?? []) {
+            if (style === 'paint') stripe(line,accessible ? this.accessible : this.paintwork,.105);
+            else stripe(line,colors[style],.11);
         }
-        const colors = {white:this.paintwork, yellow:this.accessible, blue:this.blue, red:this.red};
         for (const {line,color,width} of surroundings.markings ?? []) stripe(line,colors[color],width);
         for (const [material,quads] of groups) this.quads(quads,.008,material);
-        for (const kind of new Set((surroundings.stencils ?? []).map(mark => mark.kind))) {
-            const material = this.paintwork.clone();
+        const symbols = new Map();
+        for (const {kind,color='white',line} of surroundings.stencils ?? []) {
+            const key = kind + '/' + color;
+            if (!symbols.has(key)) symbols.set(key,{kind,color,lines:[]});
+            symbols.get(key).lines.push(line);
+        }
+        for (const {kind,color,lines} of symbols.values()) {
+            const material = colors[color].clone();
             material.map = stencilTexture(kind);
             this.paving.push(material);
             const {width,height} = material.map.image;
             const marks = [];
-            for (const mark of surroundings.stencils) {
-                if (mark.kind !== kind) continue;
-                const [a,b] = mark.line.map(local);
+            for (const line of lines) {
+                const [a,b] = line.map(local);
                 this.markEnds.push(a,b);
                 const span = a.distanceTo(b);
                 const forward = side(a.clone().sub(b)).normalize();

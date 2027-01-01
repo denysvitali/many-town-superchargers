@@ -17,6 +17,7 @@ assert.equal(index.source, 'OSM survey');
 // Optional offline scenery for mapped rows without a separate local extract.
 // The first mapped post anchors the scene. Inventory pins never supply geometry.
 const explorer = new Map();
+const backgrounds = process.argv.includes('--backgrounds') ? JSON.parse(readFileSync(0,'utf8')) : {};
 if (process.argv.includes('--explorer')) {
     const raw = readFileSync(resolve(publicDir, 'sites.json'));
     assert.equal(createHash('sha256').update(raw).digest('hex'), index.mapSha256);
@@ -40,7 +41,8 @@ for (const s of index.sites) {
     const origin = s.trace?.rows?.[0].posts[0] ?? s.trace?.posts?.[0].point ?? s.posts[0];
     const local = point => point.map((v,i) => (v-origin[i])*s.metres/s.size);
     const mapped = !s.trace && explorer.get(s.id);
-    let g = s.surroundings ?? {}, project = local;
+    const background = s.trace && !s.surroundings && backgrounds[s.slug];
+    let g = s.surroundings ?? (background || {}), project = local;
     if (mapped) {
         assert.equal(mapped.posts.length, posts.length);
         for (const field of ['pairs', 'pavers', 'blockPaving'])
@@ -92,10 +94,13 @@ for (const s of index.sites) {
             && p.every(x => Number.isFinite(x) && x >= 0 && x <= s.size);
         if (sketch.surfaces) {
             assert(!sketch.pavers, 'Use separate surface polygons or one grid for the lot');
-            context.surfaces = sketch.surfaces.map(({ring,material}) => {
-                assert(['redAsphalt','greenAsphalt','blueAsphalt','gravel','blockPaving','darkPaving','grassGrid'].includes(material));
+            context.surfaces = sketch.surfaces.map(({ring,material,bearing}) => {
+                assert(['redAsphalt','greenAsphalt','blueAsphalt','gravel','greyGravel','blockPaving','darkPaving','grassGrid',
+                    'interlocking','darkInterlocking','concrete','artificialTurf','poolWater'].includes(material));
                 assert(Array.isArray(ring) && ring.length >= 3 && ring.every(inImage));
-                return {ring:ring.map(local),material};
+                if (bearing !== undefined)
+                    assert(Number.isFinite(bearing) && bearing >= 0 && bearing < 360);
+                return {ring:ring.map(local),material,bearing};
             });
         }
         for (const ring of sketch.parking ?? []) context.parking.push(ring.map(local));
@@ -107,7 +112,7 @@ for (const s of index.sites) {
             if (id) context.buildings = context.buildings.filter(b => b.id !== id);
             context.buildings.push({ring:ring.map(local),height,kind,wallColour,roofColour,base:0});
         }
-        if (sketch.markings?.length) context.parkingSpaces = [];
+        if (sketch.markings?.length && !background) context.parkingSpaces = [];
         const measuredSpan = line => {
             assert(Array.isArray(line) && line.length === 2 && line.every(inImage));
             const [a,b] = line.map(local);
@@ -132,13 +137,15 @@ for (const s of index.sites) {
                 context.footings[post] = {width,depth,height};
             }
         }
-        context.stencils = (sketch.stencils ?? []).map(({line,kind}) => {
+        const paint = ['white','yellow','blue','red','green'];
+        context.stencils = (sketch.stencils ?? []).map(({line,kind,color='white'}) => {
             assert(['riservato','evPlug','tesla','teslaT'].includes(kind));
-            return {line:measuredSpan(line),kind};
+            assert(paint.includes(color));
+            return {line:measuredSpan(line),kind,color};
         });
         for (const {line,color='white',width=.105} of sketch.markings ?? []) {
             assert.equal(line.length,2);
-            assert(['yellow','white','blue','red'].includes(color));
+            assert([...paint,'greyPavers','redPavers','darkPavers'].includes(color));
             assert(Number.isFinite(width) && width > 0 && width <= .6);
             context.markings.push({line:line.map(local),color,width});
         }

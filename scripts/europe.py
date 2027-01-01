@@ -10,6 +10,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from surroundings import preview
+
 ROOT = Path("out/surveys")
 OSM = Path("out/site/sites.json")
 FEED = Path("out/world-feed.json")
@@ -200,7 +202,7 @@ def main():
     print(sum(bool(s.get("note")) for s in rows.values()), "current reviews",
           sum("stale review" in s["flags"] for s in rows.values()), "stale")
     if any(r.get("scene") for r in rows.values()):
-        subprocess.run(["node", "studio/photoreal.mjs", dest, "--explorer"], check=True)
+        preview(dest, survey, osm)
         document["previewSha256"] = hashlib.sha256((dest / "photoreal.html").read_bytes()).hexdigest()
     if AUDIT.read_bytes() != audit or OSM.read_bytes() != osm or FEED.read_bytes() != feed:
         raise ValueError("survey inputs changed during the build")
