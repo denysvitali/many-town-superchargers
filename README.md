@@ -131,6 +131,19 @@ Only `--fetch N` enables imagery requests. Each uncached site uses one slot, whi
 
 Run `python scripts/aerial_regions.py out/site/sites.json --fetch` for German coverage and repeat with `--country Italy` for Italy. This privately caches the BKG state and ISTAT province boundaries. Omit `--fetch` to reuse the boundaries on a new map. Each index is bound to one map hash. A regional service requires an unambiguous interior point. Without a matching index only sources with explicit geographic bounds are eligible. A source marked `visualOnly` permits manual comparison only. The survey disables both automatic stripe detection and tracing for those images.
 
+### Dated Swiss imagery
+
+For Swiss stations without cached images, use the [SWISSIMAGE download service](https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10). Use WMS only for small interactive comparisons. Install the optional Rasterio dependency in the local Python environment and start with a private survey created without any fetch budget.
+
+```sh
+python -m pip install rasterio==1.4.4
+target/release/survey out/published-sites.json swiss CH
+python scripts/swissimage.py swiss --fetch 3
+target/release/survey out/published-sites.json swiss CH
+```
+
+Each budget slot covers one station and up to four one-kilometre tiles. Use `--ids` with comma-separated OSM IDs for selected frames. The importer verifies STAC checksums, chooses the newest common acquisition year across the frame, reads the RGB bands at 10 cm and reprojects a north-up crop from LV95 to the survey grid. It skips existing images. Keep the source tiles in `out/surveys/coverage/swissimage` and the frame records in the batch's `rasters` directory. Omit `--fetch` for offline preparation. The acquisition year is approximate for any particular feature. Check the site again before replacing a stale review.
+
 ### Checking position accuracy
 
 Every survey run writes a private `precision.json` with per-site reasons, unverified candidate points and any measurement residuals. Only whole sites meeting the tolerance appear in `qualified.geojson` as named points. An empty collection is a valid result. The HTML and glTF files remain exploratory previews. For automation, append `--require-cm 25` to the survey command to return a failing status if any selected layout misses the target. The default audit tolerance is 25 cm, configurable from 1 to 100 cm. Use a separate batch for a different selection.

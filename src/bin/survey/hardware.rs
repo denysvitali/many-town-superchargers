@@ -460,15 +460,30 @@ fn check_photo(photo: &V, sources: &[V], today: Date) -> Option<()> {
         || url
             .chars()
             .any(|c| c.is_control() || c.is_whitespace() || c == '\\')
-        || !sources
-            .iter()
-            .filter_map(|s| s["photoPrefix"].as_str())
-            .any(|p| {
-                p.starts_with("https://")
-                    && p.ends_with('/')
-                    && url.starts_with(p)
-                    && url.len() > p.len()
-            })
+        || !sources.iter().any(|source| {
+            let Some(prefix) = source["photoPrefix"].as_str() else {
+                return false;
+            };
+            if !prefix.starts_with("https://") || !prefix.ends_with('/') {
+                return false;
+            }
+            let Some(path) = url.strip_prefix(prefix) else {
+                return false;
+            };
+            match source["photoFragment"].as_str() {
+                None => !path.is_empty(),
+                Some(fragment) => path.strip_prefix(fragment).is_some_and(|id| {
+                    id.len() == 36
+                        && id.bytes().enumerate().all(|(i, c)| {
+                            if matches!(i, 8 | 13 | 18 | 23) {
+                                c == b'-'
+                            } else {
+                                c.is_ascii_hexdigit()
+                            }
+                        })
+                }),
+            }
+        })
     {
         return None;
     }
@@ -572,6 +587,23 @@ mod tests {
             assert_eq!(partial_mesh(&changed, 1, 3), None);
         }
         assert_eq!(partial_mesh(row, 3, 3), None);
+    }
+
+    #[test]
+    fn picture_fragments_identify_one_external_photo() {
+        let sources = [json!({"photoPrefix":"https://example.org/","photoFragment":"#pic="})];
+        let check = |link: &str| {
+            check_photo(
+                &json!({"published":"2026-03-01","source":link}),
+                &sources,
+                time::macros::date!(2026 - 03 - 01),
+            )
+        };
+        let link = "https://example.org/#pic=00000000-1111-2222-3333-444444444444";
+        assert!(check(link).is_some());
+        assert!(check("https://example.org/gallery").is_none());
+        assert!(check(&link.replace("00000000-", "00000000Z")).is_none());
+        assert!(check(&format!("{link}&x=all")).is_none());
     }
 
     #[test]

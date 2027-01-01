@@ -189,6 +189,7 @@
     "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"Switzerland","frequency":"rolling",
     "use":"local orthophoto comparison in small interactive batches only, use download service for bulk data",
     "terms":"https://www.geo.admin.ch/en/general-terms-of-use-fsdi","product":"https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10",
+    "download":{"collection":"ch.swisstopo.swissimage-dop10","catalog":"https://data.geo.admin.ch/api/stac/v0.9/collections/","assets":"https://data.geo.admin.ch/","use":"local dated orthophoto comparison via checksummed Swiss LV95 GeoTIFFs, retain attribution, no publication"},
     "survey":{"country":"Switzerland","bounds":[5.95,45.81,10.50,47.81],"kind":"wms","layer":"ch.swisstopo.swissimage-product"}
   },
   {
@@ -436,9 +437,11 @@
     "redistribution":"with attribution","derivatives":"with attribution","coverage":"Switzerland","frequency":"by acquisition year","use":"candidate only, local LiDAR tile from 2020 predates installation"
   },
   {
-    "provider":"Panoramax","url":"https://panoramax.fr/foire-aux-questions/juridique",
-    "license":"instance and picture specific","attribution":"check license and author for each picture",
-    "redistribution":"blocked pending review","derivatives":"blocked pending review","coverage":"world","frequency":"contributor uploads","use":"candidate only"
+    "provider":"Panoramax","url":"https://api.panoramax.xyz/","photoPrefix":"https://api.panoramax.xyz/","photoFragment":"#focus=pic&pic=",
+    "license":"instance and picture specific, only inspect records explicitly licensed CC BY-SA 4.0 in their metadata",
+    "terms":"https://creativecommons.org/licenses/by-sa/4.0/","attribution":"record individual author, date, picture permalink and licence",
+    "redistribution":"blocked in survey workflow","derivatives":"no image derivatives","coverage":"world","frequency":"contributor uploads",
+    "use":"check public per-photo metadata under /api/search, compare dated external images visually for local survey only, do not store photos"
   },
   {
     "provider":"Swiss Federal Office of Energy, ich-tanke-strom","url":"https://opendata.swiss/de/dataset/ladestationen-fuer-elektroautos",

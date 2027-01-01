@@ -163,6 +163,69 @@ impl View {
             self.step * f,
         )
     }
+    /// Use the registered file download service for dated SWISSIMAGE crops.
+    /// A stale or damaged crop must not trigger a replacement WMS request.
+    pub fn downloaded(&self, p: &V, dir: &Path, id: &str, record: &V) -> Result<V> {
+        const COLLECTION: &str = "ch.swisstopo.swissimage-dop10";
+        let download = &p["download"];
+        if download["collection"] != COLLECTION
+            || record["collection"] != COLLECTION
+            || record["id"] != id
+            || record["size"] != SIZE
+            || record["metres"].as_f64() != Some(self.metres)
+            || self
+                .pixel(&record["centre"])?
+                .iter()
+                .any(|x| (x - SIZE as f64 / 2.).abs() > 1e-5)
+        {
+            return Err("dated raster does not match the survey frame".into());
+        }
+        let year = record["year"]
+            .as_u64()
+            .filter(|y| (2017..=time::OffsetDateTime::now_utc().year() as u64).contains(y))
+            .ok_or("missing acquisition year")?;
+        let tiles = super::list(&record["tiles"]);
+        if !(1..=4).contains(&tiles.len()) {
+            return Err("invalid number of raster tiles".into());
+        }
+        let base = download["assets"]
+            .as_str()
+            .ok_or("missing download service")?;
+        let mut urls = vec![];
+        for tile in tiles {
+            let code = tile
+                .as_str()
+                .filter(|s| {
+                    s.len() == 9
+                        && s.bytes().enumerate().all(|(i, b)| {
+                            if i == 4 {
+                                b == b'-'
+                            } else {
+                                b.is_ascii_digit()
+                            }
+                        })
+                })
+                .ok_or("invalid raster tile identifier")?;
+            let item = format!("swissimage-dop10_{year}_{code}");
+            let url = format!("{base}{COLLECTION}/{item}/{item}_0.1_2056.tif");
+            if urls.contains(&url) {
+                return Err("duplicate raster tile".into());
+            }
+            urls.push(url);
+        }
+        let sha = record["sha256"]
+            .as_str()
+            .filter(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+            .ok_or("invalid raster checksum")?;
+        let name = format!("images/{sha}.jpg");
+        let bytes = fs::read(dir.join(&name))?;
+        if hash(&bytes) != sha {
+            return Err("dated raster has changed".into());
+        }
+        decode(&bytes, SIZE)?;
+        Ok(serde_json::json!({"file":name, "sha256":sha,"urls":urls,
+            "provider":p["provider"], "attribution":p["attribution"],"date":year.to_string()}))
+    }
     pub fn obtain(&self, p: &V, dir: &Path, budget: &mut usize) -> Result<V> {
         if let Some(crs) = p["survey"].get("crs")
             && (p["survey"]["kind"] != "wms" || !(crs == "EPSG:4326" || crs == "EPSG:3857"))
@@ -293,6 +356,53 @@ pub fn provider<'a>(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn dated_crop_is_bound_to_the_station_frame_and_checked_image() {
+        let view = View::new([47., 8.], 120.);
+        let collection = "ch.swisstopo.swissimage-dop10";
+        let provider = json!({"download":{"collection":collection,"assets":"https://example.org/"},
+                              "attribution":"Source A"});
+        let dir = std::env::temp_dir().join(format!("survey-crop-{}", std::process::id()));
+        fs::create_dir_all(dir.join("images")).unwrap();
+        let mut pixels = RgbImage::new(SIZE, SIZE);
+        pixels.put_pixel(100, 100, image::Rgb([255, 0, 0]));
+        let mut bytes = vec![];
+        JpegEncoder::new_with_quality(&mut bytes, 95)
+            .encode_image(&pixels)
+            .unwrap();
+        let sha = hash(&bytes);
+        let path = dir.join(format!("images/{sha}.jpg"));
+        fs::write(&path, bytes).unwrap();
+        let meta = json!({"collection":collection,"centre":[47,8],"size":SIZE,"metres":120,
+                          "id":"way/1","year":2024,"tiles":["2600-1200"],"sha256":sha});
+        let load = |record: &V| view.downloaded(&provider, &dir, "way/1", record);
+        let raster = load(&meta).unwrap();
+        assert_eq!(raster["attribution"], "Source A");
+        assert_eq!(raster["date"], "2024");
+        assert_eq!(
+            raster["urls"][0],
+            "https://example.org/ch.swisstopo.swissimage-dop10/swissimage-dop10_2024_2600-1200/swissimage-dop10_2024_2600-1200_0.1_2056.tif"
+        );
+        for (key, value) in [
+            ("centre", json!([47.0001, 8])),
+            ("size", json!(480)),
+            ("metres", json!(130)),
+            ("year", json!(1900)),
+            ("id", json!("node/1")),
+            ("collection", json!("other")),
+            ("tiles", json!(["2600-1200", "2600-1200"])),
+            ("tiles", json!(["../file"])),
+            ("sha256", json!("../bad")),
+        ] {
+            let mut changed = meta.clone();
+            changed[key] = value;
+            assert!(load(&changed).is_err(), "{key}");
+        }
+        fs::write(path, b"changed").unwrap();
+        assert!(load(&meta).is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn north_up_and_wms_axis_order() {

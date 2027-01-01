@@ -14,6 +14,20 @@ def station(key, x, **extra):
 
 
 class WorldTest(unittest.TestCase):
+    def test_tethered_type2_pair_requires_evidence_beyond_the_name(self):
+        pair = {"capacity": "2", "socket:type2_cable": "2"}
+        self.assertFalse(extract(snapshot(station(1, 0, **pair)))[0])
+        for change in ({"socket:type2_combo": "2"}, {"socket:type2_cable:output": "150 kW"},
+                       {"capacity": "6"}, {"ref:tesla": "fastcharger"}, {"ref:supercharge_info": "78"},
+                       {"socket:tesla_supercharger": "2"}, {"model": "V2"}):
+            self.assertEqual(len(extract(snapshot(station(1, 0, **(pair | change))))[0]), 1)
+        pins = [dict(id="node/1", at=[-1, 1], region="A"),
+                dict(id="node/2", at=[-1, 2], region="A", posts=[[-1, 2, 90]])]
+        doc = dict(license="ODbL-1.0", attribution="OpenStreetMap contributors",
+                   updated="2026-12-31", sites=pins)
+        data = snapshot(station(1, 1, **pair), station(2, 2, **pair))
+        self.assertEqual(merge(doc, data, {"features": []})["sites"], [pins[1]])
+
     def test_renamed_station_needs_all_old_posts_inside_one_area(self):
         base = "https://www.tesla.com/findus/location/supercharger/"
         old, new = base + "townsupercharger", base + "Town-SelfServeDemoDrive"

@@ -207,9 +207,14 @@ fn inspect(
     }
     let mut image = V::Null;
     if let Some(p) = aerial::provider(sources, country, at, state) {
-        match view.obtain(p, dir, budget) {
-            Ok(v) => image = v,
-            Err(e) => flags.push(format!("{}: {e}", p["provider"])),
+        let record = dir.join("rasters").join(format!("{key}.json"));
+        if record.try_exists()? {
+            image = view.downloaded(p, dir, site["id"].as_str().unwrap(), &read(&record)?)?;
+        } else {
+            match view.obtain(p, dir, budget) {
+                Ok(v) => image = v,
+                Err(e) => flags.push(format!("{}: {e}", p["provider"])),
+            }
         }
     } else {
         flags.push("no configured aerial coverage".into())

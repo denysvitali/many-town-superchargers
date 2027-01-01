@@ -129,6 +129,24 @@ def legacy_name(tags):
                              web) is not None)
 
 
+def unconfirmed_type2(tags):
+    """A small tethered Type 2 installation needs independent DC evidence.
+
+    Early European Superchargers can also use the Type 2 connector. Keep
+    station references, high-power ratings, mixed sockets and larger banks.
+    Check only complete OSM tags because compact regional extracts omit keys.
+    """
+    count = tags.get("socket:type2_cable")
+    return (tags.get("amenity") == "charging_station" and count in ("1", "2")
+            and tags.get("capacity") == count
+            and tags.get("capacity:motorcar", count) == count
+            and not any(tags.get(key) for key in (
+                "ref:tesla", "ref:supercharge_info", "ref:EU:EVSE", "website",
+                "charge_point:output", "capacity:charging", "model"))
+            and not any(k.startswith("socket:") and k != "socket:type2_cable"
+                        and v not in ("no", "0") for k, v in tags.items()))
+
+
 def extract(data):
     if data.get("remark") or "openstreetmap.org" not in data["osm3s"]["copyright"]:
         raise ValueError("incomplete or unattributed Overpass snapshot")
@@ -151,7 +169,7 @@ def extract(data):
                 continue
             if not tags.get("name"):
                 tags["name"] = (tags.get("brand") or "Tesla") + " Supercharger"
-        if not genuine(tags):
+        if not genuine(tags) or unconfirmed_type2(tags):
             continue
         outline = None
         geom = e.get("geometry", [])
@@ -338,7 +356,7 @@ def merge(regional, data, index):
     ids = {}
     for s in rich:
         raw = station_tags.get(s["id"], {})
-        if not s.get("posts") and destination_only(raw):
+        if not s.get("posts") and (destination_only(raw) or unconfirmed_type2(raw)):
             continue
         if not s.get("stalls") and not raw.get("capacity"):
             if count := number(raw.get("capacity:motorcar")):

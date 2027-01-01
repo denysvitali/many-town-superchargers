@@ -148,7 +148,7 @@ def copy_evidence(batch, dest, selected, records=()):
         slug = hashlib.sha256(row["id"].encode()).hexdigest()
         if slug != row["slug"]:
             raise ValueError("survey slug does not match OSM ID")
-        paths = [f"{folder}/{slug}.json" for folder in ("reviews", "context", "osm", "checks", "frames")]
+        paths = [f"{folder}/{slug}.json" for folder in ("reviews", "context", "osm", "checks", "frames", "rasters")]
         if image := row.get("image"):
             if not re.fullmatch(r"images/[a-f0-9]{64}\.jpg", image["file"]):
                 raise ValueError("invalid aerial path")
