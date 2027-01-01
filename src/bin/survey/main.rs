@@ -160,11 +160,18 @@ fn inspect(
     } else {
         flags.push("no configured aerial coverage".into())
     }
-    let lines = if let Some(name) = image["file"].as_str() {
+    let (lines, parking) = if let Some(name) = image["file"].as_str() {
         let gray = image::open(dir.join(name))?.into_luma8();
-        markings::candidates(&gray, SIZE as f64 / view.metres)
+        let ppm = SIZE as f64 / view.metres;
+        let seeds = markings::candidates(&gray, ppm);
+        let rows = markings::rows::detect(&gray, &seeds, ppm);
+        (
+            seeds,
+            json!({"method":"ridge-rows-v1","status":"unverified parking only",
+            "imageSha256":image["sha256"],"rows":rows}),
+        )
     } else {
-        vec![]
+        (vec![], V::Null)
     };
     let (matches, lines): (Vec<_>, Vec<_>) = lines
         .into_iter()
@@ -173,7 +180,7 @@ fn inspect(
     let fingerprint = hash(json!([site, image["sha256"], view.metres, SIZE]).to_string());
     let mut result = json!({"name":site["name"].as_str().unwrap_or(site["id"].as_str().unwrap()),"id":site["id"],"region":country,
         "count":count,"slug":key,"image":image,"metres":view.metres,"size":SIZE,
-        "matches":matches,"lines":lines,"posts":dots,"bays":spaces,"outline":outline,"fingerprint":fingerprint,"at":at});
+        "parkingEvidence":parking,"matches":matches,"lines":lines,"posts":dots,"bays":spaces,"outline":outline,"fingerprint":fingerprint,"at":at});
     let id = site["id"].as_str().unwrap();
     let mut links: Vec<_> = sources
         .iter()

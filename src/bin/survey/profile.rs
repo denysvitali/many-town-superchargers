@@ -3,6 +3,37 @@
 use super::{V, json, markings::Line};
 use image::GrayImage;
 
+pub fn ridge(image: &GrayImage, [x, y]: [f64; 2], [nx, ny]: [f64; 2]) -> Option<i32> {
+    let sample = |k: i32| -> Option<i16> {
+        let a = (x + nx * k as f64).floor();
+        let b = (y + ny * k as f64).floor();
+        if a < 0. || b < 0. {
+            return None;
+        }
+        Some(image.get_pixel_checked(a as u32, b as u32)?[0] as i16)
+    };
+    // Search +/- 0.5 m in the 12.5 cm review grid. Avoid picking
+    // arbitrarily between competing peaks on cars and other markings.
+    let mut peaks = vec![];
+    for k in -4i32..=4 {
+        if let (Some(c), Some(l), Some(r)) = (sample(k), sample(k - 3), sample(k + 3)) {
+            let contrast = c - l.max(r);
+            if c >= 140 && contrast >= 25 {
+                peaks.push((contrast, k))
+            }
+        }
+    }
+    if let Some(&(score, k)) = peaks.iter().max_by_key(|(s, k)| (*s, -k.abs()))
+        && !peaks
+            .iter()
+            .any(|&(s, j)| (k - j).abs() >= 3 && s >= score - 10)
+    {
+        Some(k)
+    } else {
+        None
+    }
+}
+
 pub fn measure(image: &GrayImage, [[x, y], [u, v]]: Line, metres_per_pixel: f64) -> V {
     let length = (x - u).hypot(y - v);
     let (nx, ny) = ((y - v) / length, (u - x) / length);
@@ -10,30 +41,7 @@ pub fn measure(image: &GrayImage, [[x, y], [u, v]]: Line, metres_per_pixel: f64)
     const N: usize = 21;
     for i in 0..N {
         let t = 0.1 + 0.8 * i as f64 / (N - 1) as f64;
-        let sample = |k: i32| -> Option<i16> {
-            let a = (x + (u - x) * t + nx * k as f64).floor();
-            let b = (y + (v - y) * t + ny * k as f64).floor();
-            if a < 0. || b < 0. {
-                return None;
-            }
-            Some(image.get_pixel_checked(a as u32, b as u32)?[0] as i16)
-        };
-        // Search +/- 0.5 m in the 12.5 cm review grid. Avoid picking
-        // arbitrarily between competing peaks on cars and other markings.
-        let mut peaks = vec![];
-        for k in -4i32..=4 {
-            if let (Some(c), Some(l), Some(r)) = (sample(k), sample(k - 3), sample(k + 3)) {
-                let contrast = c - l.max(r);
-                if c >= 140 && contrast >= 25 {
-                    peaks.push((contrast, k))
-                }
-            }
-        }
-        if let Some(&(score, k)) = peaks.iter().max_by_key(|(s, k)| (*s, -k.abs()))
-            && !peaks
-                .iter()
-                .any(|&(s, j)| (k - j).abs() >= 3 && s >= score - 10)
-        {
+        if let Some(k) = ridge(image, [x + (u - x) * t, y + (v - y) * t], [nx, ny]) {
             offsets.push(k);
         }
     }

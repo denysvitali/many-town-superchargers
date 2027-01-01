@@ -1,5 +1,6 @@
 //! Flag parallel light ridges on pavement for human inspection. Never turn
 //! image features into charger positions, capacity or a public paint layer.
+pub mod rows;
 use image::GrayImage;
 use std::cmp::Reverse;
 
