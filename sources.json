@@ -33,7 +33,8 @@
     "provider":"Geofabrik","url":"https://download.geofabrik.de/europe.html","license":"ODbL-1.0",
     "attribution":"© OpenStreetMap contributors, https://www.openstreetmap.org/copyright, via Geofabrik",
     "redistribution":"with attribution and ODbL notice","derivatives":"offer derived database under ODbL",
-    "coverage":"Europe","frequency":"daily","use":"regional charge point evidence"
+    "coverage":"world","frequency":"daily","use":"regional charge point evidence and approximate region labels",
+    "index":"https://download.geofabrik.de/index-v1.json"
   },
   {
     "provider":"Supercharge.info","url":"https://supercharge.info/service/supercharge/allSites",
@@ -43,7 +44,8 @@
   {
     "provider":"OpenStreetMap","url":"https://www.openstreetmap.org/copyright",
     "license":"ODbL-1.0","attribution":"© OpenStreetMap contributors, https://www.openstreetmap.org/copyright",
-    "redistribution":"with credit and license","derivatives":"offer derived database under ODbL","coverage":"world","frequency":"continuous","use":"geometry, public site map"
+    "redistribution":"with credit and license","derivatives":"offer derived database under ODbL","coverage":"world","frequency":"continuous","use":"geometry, public site map",
+    "query":"https://overpass-api.de/api/interpreter"
   },
   {
     "provider":"OpenFreeMap","url":"https://openfreemap.org/",

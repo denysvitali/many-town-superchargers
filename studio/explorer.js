@@ -4,7 +4,8 @@ import * as maplibre from './maplibre/maplibre-gl.mjs';
 const $ = id => document.getElementById(id);
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const narrow = matchMedia('(max-width:760px)');
-const EUROPE = [[-11, 35.5], [30, 61]];
+const localFeed = $('inventory');
+const WORLD = [[-170, -49], [180, 72]];
 const LISTED = 80;
 const plain = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const lngLat = site => [site.at[1], site.at[0]];
@@ -23,8 +24,13 @@ const padding = () => narrow.matches
 
 const map = new maplibre.Map({
     container: 'map', style: 'https://tiles.openfreemap.org/styles/positron',
-    bounds: EUROPE, fitBoundsOptions: { padding: padding() }, maxZoom: 20,
-    attributionControl: false,
+    bounds: WORLD, fitBoundsOptions: { padding: padding() }, minZoom: -2, maxZoom: 20,
+    // Fit all continents on tall phones without forcing a full-height Mercator square.
+    transformConstrain: (center, zoom) => ({
+        center: new maplibre.LngLat(center.lng, Math.max(-85, Math.min(85, center.lat))),
+        zoom: Math.max(-2, Math.min(20, zoom)),
+    }),
+    renderWorldCopies: false, attributionControl: false,
 });
 // The panel covers the lower edge on a phone, so keep the credits above it.
 map.addControl(new maplibre.AttributionControl({ compact: true }), narrow.matches ? 'top-left' : 'bottom-right');
@@ -41,7 +47,7 @@ const point = (at, properties) => ({
 function addLayers() {
     map.addSource('sites', {
         type: 'geojson', data: collection([]), cluster: true, clusterRadius: 38, clusterMaxZoom: 9,
-        attribution: 'Sites © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="sites.json">ODbL data</a>',
+        attribution: localFeed ? 'Sites: Supercharge.info · private snapshot' : 'Sites © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="sites.json">ODbL data</a>',
     });
     map.addSource('outlines', {
         type: 'geojson',
@@ -125,9 +131,11 @@ function filter(move) {
     map.getSource('sites')?.setData(collection(shown.map(s =>
         point(s.at, { id: s.id, stalls: s.stalls, mapped: Boolean(s.posts?.length) }))));
     if (move) {
+        map.stop();
+        map.setPadding({ top: 0, left: 0, right: 0, bottom: 0 });
         const bounds = shown.reduce((b, s) => b.extend(lngLat(s)), new maplibre.LngLatBounds());
         const all = !region && !words.length;
-        if (shown.length) map.fitBounds(all ? EUROPE : bounds, { padding: padding(), maxZoom: 12, animate: !still });
+        if (shown.length) map.fitBounds(all ? WORLD : bounds, { padding: padding(), maxZoom: 12, duration: 800, animate: !still });
     }
     list();
 }
@@ -147,7 +155,7 @@ function list() {
     $('list').hidden = !visible.length;
     $('list').replaceChildren(...visible.slice(0, LISTED).map(s => {
         const button = el('button', null, { type: 'button', onclick: () => { location.hash = s.id; } });
-        button.append(el('b', title(s).replace(/(?<=\S) Supercharger$/, '')), el('small', facts(s)), el('small', s.region));
+        button.append(el('b', title(s).replace(/ · Tesla Supercharger$|(?<=\S) Supercharger$/, '')), el('small', facts(s)), el('small', s.region));
         const item = el('li');
         item.append(button);
         return item;
@@ -180,14 +188,14 @@ function show() {
     const posts = site.posts?.length ?? 0, bays = site.bays?.length ?? 0;
     const counts = [posts && `${posts} ${posts === 1 ? 'post' : 'posts'}`, bays && `${bays} ${bays === 1 ? 'bay' : 'bays'}`]
         .filter(Boolean).join(' and ');
-    $('note').textContent = posts
+    $('note').textContent = localFeed ? site.status + ' · Supercharge.info snapshot' : posts
         ? `OpenStreetMap shows ${counts}. Hardware, facing and finishes are approximate.`
         : `OpenStreetMap shows ${counts || (site.outline ? 'the station boundary' : 'the station location')}. Individual post locations are missing.`;
     const [lat, lon] = site.at;
     panel.querySelector('.links').replaceChildren(
         link('Directions', `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`),
         ...(site.web ? [link('Tesla', site.web)] : []),
-        link('OpenStreetMap', `https://www.openstreetmap.org/${site.id}`),
+        ...(!localFeed ? [link('OpenStreetMap', `https://www.openstreetmap.org/${site.id}`)] : []),
     );
     const inset = narrow.matches
         ? { top: 140, left: 20, right: 20, bottom: innerHeight - panel.getBoundingClientRect().top + 12 }
@@ -266,25 +274,35 @@ async function render(site, settled, toggle) {
 }
 
 async function start() {
-    const [reply] = await Promise.all([fetch('sites.json'), map.once('load')]);
-    if (!reply.ok) throw new Error(`sites.json ${reply.status}`);
-    const data = await reply.json();
+    const [data] = await Promise.all([
+        localFeed ? JSON.parse(localFeed.textContent) : fetch('sites.json').then(response => {
+            if (!response.ok) throw new Error(`sites.json ${response.status}`);
+            return response.json();
+        }), map.once('load'),
+    ]);
     sites = data.sites;
     for (const s of sites) {
-        s.text = plain([s.name, s.address, s.region].filter(Boolean).join(' '));
+        s.text = plain([s.name, s.address, s.region, s.countryCode, s.countryCode === 'US' && 'USA'].filter(Boolean).join(' '));
         byId.set(s.id, s);
     }
     const regions = Map.groupBy ? Map.groupBy(sites, s => s.region)
         : sites.reduce((m, s) => m.set(s.region, [...(m.get(s.region) ?? []), s]), new Map());
     for (const [name, group] of [...regions].sort(([a], [b]) => a.localeCompare(b)))
         $('region').append(el('option', `${name} (${group.length})`, { value: name }));
+    $('region').options[0].textContent = `World · ${sites.length.toLocaleString('en')}`;
     addLayers();
     filter(false);
     map.on('moveend', list);
     show();
     addEventListener('hashchange', show);
-    $('region').onchange = () => filter(true);
     let timer;
+    $('region').onchange = () => { clearTimeout(timer); filter(true); };
+    let mobile = narrow.matches;
+    map.on('resize', () => {
+        if (mobile === narrow.matches) return;
+        mobile = narrow.matches;
+        if (!location.hash) filter(true);
+    });
     $('search').oninput = () => { clearTimeout(timer); timer = setTimeout(filter, 250, true); };
     document.querySelector('form').onsubmit = e => { e.preventDefault(); filter(true); };
     for (const button of document.querySelectorAll('#time button')) button.onclick = () => {

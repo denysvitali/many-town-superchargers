@@ -1,0 +1,155 @@
+"""Add worldwide OSM coverage to the regional explorer without mixing providers."""
+import argparse
+import json
+import re
+import subprocess
+from collections import Counter
+from pathlib import Path
+
+from shapely import Point, STRtree
+from shapely.geometry import shape
+
+from explorer import distance, genuine, sites
+from regional import is_tesla, write
+
+API = "https://overpass-api.de/api/interpreter"
+INDEX = "https://download.geofabrik.de/index-v1.json"
+QUERY = """[out:json][timeout:120];
+(
+ nwr["brand:wikidata"="Q17089620"];
+ nwr["socket:tesla_supercharger"];
+ nwr["socket:tesla_supercharger_ccs"];
+ nwr["ref:tesla"];
+ nwr["amenity"="charging_station"]["name"~"Supercharger|特斯拉|超級充電|超级充电|슈퍼차저|スーパーチャージャー",i];
+ nwr["amenity"="charging_station"]["brand"~"Tesla|特斯拉",i];
+ nwr["amenity"="charging_station"]["operator"~"Tesla|特斯拉",i];
+ nwr["amenity"="charging_station"]["network"~"Tesla|特斯拉",i];
+);
+out center;
+"""
+
+
+def download(url, *args):
+    return json.loads(subprocess.check_output([
+        "curl", "-fsSL", "--retry", "2", "--retry-delay", "30", "--max-time", "160",
+        "-A", "many-town-superchargers/1.0 (+https://github.com/denysvitali/many-town-superchargers)",
+        url, *args,
+    ]))
+
+
+class Regions:
+    """Extract areas overlap. Prefer country tags, then the most interior match."""
+
+    def __init__(self, index):
+        self.names = []
+        self.codes = []
+        self.areas = []
+        for item in index["features"]:
+            props = item["properties"]
+            codes = props.get("iso3166-1:alpha2", [])
+            if not codes or not item.get("geometry"):
+                continue
+            self.names.append(props["name"])
+            self.codes.append(codes)
+            self.areas.append(shape(item["geometry"]))
+        self.tree = STRtree(self.areas)
+
+    def lookup(self, at, country):
+        point = Point(*reversed(at))
+        matches = self.tree.query(point, predicate="intersects")
+        if not len(matches):
+            return country or "Other regions", None
+        i = max(matches, key=lambda j: (
+            country in self.codes[j], point.distance(self.areas[j].boundary)
+        ))
+        codes = self.codes[i]
+        return self.names[i], country if country in codes else codes[0] if len(codes) == 1 else None
+
+
+def extract(data):
+    if data.get("remark") or "openstreetmap.org" not in data["osm3s"]["copyright"]:
+        raise ValueError("incomplete or unattributed Overpass snapshot")
+    doc = {"source": "world", "stations": [], "posts": [], "nearby": {"points": [], "bays": []}}
+    countries = {}
+    for e in data["elements"]:
+        tags = e.get("tags", {}).copy()
+        names = " ".join(tags.get(k, "") for k in ("name", "brand", "operator", "network"))
+        if re.search("目的地|destination", names, re.I):
+            continue
+        if (("特斯拉" in names and re.search("超级充电|超級充電|超充", names))
+                or ("Tesla" in names and re.search("슈퍼차저|スーパーチャージャー", names))):
+            tags["name"] = tags.get("name", "") + " · Tesla Supercharger"
+        if tags.get("network:wikidata") == "Q17089620":
+            tags["network"] = "Tesla Supercharger"
+        if not is_tesla(tags) or not genuine(tags):
+            continue
+        pos = e.get("center", e)
+        if "lat" not in pos or "lon" not in pos:
+            continue  # Empty relations have no position.
+        at = [pos["lat"], pos["lon"]]
+        if not (-85 <= at[0] <= 85 and -180 <= at[1] <= 180):
+            raise ValueError("invalid station coordinates")
+        key = f'{e["type"]}/{e["id"]}'
+        countries[key] = tags.get("addr:country", "").upper()
+        if tags.get("name") in (None, "Tesla", "Tesla Supercharger", "Supercharger"):
+            city = ", ".join(filter(None, (tags.get("addr:city"), tags.get("addr:state"))))
+            place = tags.get("branch") or city or tags.get("addr:street")
+            if place:
+                tags["name"] = f"{place} · Tesla Supercharger"
+        if tags.get("amenity") == "charging_station":
+            doc["stations"].append(dict(id=key, lat_lon=at, tags=tags))
+        elif e["type"] == "node" and tags.get("man_made") == "charge_point":
+            doc["posts"].append(dict(node=e["id"], lat_lon=at, tags=tags, version=0))
+    return sites([doc]), countries
+
+
+def merge(regional, data, index):
+    if regional.get("license") != "ODbL-1.0" or "OpenStreetMap" not in regional["attribution"]:
+        raise ValueError("expected OSM explorer data")
+    worldwide, tags = extract(data)
+    regions = Regions(index)
+    rich = regional["sites"]
+    ids = {s["id"]: s for s in rich}
+    # A station outline and a POI can represent the same location. Keep the
+    # regional feature (including its links, surveyed bays and individual posts).
+    by_lat = {}
+    for s in rich:
+        by_lat.setdefault(round(s["at"][0], 2), []).append(s)
+    for s in worldwide:
+        key = round(s["at"][0] * 100)
+        nearby = (other for i in range(key - 1, key + 2) for other in by_lat.get(i / 100, []))
+        if s["id"] in ids or any(
+            distance(s["at"], other["at"]) < 40
+            and not (s.get("web") and other.get("web") and s["web"] != other["web"])
+            for other in nearby
+        ):
+            continue
+        s["region"], code = regions.lookup(s["at"], tags.get(s["id"], ""))
+        if code:
+            s["countryCode"] = code
+        ids[s["id"]] = s
+    stamp = data["osm3s"]["timestamp_osm_base"]
+    return dict(regional, updated=min(regional["updated"], stamp), worldUpdated=stamp,
+                sites=sorted(ids.values(), key=lambda s: s["id"]))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("regional", type=Path)
+    parser.add_argument("--overpass", type=Path)
+    parser.add_argument("--regions", type=Path)
+    parser.add_argument("--output", type=Path, default=Path("out/site/sites.json"))
+    args = parser.parse_args()
+    data = (json.loads(args.overpass.read_text()) if args.overpass else
+            download(API, "-G", "--data-urlencode", "data=" + QUERY))
+    index = json.loads(args.regions.read_text()) if args.regions else download(INDEX)
+    result = merge(json.loads(args.regional.read_text()), data, index)
+    counts = Counter(s["region"] for s in result["sites"])
+    if len(result["sites"]) < 5000 or len(counts) < 40:
+        raise ValueError("worldwide snapshot incomplete, keeping previous deployment")
+    write(args.output, result)
+    print(len(result["sites"]), "sites", len(counts), "regions", counts)
+
+
+if __name__ == "__main__":
+    main()

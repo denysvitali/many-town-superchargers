@@ -133,6 +133,8 @@ def sites(docs):
     for s in sorted(stations.values(), key=lambda s: (s["id"].startswith("node"), s["id"])):
         ref = tesla_id(s["tags"])
         for other in result:
+            if abs(other["lat_lon"][0] - s["lat_lon"][0]) > 0.003:
+                continue
             gap = distance(other["lat_lon"], s["lat_lon"])
             same = ref and ref == other["ref"]
             if ref and other["ref"] and not same:

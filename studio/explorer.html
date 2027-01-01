@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:; img-src 'self' data: blob: https://tiles.openfreemap.org; connect-src 'self' blob: https://tiles.openfreemap.org; base-uri 'none'; form-action 'none'">
-<meta name="description" content="Explore Tesla Supercharger sites across Europe from OpenStreetMap, and detailed 3D models of the Model 3 and Cybercab.">
+<meta name="description" content="Explore Tesla Supercharger sites worldwide from OpenStreetMap, and detailed 3D models of the Model 3 and Cybercab.">
 <title>Superchargers · many-town</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="maplibre/maplibre-gl.css">
@@ -38,8 +38,8 @@ nav a{padding:6px 16px;border-radius:40px;text-decoration:none;font-weight:530;c
 nav [aria-current]{background:#1c2327;color:#fff}
 aside{position:fixed;z-index:2;left:var(--gap);top:calc(max(16px,env(safe-area-inset-top)) + 54px);bottom:max(16px,env(safe-area-inset-bottom));width:340px;display:flex;flex-direction:column;gap:10px;pointer-events:none}
 aside>*{pointer-events:auto;background:#fffffff2;border-radius:16px;box-shadow:var(--shadow)}
-form{padding:12px;display:grid;gap:8px}
-input,select{width:100%;height:40px;border-radius:10px;border:1px solid #15252d22;background:#fff;padding:0 12px;font-size:16px}
+form{padding:12px;display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+input,select{min-width:0;width:100%;height:40px;border-radius:10px;border:1px solid #15252d22;background:#fff;padding:0 12px;font-size:16px}
 #count{color:var(--soft);font-size:12.5px;padding:0 2px}
 #list{list-style:none;margin:0;padding:6px;overflow:auto;min-height:0}
 #list button{width:100%;text-align:left;padding:9px 10px;border-radius:10px;display:grid;grid-template-columns:1fr auto;gap:0 10px}
@@ -66,7 +66,7 @@ dd{margin:0;font-weight:600;font-size:16px}
  [data-scene=on] .brand{background:#fffd;border-radius:40px;padding:5px 12px;box-shadow:var(--shadow)}
  header{right:var(--gap);width:auto}
  aside{top:auto;right:var(--gap);width:auto;bottom:calc(30px + env(safe-area-inset-bottom));max-height:52%;gap:8px}
- form{grid-template-columns:1fr 1fr}
+ form{grid-template-columns:repeat(2,minmax(0,1fr))}
  #count{grid-column:1/-1}
  #list{max-height:21vh}
  #site{max-height:none}
@@ -93,8 +93,8 @@ dd{margin:0;font-weight:600;font-size:16px}
     <h1></h1><div class="meta"></div><dl></dl><div class="meta" id="note"></div><div class="links"></div>
   </section>
   <form role="search">
-    <input id="search" type="search" placeholder="Search sites" aria-label="Search sites" autocomplete="off">
-    <select id="region" aria-label="Country"><option value="">All of Europe</option></select>
+    <input id="search" type="search" placeholder="Search city, country or site" aria-label="Search sites" autocomplete="off">
+    <select id="region" aria-label="Country or region"><option value="">Worldwide</option></select>
     <div id="count" role="status">Loading sites…</div>
   </form>
   <ul id="list" hidden></ul>

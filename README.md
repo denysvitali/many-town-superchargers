@@ -1,10 +1,25 @@
 # many-town-superchargers
 
-A European discovery index and an offline rendering experiment at Arbedo-Castione. [Initial country report](coverage.md) · [Source and reuse registry](sources.json)
+A worldwide Supercharger map with an offline rendering experiment at Arbedo-Castione. [Initial country report](coverage.md) · [Source and reuse registry](sources.json)
 
-The first import found **1,815 open** locations across 32 countries, plus 12 expanding and three temporarily closed. The full 2,455 records include voting candidates and closed sites. Arbedo has a full native scene. The [Find Us compiler](#find-us-3d-pipeline) also builds local 3D post layouts in batches. Explore the mapped sites and both cars at [denysvitali.github.io/many-town-superchargers](https://denysvitali.github.io/many-town-superchargers/).
+The first European inventory import found **1,815 open** locations across 32 countries, plus 12 expanding and three temporarily closed. The full 2,455 records include voting candidates and closed sites. Arbedo has a full native scene. The [Find Us compiler](#find-us-3d-pipeline) also builds local 3D post layouts in batches. Explore the mapped sites and both cars at [denysvitali.github.io/many-town-superchargers](https://denysvitali.github.io/many-town-superchargers/).
 
-## Build the index
+## Worldwide maps
+
+[Open the public map](https://denysvitali.github.io/many-town-superchargers/). Search by name or address, filter by region and select a cluster to zoom. Locations remain visible when stall counts, parking geometry or post positions are missing. The public map uses OSM only. Geofabrik extract polygons provide approximate region labels, including combined regions and some overlapping border areas.
+
+For a larger private inventory, run the following from the repository root with Rust, curl and Node 22.
+
+```sh
+mkdir -p out
+curl -fsSL https://supercharge.info/service/supercharge/allSites -o out/world-feed.json
+npm ci --prefix studio --ignore-scripts --no-audit --no-fund
+cargo run --locked --bin world -- out/world-feed.json
+```
+
+Open `out/world/index.html` directly in a WebGL 2 browser. It embeds the open and expanding station records and the map renderer. The OpenFreeMap basemap needs internet access. The snapshot has no live occupancy or inferred geometry. Keep the entire directory and source feed local. Never copy them into Pages or release artifacts.
+
+## Build the European index
 
 Use current stable Rust, Python 3.11 or 3.12, Bash and curl.
 
@@ -15,7 +30,7 @@ python -m pip install -r requirements.txt
 scripts/update.sh
 ```
 
-The first run downloads the [Supercharge.info feed](https://supercharge.info/service/supercharge/allSites) and one bounded [OSM extract](https://www.openstreetmap.org/way/1323418861). To repeat offline, supply `SITES=out/sites.json EXTRACT=out/reference.osm scripts/update.sh`. The reference input is XML. For wider processing, feed regional PBF subsets to `scripts/layout.py` directly. No Overpass requests.
+The first run downloads the [Supercharge.info feed](https://supercharge.info/service/supercharge/allSites) and one bounded [OSM extract](https://www.openstreetmap.org/way/1323418861). To repeat offline, supply `SITES=out/sites.json EXTRACT=out/reference.osm scripts/update.sh`. The reference input is XML. For wider processing, feed regional PBF subsets to `scripts/layout.py` directly. This regional extraction needs no Overpass requests.
 
 * `out/inventory.json` contains versioned records sorted by provider ID. Latitude precedes longitude in signed 10⁻⁷ degrees. Search positions and counts never create geometry. Mixed generations, accessibility counts and trailer counts stay at site scope.
 * `out/coverage.md`, `coverage.svg` and `updated.txt` give the country totals, geographic distribution in a European viewport and UTC refresh time. A missing country in the feed has zero imported records. The SVG clips outlying locations.
@@ -24,7 +39,7 @@ The first run downloads the [Supercharge.info feed](https://supercharge.info/ser
 
 Keep the feed, derived inventory, point map and per-site deltas local. No redistribution grant was established for allSites. GitHub Actions runs checks on main and PRs, refreshes on Tuesdays, prints aggregate counts, and packages the separate OSM layout and sources with SHA-256 checksums. Scheduled builds also compile and validate the reference store. Manual runs exercise the renderers. Only the OSM explorer is published automatically.
 
-## European layout survey
+## Layout survey
 
 Use the project skill `$survey-superchargers` for aerial and forum review. With the Python environment above and Node 22, run from the repository root.
 
@@ -104,7 +119,7 @@ Read `out/regional.md` alongside the inventory. The regional audit counts observ
 
 ## Public explorer
 
-The [Pages workflow](.github/workflows/pages.yml) publishes a map of the Supercharger sites found in OSM and the vehicle studio. It runs after each regional extraction and when the scripts or studio change. The site list holds OSM data only and is offered under ODbL as `sites.json`. The Supercharge.info inventory stays out, so the counts differ from the coverage report. Stations mapped twice are merged, nearby posts attach to their station, and other networks with a Tesla plug are dropped.
+The [Pages workflow](.github/workflows/pages.yml) publishes a map of the Supercharger sites found in OSM and the vehicle studio. It runs weekly, after regional extraction and when the scripts or studio change. A single worldwide Overpass query supplies station nodes, way and relation centres and individually mapped charge points. Existing regional detail takes precedence when merging. The build rejects partial responses and unexpectedly small snapshots. For offline builds pass saved JSON responses with `--overpass FILE --regions FILE` to `scripts/world.py`. The site list holds OSM data only and is offered under ODbL as `sites.json`. The Supercharge.info inventory stays out, so the counts differ from the coverage report. Stations mapped twice are merged, nearby posts attach to their station, and other networks with a Tesla plug are dropped.
 
 Sites without mapped posts open on the map with the station pin and any mapped boundary and charging spaces. The explorer never creates positions from a stall count. Sites marked **3D** open in an orbit view. Choose **Show map** to see the same posts and bays from above.
 
@@ -116,7 +131,8 @@ After building the studio as described below, preview it with some regional extr
 
 ```sh
 python scripts/chargers.py
-python scripts/explorer.py out/osm-public/points/*.json
+python scripts/explorer.py out/osm-public/points/*.json --output out/regions.json
+python scripts/world.py out/regions.json
 npm run site --prefix studio
 python -m http.server --directory out/site
 ```

@@ -1,0 +1,45 @@
+import unittest
+
+from world import extract, merge
+
+
+def snapshot(*elements):
+    return {"osm3s": {"copyright": "www.openstreetmap.org", "timestamp_osm_base": "2027-01-01"},
+            "elements": list(elements)}
+
+
+def station(key, x, **extra):
+    return {"id": key, "type": "node", "lat": -1, "lon": x, "tags": {
+        "amenity": "charging_station", "brand": "Tesla Supercharger", **extra}}
+
+
+class WorldTest(unittest.TestCase):
+    def test_public_merge_preserves_geometry_and_separate_sites(self):
+        original = {"id": "way/1", "at": [-1, 1], "posts": [[-1, 1, 90]], "region": "A"}
+        doc = {"license": "ODbL-1.0", "attribution": "OpenStreetMap contributors",
+               "updated": "2026-12-31", "sites": [original]}
+        data = snapshot(station(2, 1.00001), station(3, 1.5, branch="Downtown"))
+        index = {"features": [{"properties": {"name": "Test", "iso3166-1:alpha2": ["XX"]},
+                              "geometry": {"type": "Polygon",
+                                           "coordinates": [[[1, -2], [2, -2], [2, 0], [1, 0], [1, -2]]]}}]}
+        other, same = merge(doc, data, index)["sites"]
+        self.assertEqual(same, original)
+        self.assertEqual((other["region"], other["countryCode"]), ("Test", "XX"))
+        self.assertIn("Downtown", other["name"])
+        self.assertNotIn("posts", other)
+        with self.assertRaises(ValueError):
+            merge(doc | {"license": "private"}, data, index)
+
+    def test_reject_partial_response(self):
+        with self.assertRaises(ValueError):
+            extract(snapshot() | {"remark": "runtime error"})
+
+    def test_global_tags_and_missing_center(self):
+        found, _ = extract(snapshot(
+            station(1, 0, name="特斯拉超级充电站", brand="特斯拉"),
+            station(2, 1, name="特斯拉目的地充电站"),
+            station(3, 2, brand="Other", **{"socket:tesla_supercharger": "2"}),
+            {"type": "relation", "id": 4, "tags": station(4, 0)["tags"]},
+            {"type": "way", "id": 5, "tags": station(5, 3)["tags"], "center": {"lat": -1, "lon": 3}},
+        ))
+        self.assertEqual({s["id"] for s in found}, {"node/1", "way/5"})

@@ -7,6 +7,8 @@ on:
     workflows: [Regional OSM]
     types: [completed]
     branches: [main]
+  schedule:
+    - cron: '23 6 * * 4'
   workflow_dispatch:
 permissions:
   actions: read
@@ -34,7 +36,8 @@ jobs:
           gh run download "$run" --name "osm-points-v1-$run" --dir out/points
           rm out/points/sources.json
           pip install -r requirements.txt
-          python scripts/explorer.py out/points/*.json
+          python scripts/explorer.py out/points/*.json --output out/regions.json
+          python scripts/world.py out/regions.json
           python scripts/chargers.py
           python scripts/vehicles.py
           npm ci --prefix studio --ignore-scripts --no-audit --no-fund

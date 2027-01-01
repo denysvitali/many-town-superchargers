@@ -53,6 +53,7 @@ fn select<'a>(doc: &'a V, query: &str) -> Result<Vec<&'a V>> {
             let id = s["id"].as_str().ok_or("missing OSM ID")?;
             if term == "all"
                 || term == id
+                || s["countryCode"] == term
                 || (term == "IE" && s["region"] == "Ireland & Northern Ireland")
                 || countries.get(term) == Some(&s["region"])
             {
