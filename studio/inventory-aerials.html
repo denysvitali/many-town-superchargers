@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unmatched inventory · Aerial review</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:1rem;max-width:1480px;background:#121b20;color:#f4f7fa;font:16px/1.45 system-ui}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(315px,29%);gap:1.5rem}
+header,nav{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:1rem}
+h1,h2{font-size:1.15rem;margin:0}h2{margin-top:1rem}p{margin:.6rem 0}small,figcaption,#stats{color:#b5c6ce}
+button,textarea,input,select{font:inherit;color:inherit;border:1px solid #495d66;background:#1a2930;border-radius:.35rem;padding:.45rem .7rem}
+button{cursor:pointer}button:disabled{color:#8797a1;cursor:auto}select,textarea,#search{width:100%}textarea{display:block;margin:.5rem 0 1rem;min-height:11rem}
+figure{margin:0}img{display:block;max-width:100%;max-height:85vh;margin:auto}img[hidden]{display:none}
+figcaption{margin-top:.6rem}#warning{color:#ffd080}#empty{min-height:15rem;padding:2rem;background:#19252b}
+@media(max-width:800px){main{display:flex;flex-direction:column-reverse;gap:1rem}textarea{min-height:6rem}}
+</style>
+<header><h1>Unmatched inventory</h1><span id="stats"></span><small>Supercharge.info · Local review only</small></header>
+<main>
+<figure><img id="photo" alt="North-up aerial photograph of the area around this inventory entry" hidden>
+<div id="empty"></div><figcaption id="credit"></figcaption></figure>
+<aside>
+<nav><input type="search" id="search" placeholder="Name, country, provider or ID" aria-label="Filter records">
+<label><input type="checkbox" id="loaded" checked> With aerials</label>
+<button id="previous" aria-label="Previous">←</button><button id="next" aria-label="Next">→</button></nav>
+<select id="record" aria-label="Inventory station"></select>
+<section id="info">
+<h2 id="name"></h2><small id="facts"></small>
+<p id="warning"></p>
+<p>Check the host, roads, acquisition date and ground photos. The frame centre is an inventory reference. It cannot establish a post location or identify an OSM object.</p>
+<label>Dated observations<textarea id="note" required placeholder="Record the image date or uncertainty, the visible property and any conflicting evidence."></textarea></label>
+<button id="save">Export aerial review</button>
+<p><small>Keep the exported file under inventory-aerials/reviews. This review supplies no 3D geometry.</small></p>
+</section></aside>
+</main>
+<script>
+'use strict';
+const {sites,metres}=__DATA__;
+const $=id=>document.getElementById(id);
+const drafts=new Map(), cached=sites.filter(s=>s.image);
+let filtered=[], current;
+$('stats').textContent=cached.length+' aerials · '+cached.filter(s=>s.note).length+' reviewed · '+sites.length+' records';
+$('loaded').checked=cached.length>0;
+function show(){
+    const s=current=filtered[$('record').selectedIndex];
+    $('info').hidden=!s;
+    $('photo').hidden=!s?.image;
+    $('photo').removeAttribute('src');
+    $('empty').hidden=!!s?.image;
+    $('empty').textContent=s?.flag??'No matching record';
+    $('credit').textContent='';
+    $('previous').disabled=$('next').disabled=filtered.length<2;
+    if(!s)return;
+    $('name').textContent=s.name;
+    $('facts').textContent=[s.country,'#'+s.id,s.status,s.stalls+' listed',s.opened].filter(Boolean).join(' · ');
+    $('warning').textContent=[s.flag,s.image?.visualOnly?'Visual comparison only':''].filter(Boolean).join(' · ');
+    $('note').value=drafts.get(s.id)??s.note??'';
+    $('note').disabled=$('save').disabled=!s.image;
+    if(s.image){
+        $('photo').src=s.image.file;
+        $('credit').textContent=['North up',metres+' m square',s.image.attribution,s.image.date].join(' · ');
+    }else $('credit').textContent=s.provider??'';
+}
+function filter(){
+    const q=$('search').value.trim().toLowerCase();
+    filtered=($('loaded').checked?cached:sites).filter(s=>[s.id,s.name,s.country,s.provider].join(' ').toLowerCase().includes(q));
+    $('record').replaceChildren(...filtered.map(s=>new Option(s.country+' · '+s.name+' · '+s.id)));
+    show();
+}
+$('record').onchange=show;
+$('search').oninput=$('loaded').onchange=filter;
+for(const id of ['previous','next'])$(id).onclick=()=>{
+    $('record').selectedIndex=($('record').selectedIndex+(id==='next'?1:-1)+filtered.length)%filtered.length;
+    show();
+};
+$('note').oninput=()=>drafts.set(current.id,$('note').value);
+$('save').onclick=()=>{
+    const note=$('note').value.trim();
+    if(!current?.image||!note)return;
+    const {id,fingerprint}=current, a=document.createElement('a');
+    a.download=id+'.json';
+    a.href=URL.createObjectURL(new Blob([JSON.stringify({id,fingerprint,note},null,2)],{type:'application/json'}));
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+filter();
+</script></html>

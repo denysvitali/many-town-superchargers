@@ -8,9 +8,9 @@ The 2027-01-01 snapshot covers 1,857 open and 12 expanding sites. It uses the Su
 
 | Scope | Active | Matched to OSM | Single type and count | Count-matched OSM layout | Approximate trace | Fully verified |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Europe | 1,869 | 1,364 | 1,261 | 113 | 144 | 0 |
+| Europe | 1,869 | 1,364 | 1,261 | 113 | 146 | 0 |
 | Austria | 56 | 39 | 39 | 5 | 3 | 0 |
-| Belgium | 27 | 18 | 13 | 1 | 3 | 0 |
+| Belgium | 27 | 18 | 13 | 1 | 5 | 0 |
 | Bulgaria | 3 | 3 | 3 | 0 | 0 | 0 |
 | Croatia | 17 | 11 | 11 | 0 | 0 | 0 |
 | Czech Republic | 12 | 12 | 12 | 2 | 0 | 0 |
@@ -50,24 +50,28 @@ The 19:29 UTC public OSM snapshot contains 6,082 map records worldwide against 9
 
 Tesla links and [station conversions](validation/hardware.md#checking-former-station-nodes) raised the European match total from the original 1,139 to 1,358. Of 226 candidate ways, 198 have conversion evidence and 196 could use it after checking competing claims. The [explicit station references](validation/hardware.md#matching-explicit-station-references) add six matches. Four French areas have both an operator ID and the same OSM edit replacing a former station node. Two UK outlines carry explicit Supercharge.info references. Faversham remains on hold at 16 reported versus 15 listed.
 
-### Combined private review · 20:04 UTC
+### Combined private review · 20:17 UTC
 
-The eleventh survey combines 350 source batches. All 1,825 European OSM records have current reviews, with no stale entries and 1,163 registered aerials. Every active inventory entry has an observation in the private queue. All 178 missing identifiers and 18 ambiguous matches have separate inventory notes. The atlas shows each OSM candidate for the 18 ambiguous and 309 conflicting links.
+The twelfth survey (`europe-12`) combines 350 source batches. All 1,825 European OSM records have current reviews, with no stale entries and 1,163 registered aerials. Every active inventory entry has an observation in the private queue. All 178 missing identifiers and 18 ambiguous matches have separate inventory notes. The atlas shows each OSM candidate for the 18 ambiguous and 309 conflicting links.
 
-There are 292 previews, up from 273 at 19:05. The 113 count-matched OSM layouts cover 1,398 posts. The 154 approximate traces cover 1,808 posts. Of these, 144 traces representing 1,621 posts link to an active inventory site without audit issues. The private atlas links 255 previews, including 142 traces. It excludes mixed hardware and disputes from model assignments.
+There are 294 previews, up from 292 at 20:04. The 113 count-matched OSM layouts cover 1,398 posts. The 156 approximate traces cover 1,836 posts. Of these, 146 traces representing 1,649 posts link to an active inventory site without audit issues. The private atlas links 257 previews, including 144 traces. It excludes mixed hardware and disputes from model assignments.
 
-The new traces cover seven sites in Germany, six in Denmark, five in Italy, two in Finland and two in Spain. All 46 Danish and 46 of 47 Finnish OSM records now have aerial comparisons. The Finnish exception is physically in Sweden. The available Icelandic mosaic covered one of 16 OSM records, a closed location. Aerials vary in age and can predate construction.
+Charleroi and Liège add 28 traced positions. Liège has a conflicting report of 12 versus 16 and needs a fresh count. Billund, Esbjerg and eight Portuguese sites have updated photo or parking evidence. All 46 Danish and 46 of 47 Finnish OSM records now have aerial comparisons. The Finnish exception is physically in Sweden. The available Icelandic mosaic covered one of 16 OSM records, a closed location. Aerials vary in age and can predate construction.
 
 Vejle and Struer have separate private layouts for 36 V4 chargers. Their OSM counts agree, but the Vejle distribution across banks and the position of Struer’s eastern bank disagree with the imagery. Preserve the OSM overlay for comparison. Kaufering is on hold because the mapped row crosses tree islands.
 
 Eight traces covering 151 posts are in dispute because mapped post lists are short. These are Bielefeld, Soetebier, Leer, Kolding, Egerkingen, Pratteln, Dijon and Laxou. Two other traces covering 36 posts lack a clean identity or count match.
 
-No layout passed the 25 cm test. Of the 292 previews, 138 lack complete bay geometry and 154 await independent measurements. Fifty-five traces have post positions only.
+No layout passed the 25 cm test. Of the 294 previews, 138 lack complete bay geometry and 156 await independent measurements. Fifty-five traces have post positions only.
+
+### Unmatched inventory aerials
+
+The separate [inventory review](README.md#aerials-for-unmatched-inventory-records) in `out/surveys/missing-12/inventory-aerials` lists all 178 European records with no identifier candidate. Of 73 cached aerials, 48 have dated observations and 25 await review. Five Icelandic entries need a coverage check and 100 entries lack a configured source. These frames add no OSM matches or 3D layouts.
 
 ## Next work
 
 1. Reconcile 505 active sites without a clean OSM match. Of these, 178 have no identifier candidate, 18 are ambiguous and 309 need conflict review. Check specific station references, historical moves and disagreements between the OSM and inventory counts.
-2. Check permitted aerials at inventory entries without OSM identifiers. Seek current street photos and as-built layouts for unresolved banks and new sites. Keep the underground garage at Luxembourg and the replacements at Vierumäki in the queue. The Italian aerial gaps are Parma North and two sites each in Basilicata and Calabria.
+2. Review the remaining 25 inventory aerials and check the five Icelandic entries against the flight index. Seek current street photos and as-built layouts for unresolved banks and new sites. Keep the underground garage at Luxembourg and the replacements at Vierumäki in the queue. The Italian aerial gaps are Parma North and two sites each in Basilicata and Calabria.
 3. Verify each site’s equipment, mounting, full parking layout and surroundings from overhead and eye level. Apply each reusable fix across Europe and rerun affected sites.
 4. Start the worldwide reconstruction campaign once Europe meets the completion criteria.
 

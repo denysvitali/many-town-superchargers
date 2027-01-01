@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import math
 import re
 import subprocess
 from collections import Counter
@@ -57,9 +58,29 @@ def assign(sites, boundaries, country="Germany"):
     return states
 
 
+def inventory_locations(feed, country):
+    """Only locate the regional imagery provider, without creating map objects."""
+    if not isinstance(feed, list):
+        raise ValueError("expected allSites array")
+    seen = set()
+    for record in feed:
+        if record["status"] not in ("OPEN", "EXPANDING") or record["address"]["country"] != country:
+            continue
+        key = record["id"]
+        gps = record["gps"]
+        point = [gps["latitude"], gps["longitude"]]
+        if (type(key) is not int or key <= 0 or key in seen
+                or any(type(x) not in (int, float) or not math.isfinite(x) or abs(x) > limit
+                       for x, limit in zip(point, (85, 180)))):
+            raise ValueError("invalid inventory ID or GPS")
+        seen.add(key)
+        yield dict(id=str(key), region=country, at=point)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("map", type=Path)
+    parser.add_argument("--inventory", action="store_true", help="index a private allSites feed by inventory ID")
     parser.add_argument("--country", choices=("Germany", "Italy"), default="Germany")
     parser.add_argument("--fetch", action="store_true", help="refresh the public state boundaries")
     args = parser.parse_args()
@@ -72,9 +93,9 @@ def main():
                                     "--max-filesize", "65000000", source["url"]])
            if args.fetch else path.read_bytes())
     data = json.loads(geo)
-    osm = args.map.read_bytes()
-    doc = json.loads(osm)
-    if doc.get("license") != "ODbL-1.0":
+    raw = args.map.read_bytes()
+    doc = json.loads(raw)
+    if not args.inventory and (not isinstance(doc, dict) or doc.get("license") != "ODbL-1.0"):
         raise ValueError("expected OSM map")
     features = [f["properties"] for f in data["features"]]
     if country == "Germany":
@@ -85,17 +106,18 @@ def main():
     elif (len(features) != 110 or len({f["prov_uts_code"] for f in features}) != 110
           or len({f["reg_iso_3166_2"] for f in features}) != 20):
         raise ValueError("expected complete 2026 Italian province layer")
-    states = assign(doc["sites"], data, country)
+    states = assign(inventory_locations(doc, country) if args.inventory else doc["sites"], data, country)
     if not any(states.values()):
         raise ValueError("no matching state boundaries")
     if args.fetch:
         path.write_bytes(geo)
-    digest = hashlib.sha256(osm).hexdigest()
-    result = dict(distribution="local only", mapSha256=digest, states=states, source=source,
+    digest = hashlib.sha256(raw).hexdigest()
+    result = dict(distribution="local only", states=states, source=source,
                   geometrySha256=hashlib.sha256(geo).hexdigest())
+    result["feedSha256" if args.inventory else "mapSha256"] = digest
     suffix = "" if country == "Germany" else "-it"
     (CACHE / (digest + suffix + ".json")).write_text(json.dumps(result, indent=2) + "\n")
-    print(country, len(states), "OSM sites", dict(Counter(states.values())))
+    print(country, len(states), "inventory records" if args.inventory else "OSM sites", dict(Counter(states.values())))
 
 
 if __name__ == "__main__":

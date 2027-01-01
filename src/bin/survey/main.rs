@@ -2,6 +2,7 @@
 mod aerial;
 mod context;
 mod hardware;
+mod inventory;
 mod markings;
 mod precision;
 mod profile;
@@ -419,13 +420,35 @@ fn inspect(
     result["flags"] = json!(flags);
     Ok(result)
 }
+fn coverage(digest: &str, field: &str) -> Result<V> {
+    let mut states = json!({});
+    for (country, suffix, layer) in [("Germany", "", "VG250_LAN"), ("Italy", "-it", "IT_UTS")] {
+        let boundaries = Path::new("out/surveys/coverage").join(format!("{digest}{suffix}.json"));
+        if !boundaries.try_exists()? {
+            continue;
+        }
+        let mut coverage = read(&boundaries)?;
+        if coverage[field] != digest
+            || coverage["distribution"] != "local only"
+            || coverage["source"]["regions"] != layer
+            || coverage["source"]["coverage"] != country
+            || !coverage["states"].is_object()
+        {
+            return Err("invalid aerial provider coverage index".into());
+        }
+        states[country] = coverage["states"].take();
+    }
+    Ok(states)
+}
+
 fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
-    let usage = "usage: survey SITES.json BATCH pilot|all|CC,CC|node/ID,way/ID [--fetch N] [--context N] [--hardware-audit FILE] [--require-cm 1..100]\n       survey SITES.json BATCH all --hardware-only allSites.json [--conversions FILE]";
+    let usage = "usage: survey SITES.json BATCH pilot|all|CC,CC|node/ID,way/ID [--fetch N] [--context N] [--hardware-audit FILE] [--require-cm 1..100]\n       survey SITES.json BATCH all --hardware-only allSites.json [--conversions FILE]\n       survey SITES.json BATCH all|ID,ID --inventory-images allSites.json --hardware-audit FILE [--fetch N]";
     if args.len() < 3 || (args.len() - 3) % 2 != 0 {
         return Err(usage.into());
     }
     let mut inventory = None;
+    let mut images = None;
     let mut audit = None;
     let mut history = None;
     let mut fetch = None;
@@ -437,6 +460,7 @@ fn main() -> Result<()> {
                 inventory = Some(Path::new(&pair[1]))
             }
             "--hardware-audit" if audit.is_none() => audit = Some(Path::new(&pair[1])),
+            "--inventory-images" if images.is_none() => images = Some(Path::new(&pair[1])),
             "--conversions" if history.is_none() => history = Some(Path::new(&pair[1])),
             "--fetch" if fetch.is_none() => fetch = Some(pair[1].parse()?),
             "--context" if neighbourhood.is_none() => {
@@ -466,6 +490,13 @@ fn main() -> Result<()> {
         return Err("invalid batch name".into());
     }
     let dir = Path::new("out/surveys").join(batch);
+    if let Some(feed) = images {
+        if inventory.is_some() || history.is_some() || neighbourhood.is_some() || strict.is_some() {
+            return Err(usage.into());
+        }
+        let report = hardware::report(audit.ok_or(usage)?, &fs::read(&args[0])?)?;
+        return inventory::review(feed, &dir, &args[2], &report, &mut budget);
+    }
     if let Some(feed) = inventory {
         if audit.is_some() || fetch.is_some() || neighbourhood.is_some() || strict.is_some() {
             return Err(usage.into());
@@ -484,23 +515,7 @@ fn main() -> Result<()> {
     }
     let raw = fs::read(&args[0])?;
     let map_hash = hash(&raw);
-    let mut states = json!({});
-    for (country, suffix, layer) in [("Germany", "", "VG250_LAN"), ("Italy", "-it", "IT_UTS")] {
-        let boundaries = Path::new("out/surveys/coverage").join(format!("{map_hash}{suffix}.json"));
-        if !boundaries.try_exists()? {
-            continue;
-        }
-        let mut coverage = read(&boundaries)?;
-        if coverage["mapSha256"] != map_hash
-            || coverage["distribution"] != "local only"
-            || coverage["source"]["regions"] != layer
-            || coverage["source"]["coverage"] != country
-            || !coverage["states"].is_object()
-        {
-            return Err("invalid aerial provider coverage index".into());
-        }
-        states[country] = coverage["states"].take();
-    }
+    let states = coverage(&map_hash, "mapSha256")?;
     let doc: V = serde_json::from_slice(&raw)?;
     let audit = audit.map(|path| hardware::index(path, &raw)).transpose()?;
     let selection = select(&doc, &args[2])?;

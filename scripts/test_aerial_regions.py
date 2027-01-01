@@ -2,7 +2,7 @@ import unittest
 
 from shapely.geometry import box, mapping
 
-from aerial_regions import assign
+from aerial_regions import assign, inventory_locations
 
 
 def area(code, west, east, kind=4):
@@ -11,6 +11,17 @@ def area(code, west, east, kind=4):
 
 
 class AerialRegions(unittest.TestCase):
+    def test_inventory_boundaries_have_separate_numeric_keys_and_only_active_sites(self):
+        record = dict(id=7, status="EXPANDING", address=dict(country="Germany"),
+                      gps=dict(latitude=50.5, longitude=8.5))
+        feed = [record, dict(record, status="CLOSED"), dict(record, address=dict(country="Italy"))]
+        self.assertEqual(assign(inventory_locations(feed, "Germany"), dict(features=[area("HE", 8, 9)])),
+                         {"7": "DE-HE"})
+        for bad in [dict(sites=[]), [record, record], [dict(record, id="way/7")],
+                    [dict(record, gps=dict(latitude=True, longitude=9))]]:
+            with self.assertRaises(ValueError):
+                list(inventory_locations(bad, "Germany"))
+
     def test_italian_province_services_take_precedence_in_trentino_alto_adige(self):
         features = [
             dict(properties=dict(reg_iso_3166_2=region, prov_iso_3166_2=province),

@@ -43,6 +43,21 @@ For observations without a confirmed OSM match, save `inventory/<numeric-id>.jso
 
 When identifiers compete or counts disagree, the private atlas lists each candidate OSM object separately with its own review and audit issues. Use the object link to investigate the conflict. These notes cannot supply a model or a preview.
 
+### Aerials for unmatched inventory records
+
+After building the private atlas, review European entries with no identifier candidate in the worldwide audit. Use the same map and feed snapshots. If the German and Italian boundary files are missing, add `--fetch` to the first two commands to cache them.
+
+```sh
+python scripts/aerial_regions.py --inventory out/world-feed.json
+python scripts/aerial_regions.py --inventory out/world-feed.json --country Italy
+cargo run --release --locked --bin survey -- out/site/sites.json missing-01 all \
+  --inventory-images out/world-feed.json --hardware-audit out/surveys/worldwide/hardware.json
+```
+
+Open `out/surveys/missing-01/inventory-aerials/index.html` locally. The default run is offline. Replace `all` with comma-separated numeric inventory IDs and append `--fetch 3` to request up to three uncached aerials. Each run lists all eligible entries and retains earlier images. Check provider limits and acquisition dates before interpreting a frame.
+
+Save each exported review under `inventory-aerials/reviews/<id>.json` and rerun offline. The review fingerprint binds the feed, inventory ID and image bytes. These observations stay separate from the combined survey and private atlas. An inventory pin centres the 120 m frame only. It supplies no OSM association, post position or 3D scene.
+
 ## Build the European index
 
 Use current stable Rust, Python 3.11 or 3.12, Bash and curl.

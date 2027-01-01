@@ -417,9 +417,8 @@ pub(super) fn run(map: &Path, feed: &Path, dir: &Path, history: Option<&Path>) -
     Ok(())
 }
 
-/// Load a private, snapshot-bound report without changing the OSM document.
-pub(super) fn index(path: &Path, map: &[u8]) -> Result<BTreeMap<String, V>> {
-    let mut audit: V = serde_json::from_slice(&fs::read(path)?)?;
+pub(super) fn report(path: &Path, map: &[u8]) -> Result<V> {
+    let audit: V = serde_json::from_slice(&fs::read(path)?)?;
     if audit["mapSha256"] != hash(map)
         || audit["distribution"] != "local only"
         || audit["source"] != "Supercharge.info allSites"
@@ -430,6 +429,12 @@ pub(super) fn index(path: &Path, map: &[u8]) -> Result<BTreeMap<String, V>> {
     {
         return Err("hardware audit does not match survey inputs".into());
     }
+    Ok(audit)
+}
+
+/// Load a private, snapshot-bound report without changing the OSM document.
+pub(super) fn index(path: &Path, map: &[u8]) -> Result<BTreeMap<String, V>> {
+    let mut audit = report(path, map)?;
     let digest = audit["feedSha256"].clone();
     let mut rows = BTreeMap::new();
     for mut row in audit["sites"]

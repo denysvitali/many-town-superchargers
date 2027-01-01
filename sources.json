@@ -181,6 +181,14 @@
     "survey":{"country":"Finland","bounds":[19.08,59.52,31.59,70.14],"kind":"wms","version":"1.1.1","layer":"ortokuva"}
   },
   {
+    "provider":"Klimadatastyrelsen · Skråfoto","url":"https://skraafoto.dataforsyningen.dk/",
+    "terms":"https://dataforsyningen.dk/data/skrfoto",
+    "license":"Dataforsyningen terms for free geographical data",
+    "attribution":"Klimadatastyrelsen, Skråfoto via Dataforsyningen, DMI Kort og Grunddata, individual flight dates",
+    "redistribution":"blocked in survey workflow","derivatives":"no assets",
+    "coverage":"Denmark","frequency":"individual acquisitions","use":"metadata only, viewer redirects to DMI account login"
+  },
+  {
     "provider":"GeoDanmark · Ortofoto forår via Septima",
     "url":"https://osmtools.septima.dk/mapproxy/service",
     "license":"GeoDanmark CC BY 4.0, Septima service for private and evaluation use only",
@@ -585,6 +593,30 @@
     "coverage":"Arbedo-Castione","frequency":"unspecified","use":"capacity cross-check"
   },
   {
+    "provider":"BlogTesla forum","url":"https://www.blogtesla.fr/forum/",
+    "license":"individual photo rights unverified","attribution":"BlogTesla and original contributors",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"Europe","frequency":"per post",
+    "use":"private comparison of public discussions and dated ground photographs only"
+  },
+  {
+    "provider":"LinkedIn public posts","url":"https://www.linkedin.com/posts/",
+    "license":"individual photo rights unverified","attribution":"Original authors and credited photographers",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"world","frequency":"per post",
+    "use":"manual private comparison of public posts only, no account, data collection or login-gated pages"
+  },
+  {
+    "provider":"I Blue","url":"https://www.iblue.be/",
+    "license":"individual rights unverified","attribution":"I Blue and credited authors",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"Belgium","frequency":"per article",
+    "use":"private comparison of public reports only"
+  },
+  {
+    "provider":"YouTube public descriptions","url":"https://www.youtube.com/watch",
+    "license":"individual rights unverified","attribution":"Original publishers",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"world","frequency":"per post",
+    "use":"dated public text as secondary evidence only, no media downloads"
+  },
+  {
     "provider":"YouTube Shorts","url":"https://www.youtube.com/shorts/","photoPrefix":"https://www.youtube.com/shorts/",
     "license":"rights retained by the original contributors","attribution":"named videographers and publication dates in private survey notes",
     "redistribution":"blocked","derivatives":"no assets","coverage":"world","frequency":"per publication",
@@ -694,9 +726,10 @@
   },
   {
     "provider":"Olha o Posto · O Carro Elétrico","url":"https://olhaoposto.ocarroeletrico.com/en/stations/",
+    "photoPrefix":"https://olhaoposto.ocarroeletrico.com/en/p/",
     "license":"mixed provider and contributor terms","attribution":"Olha o Posto, original publishers and credited photographers",
     "redistribution":"blocked","derivatives":"no assets","coverage":"Portugal","frequency":"per listing",
-    "use":"private address and ground photo comparison only"
+    "use":"private address comparison and dated individual ground photo pages only, check each credit and licence"
   },
   {
     "provider":"Powerchoice","url":"https://powerchoice.es/portfolio/",
