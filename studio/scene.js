@@ -441,9 +441,16 @@ export class SiteScene {
         const posts = (site.posts ?? []).map(([lat, lon, turn]) => ({ at: local([lat, lon]), turn }));
         const bays = (site.bays ?? []).map(b => b.map(local));
         this.posts = posts;
-        this.bayCentre = new T.Box2().setFromPoints(bays.flat()).getCenter(new T.Vector2());
         this.area = (surroundings.frame ?? []).map(local);
         this.facing = ahead(posts[0]?.turn ?? 0);
+        // Frame paired slabs from the open part of the bays. The cable face
+        // determines the model rotation independently of the camera.
+        if (site.pairs && bays.length) {
+            const centre = new T.Box2().setFromPoints(bays.flat()).getCenter(new T.Vector2());
+            const span = posts.map(q => q.at.dot(this.facing));
+            const middle = (Math.min(...span) + Math.max(...span)) / 2;
+            if (this.facing.dot(centre) < middle) this.facing.negate();
+        }
         const parking = (site.parkingLots ?? surroundings.parking ?? []).map(r => r.map(local));
         this.lay(site.outline?.map(local), bays, surroundings.roads.map(r => ({ ...r, line: r.line.map(local) })), parking);
         this.parkingMarks(surroundings,local);
@@ -731,13 +738,7 @@ export class SiteScene {
             this.camera.position.copy(this.overview.eye);
             this.controls.target.copy(this.overview.aim);
         } else {
-            const p = this.posts[0], f = ahead(p.turn);
-            if (this.site.pairs) {
-                // Look from the side with most room between the row and the lot edge.
-                const span = this.posts.map(q => q.at.dot(f));
-                const middle = (Math.min(...span) + Math.max(...span)) / 2;
-                if (f.dot(this.bayCentre) < middle) f.negate();
-            }
+            const p = this.posts[0], f = this.facing;
             const along = side(f);
             // Aim into the row from its end, allowing more distance on narrow screens.
             const offsets = this.posts.slice(1).map(q => q.at.clone().sub(p.at))
