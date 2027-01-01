@@ -37,7 +37,7 @@ def wordmark(m, place, width, height, pitch):
                 place((i - 2) * pitch + u * width, v * height)
                 for u, v in ((a, c), (b, c), (b, d), (a, d))
             ]
-            m.mesh("marker", corners, [(0, 1, 2, 3)])
+            m.mesh("wordmark", corners, [(0, 1, 2, 3)])
 
 
 def band(m, material, a, b):
@@ -146,7 +146,7 @@ def slab(m):
         for k in range(5):
             strip = [p for row in rows for p in row[k : k + 2]]
             faces = [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(40)]
-            m.mesh("enamel", strip, faces if side > 0 else [f[::-1] for f in faces])
+            m.mesh("enamel", strip, faces if side < 0 else [f[::-1] for f in faces])
 
         def face(u, v, side=side):
             s = u / 0.340
@@ -176,5 +176,5 @@ def export(dest):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=Path("out/site/posts"))
+    parser.add_argument("--output", type=Path, default=Path("out/site/models"))
     export(parser.parse_args().output)

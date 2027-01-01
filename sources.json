@@ -315,5 +315,23 @@
     "coverage":"studio lighting",
     "frequency":"fixed captures",
     "use":"off-line lighting tests only, no environment maps in GLBs"
+  },
+  {
+    "provider":"Poly Haven",
+    "url":"https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky",
+    "related_urls":[
+      "https://polyhaven.com/a/qwantani_dusk_2_puresky",
+      "https://polyhaven.com/a/asphalt_04",
+      "https://polyhaven.com/a/concrete_pavement",
+      "https://polyhaven.com/a/sparse_grass",
+      "https://polyhaven.com/license"
+    ],
+    "license":"CC0-1.0",
+    "attribution":"Skies and surface scans from Poly Haven",
+    "redistribution":"unrestricted under CC0",
+    "derivatives":"unrestricted under CC0",
+    "coverage":"generic skies, asphalt, paving and grass",
+    "frequency":"fixed captures",
+    "use":"public site scenes, fetched at build time by studio/assets.mjs with pinned checksums"
   }
 ]

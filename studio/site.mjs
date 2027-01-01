@@ -4,6 +4,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { fetchAssets } from './assets.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const dest = resolve(root, '../out/site');
@@ -15,10 +16,13 @@ mkdirSync(resolve(dest, 'cars'), { recursive: true });
 cpSync(resolve(root, 'explorer.html'), resolve(dest, 'index.html'));
 cpSync(resolve(root, 'explorer.js'), resolve(dest, 'explorer.js'));
 await build({
-    absWorkingDir: root, entryPoints: ['chargers.js'], outfile: resolve(dest, 'chargers.js'),
+    absWorkingDir: root, entryPoints: ['scene.js'], outfile: resolve(dest, 'scene.js'),
     format: 'esm', target: 'es2022', bundle: true, minify: true, legalComments: 'inline',
 });
-for (const post of ['hoop', 'slab']) assert(existsSync(resolve(dest, `posts/${post}.glb`)));
+for (const post of ['hoop', 'slab']) assert(existsSync(resolve(dest, `models/${post}.glb`)));
+for (const car of ['highland-white', 'model3'])
+    cpSync(resolve(root, `../out/vehicles/${car}.glb`), resolve(dest, `models/${car}.glb`));
+await fetchAssets(resolve(root, '../out/cache/polyhaven'), resolve(dest, 'scans'));
 const maplibre = resolve(root, 'node_modules/maplibre-gl');
 for (const file of ['maplibre-gl.mjs', 'maplibre-gl-shared.mjs', 'maplibre-gl-worker.mjs', 'maplibre-gl.css'])
     cpSync(resolve(maplibre, 'dist', file), resolve(dest, 'maplibre', file));

@@ -45,7 +45,9 @@ Read `out/regional.md` alongside the inventory. The regional audit counts observ
 
 The [Pages workflow](.github/workflows/pages.yml) publishes a map of the Supercharger sites found in OSM and the vehicle studio. It runs after each regional extraction and when the scripts or studio change. The site list holds OSM data only and is offered under ODbL as `sites.json`. The Supercharge.info inventory stays out, so the counts differ from the coverage report. Stations mapped twice are merged, nearby posts attach to their station, and other networks with a Tesla plug are dropped.
 
-Every site opens in 3D. Where OSM has individual posts they stand at their mapped positions and face the mapped bay, or square to their row without one. Other sites get a see-through row with the right number of posts in an assumed arrangement, along the station outline if there is one. OSM does not record the hardware generation, so posts look like V2/V3 unless the output exceeds 250 kW or we reviewed the site. `scripts/chargers.py` builds both posts. The V4 follows the dimensions of the native scene, and the V2/V3 proportions are estimated from photographs. The browser loads the background map from [OpenFreeMap](https://openfreemap.org/).
+Every site opens as a rendered scene, by day or at dusk. Where OSM has individual posts they stand at their mapped positions and face the mapped bay, or square to their row without one. Other sites get the right number of posts in an assumed arrangement, along the station outline if there is one, and are labelled as estimated. OSM does not record the hardware generation, so posts look like V2/V3 unless the output exceeds 250 kW or we reviewed the site. Buildings and roads come from the OpenFreeMap vector tiles. Paving, unmapped bays, facades, the tree line and parked cars are illustrative.
+
+`scripts/chargers.py` builds both posts. The V4 follows the dimensions of the native scene, and the V2/V3 proportions are estimated from photographs. `studio/assets.mjs` downloads the CC0 skies and surfaces from Poly Haven.
 
 After building the studio as described below, preview it with some regional extracts.
 

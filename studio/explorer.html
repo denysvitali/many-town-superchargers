@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:; img-src 'self' data: blob: https://tiles.openfreemap.org; connect-src 'self' https://tiles.openfreemap.org; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; worker-src 'self' blob:; img-src 'self' data: blob: https://tiles.openfreemap.org; connect-src 'self' blob: https://tiles.openfreemap.org; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Explore Tesla Supercharger sites across Europe from OpenStreetMap, and detailed 3D models of the Model 3 and Cybercab.">
 <title>Superchargers · many-town</title>
 <link rel="icon" href="data:,">
@@ -17,7 +17,20 @@ button{cursor:pointer;border:0;background:none}
 a{color:inherit}
 :focus-visible{outline:3px solid #3377b8;outline-offset:2px}
 [hidden]{display:none!important}
-#map{position:fixed;inset:0}
+#map,#scene{position:fixed;inset:0;width:100%;height:100%}
+#scene{opacity:0;pointer-events:none;transition:opacity .6s;touch-action:none;cursor:grab}
+#scene:active{cursor:grabbing}
+[data-scene=on] #scene{opacity:1;pointer-events:auto}
+[data-scene=on] #map{visibility:hidden}
+#loading{position:fixed;left:calc(50% + 180px);top:50%;transform:translate(-50%,-50%);padding:10px 18px;border-radius:40px;background:#fffe;box-shadow:var(--shadow);display:none}
+[data-scene=loading] #loading{display:block}
+#time{position:fixed;z-index:2;right:max(16px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));display:none;background:#fffd;border-radius:40px;padding:4px;box-shadow:var(--shadow)}
+[data-scene=on] #time{display:flex}
+#time button{padding:6px 16px;border-radius:40px;font-weight:530;color:var(--soft)}
+#time [aria-pressed=true]{background:#1c2327;color:#fff}
+#credit{position:fixed;z-index:2;right:16px;bottom:12px;font-size:11px;color:#fff;text-shadow:0 1px 3px #000c;display:none}
+[data-scene=on] #credit{display:block}
+#guess{display:inline-block;margin:10px 0 0;padding:3px 10px;border-radius:20px;background:#ffe3a8;color:#5b3d00;font-size:12px;font-weight:600}
 header{position:fixed;z-index:2;top:max(16px,env(safe-area-inset-top));left:var(--gap);width:340px;display:flex;align-items:center;justify-content:space-between}
 .brand{display:flex;align-items:center;gap:9px;font-size:18px;font-weight:650;letter-spacing:-.8px}
 .brand svg{width:33px;height:26px;fill:none;stroke:currentColor;stroke-width:3.3}
@@ -45,7 +58,12 @@ dd{margin:0;font-weight:600;font-size:16px}
 .links{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:13px}
 #message{margin:0;padding:14px 16px}
 .maplibregl-ctrl-attrib{font-size:11px}
+@media(prefers-reduced-motion:reduce){#scene{transition:none}}
 @media(max-width:760px){
+ #loading{left:50%;top:32%}
+ #time{top:calc(max(16px,env(safe-area-inset-top)) + 50px)}
+ #credit{right:0;left:0;bottom:9px;text-align:center;font-size:9px;white-space:nowrap}
+ [data-scene=on] .brand{background:#fffd;border-radius:40px;padding:5px 12px;box-shadow:var(--shadow)}
  header{right:var(--gap);width:auto}
  aside{top:auto;right:var(--gap);width:auto;bottom:calc(30px + env(safe-area-inset-bottom));max-height:52%;gap:8px}
  form{grid-template-columns:1fr 1fr}
@@ -61,6 +79,10 @@ dd{margin:0;font-weight:600;font-size:16px}
 </head>
 <body>
 <div id="map" role="region" aria-label="Map of Supercharger sites"></div>
+<canvas id="scene" aria-label="Rendered view of the site. Drag to look around, scroll to zoom."></canvas>
+<div id="loading" role="status">Building the scene…</div>
+<div id="time" role="group" aria-label="Time of day"><button value="day" aria-pressed="true">Day</button><button value="dusk" aria-pressed="false">Dusk</button></div>
+<div id="credit">© OpenStreetMap contributors · OpenMapTiles · Skies and surfaces from Poly Haven</div>
 <header>
   <div class="brand"><svg viewBox="0 0 38 26" aria-hidden="true"><path d="M2.5 21 12.5 5l7 11L26 5l9.5 16M12.5 21l3.2-5.1M26 21l-3.2-5.1"/></svg>many-town</div>
   <nav aria-label="Pages"><a href="./" aria-current="page">Sites</a><a href="cars/">Cars</a></nav>
@@ -68,7 +90,7 @@ dd{margin:0;font-weight:600;font-size:16px}
 <aside>
   <section id="site" aria-live="polite" hidden>
     <button id="close" aria-label="Close site details">×</button>
-    <h1></h1><div class="meta"></div><dl></dl><div class="meta" id="note"></div><div class="links"></div>
+    <h1></h1><div class="meta"></div><div id="guess" hidden>Estimated layout</div><dl></dl><div class="meta" id="note"></div><div class="links"></div>
   </section>
   <form role="search">
     <input id="search" type="search" placeholder="Search sites" aria-label="Search sites" autocomplete="off">

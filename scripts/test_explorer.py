@@ -3,7 +3,9 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from chargers import hoop, slab
 from explorer import build, genuine, sites
+from vehicles import Model
 
 
 def extract(name, stations=(), posts=(), points=(), bays=()):
@@ -73,6 +75,18 @@ class ExplorerTest(unittest.TestCase):
         (site,) = sites([doc])
         self.assertEqual(site["axis"], 90)
         self.assertNotIn("posts", site)
+
+    def test_posts_face_outward(self):
+        # Inward panels shade themselves once the scene casts shadows.
+        for post, parts in ((hoop, (("enamel", 2), ("brushed", 0))), (slab, (("enamel", 0),))):
+            model = Model(post.__name__)
+            post(model)
+            for material, axis in parts:
+                points, normals, _ = model.nodes["Body"][1][material]
+                broad = [(p, n) for p, n in zip(points, normals) if abs(n[axis]) > 0.7]
+                self.assertTrue(broad)
+                for p, n in broad:
+                    self.assertGreater(p[axis] * n[axis], 0, (post.__name__, material))
 
     def test_border_overlap(self):
         shared = station("node/1", 0, name="Border")

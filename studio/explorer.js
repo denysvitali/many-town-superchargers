@@ -1,6 +1,5 @@
 // Public Supercharger map. OSM text is untrusted, so it only ever reaches textContent.
 import * as maplibre from './maplibre/maplibre-gl.mjs';
-import { Chargers } from './chargers.js';
 
 const $ = id => document.getElementById(id);
 const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -10,7 +9,7 @@ const LISTED = 80;
 const plain = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const lngLat = site => [site.at[1], site.at[0]];
 const title = site => site.name ?? 'Supercharger';
-const facts = site => [site.stalls && `${site.stalls} stalls`, site.kw && `${site.kw} kW`]
+const facts = site => [site.stalls && `${site.stalls} ${site.stalls === 1 ? 'stall' : 'stalls'}`, site.kw && `${site.kw} kW`]
     .filter(Boolean).join(' · ');
 
 function el(tag, text, props = {}) {
@@ -24,7 +23,7 @@ const padding = () => narrow.matches
 
 const map = new maplibre.Map({
     container: 'map', style: 'https://tiles.openfreemap.org/styles/positron',
-    bounds: EUROPE, fitBoundsOptions: { padding: padding() }, maxZoom: 22, maxPitch: 80,
+    bounds: EUROPE, fitBoundsOptions: { padding: padding() }, maxZoom: 20,
     attributionControl: false,
 });
 // The panel covers the lower edge on a phone, so keep the credits above it.
@@ -32,7 +31,6 @@ map.addControl(new maplibre.AttributionControl({ compact: true }), narrow.matche
 map.addControl(new maplibre.NavigationControl(), 'top-right');
 map.addControl(new maplibre.GeolocateControl({ fitBoundsOptions: { maxZoom: 9 } }), 'top-right');
 
-const chargers = new Chargers(maplibre);
 let sites = [], shown = [];
 const byId = new Map();
 const collection = features => ({ type: 'FeatureCollection', features });
@@ -56,7 +54,6 @@ function addLayers() {
         type: 'geojson',
         data: collection(sites.flatMap(s => (s.posts ?? []).map(p => point(p, { id: s.id })))),
     });
-    // Mapped bays, then buildings and posts in 3D beneath the pins.
     map.addLayer({
         id: 'bays', type: 'fill', source: 'bays', minzoom: 16,
         paint: { 'fill-color': '#c9cfd3', 'fill-opacity': 0.8 },
@@ -65,15 +62,6 @@ function addLayers() {
         id: 'lines', type: 'line', source: 'bays', minzoom: 16,
         paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 16, 0.5, 21, 6] },
     });
-    map.addLayer({
-        id: 'blocks', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building', minzoom: 15,
-        paint: {
-            'fill-extrusion-color': '#dfe2e3', 'fill-extrusion-opacity': 0.4,
-            'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 4],
-            'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-        },
-    });
-    map.addLayer(chargers);
     map.addLayer({
         id: 'clusters', type: 'circle', source: 'sites', filter: ['has', 'point_count'],
         paint: {
@@ -94,7 +82,7 @@ function addLayers() {
         paint: {
             'circle-color': '#d3222c', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2,
             'circle-radius': ['interpolate', ['linear'], ['coalesce', ['get', 'stalls'], 4], 4, 6, 40, 12],
-            // Step aside for the 3D posts.
+            // Step aside for the individual posts.
             'circle-opacity': ['step', ['zoom'], 1, 18, 0],
             'circle-stroke-opacity': ['step', ['zoom'], 1, 18, 0],
         },
@@ -135,14 +123,13 @@ function filter(move) {
 
 function list() {
     const bounds = map.getBounds(), centre = map.getCenter();
-    // A tilted camera sees to the horizon, so list the nearest sites instead.
-    const tilted = map.getPitch() > 30;
-    const visible = tilted ? [...shown] : shown.filter(s => bounds.contains(lngLat(s)));
+    const open = document.body.classList.contains('open');
+    const visible = open ? [...shown] : shown.filter(s => bounds.contains(lngLat(s)));
     visible.sort((a, b) => centre.distanceTo(new maplibre.LngLat(...lngLat(a)))
         - centre.distanceTo(new maplibre.LngLat(...lngLat(b))));
     const stalls = visible.reduce((n, s) => n + (s.stalls ?? 0), 0);
-    if (tilted) visible.splice(12);
-    $('count').textContent = tilted ? 'Nearest sites' : shown.length
+    if (open) visible.splice(12);
+    $('count').textContent = open ? 'Nearest sites' : shown.length
         ? `${visible.length} ${visible.length === 1 ? 'site' : 'sites'} in view, ${stalls.toLocaleString('en')} stalls`
             + (visible.length > LISTED ? `. Nearest ${LISTED} listed` : '')
         : 'No matching sites';
@@ -164,12 +151,9 @@ function show() {
     const site = byId.get(decodeURIComponent(location.hash.slice(1)));
     $('site').hidden = !site;
     document.body.classList.toggle('open', Boolean(site));
-    chargers.show(site).catch(error => {
-        console.error(error);
-        $('note').textContent = 'The 3D posts could not load.';
-    });
     if (!site) {
-        if (map.getPitch()) map.easeTo({ pitch: 0, bearing: 0, zoom: Math.min(map.getZoom(), 15), animate: !still });
+        scene?.close();
+        delete document.body.dataset.scene;
         return;
     }
     const panel = $('site');
@@ -183,30 +167,65 @@ function show() {
         return cell;
     }));
     $('note').textContent = site.posts
-        ? `3D posts stand where ${site.posts.length === site.stalls ? 'all' : site.posts.length} `
+        ? `Posts stand where ${site.posts.length === site.stalls ? 'all' : site.posts.length} `
             + `${site.stalls ? `of the ${site.stalls} are` : 'are'} mapped.`
         : site.stalls
-            ? 'Estimated layout, shown see-through. Only the number of posts is mapped, not where they stand.'
+            ? 'Only the number of posts is mapped, so their arrangement is a guess.'
             : 'Neither the posts nor their number are mapped here.';
-    $('note').textContent += site.v4 ? ' V4 hardware.' : ' Drawn as V2/V3, as the map has no hardware version.';
-    // Frame the posts themselves, since an outline can reach well past them.
-    const [lat, lon] = [0, 1].map(k => site.posts
-        ? site.posts.reduce((sum, p) => sum + p[k], 0) / site.posts.length : site.at[k]);
+    $('note').textContent += ' Paving, facades and parked cars are illustrative.';
+    $('guess').hidden = Boolean(site.posts);
+    const [lat, lon] = site.at;
     panel.querySelector('.links').replaceChildren(
         link('Directions', `https://www.google.com/maps/dir/?api=1&destination=${lat},${lon}`),
         ...(site.web ? [link('Tesla', site.web)] : []),
         link('OpenStreetMap', `https://www.openstreetmap.org/${site.id}`),
     );
-    // Look at the fronts of the posts, from the side where the cars park.
-    const facing = site.posts?.[0][2] ?? (site.axis ?? 90) + 90;
-    const spread = Math.max(6, ...(site.posts ?? []).map(([a, b]) =>
-        Math.hypot((a - lat) * 111132, (b - lon) * 111320 * Math.cos(lat * Math.PI / 180))),
-        site.posts ? 0 : Math.min(site.stalls ?? 1, 14) * 1.5);
-    const zoom = Math.log2(78271.5 * Math.cos(lat * Math.PI / 180) * (narrow.matches ? 165 : 400) / spread);
-    map.flyTo({
-        center: [lon, lat], zoom: Math.min(21.5, zoom), pitch: 66, bearing: facing + 180 - 32,
-        padding: padding(), animate: !still,
-    });
+    // Register first: tiles for the new view are only requested by the move itself.
+    const settled = Promise.race([map.once('idle'), new Promise(done => { setTimeout(done, 9000); })]);
+    map.jumpTo({ center: [lon, lat], zoom: 16, padding: padding() });
+    map.triggerRepaint();
+    render(site, settled);
+}
+
+// The map already holds the buildings and roads around the site in its vector tiles.
+function surroundings([lat, lon]) {
+    const near = ring => ring.some(([x, y]) => Math.abs(y - lat) < 0.0028 && Math.abs(x - lon) < 0.0042);
+    const flip = ring => ring.map(([x, y]) => [y, x]);
+    const features = layer => map.querySourceFeatures('openmaptiles', { sourceLayer: layer });
+    const seen = new Set(), fresh = ring => {
+        const key = ring.slice(0, 3).map(p => p.map(v => v.toFixed(6))).join();
+        return !seen.has(key) && seen.add(key);
+    };
+    const buildings = features('building').flatMap(({ geometry: g, properties: p }) =>
+        (g.type === 'MultiPolygon' ? g.coordinates : [g.coordinates]).map(([ring]) => ring.slice(0, -1))
+            .filter(ring => near(ring) && fresh(ring))
+            .map(ring => ({ ring: flip(ring), height: p.render_height ?? 5, base: p.render_min_height ?? 0 })));
+    const roads = features('transportation').filter(f => f.geometry.type.endsWith('LineString') && f.properties.brunnel !== 'tunnel')
+        .flatMap(({ geometry: g, properties: p }) => (g.type === 'LineString' ? [g.coordinates] : g.coordinates)
+            .filter(line => near(line) && fresh(line) && !/rail|transit|ferry|aerialway|construction/.test(p.class))
+            .map(line => ({ line: flip(line), kind: p.class })));
+    return { buildings, roads };
+}
+
+let scene;
+async function render(site, settled) {
+    const current = () => location.hash.slice(1) === site.id;
+    const stage = $('scene');
+    document.body.dataset.scene = 'loading';
+    try {
+        const { SiteScene } = await import('./scene.js');
+        await settled;
+        if (!current()) return;
+        scene ??= new SiteScene(stage);
+        const panel = document.querySelector('aside').getBoundingClientRect();
+        scene.inset = narrow.matches ? { left: 0, bottom: innerHeight - panel.top } : { left: panel.right, bottom: 0 };
+        if (await scene.open(site, surroundings(site.at)) && current()) document.body.dataset.scene = 'on';
+    } catch (error) {
+        console.error(error);
+        if (!current()) return;
+        delete document.body.dataset.scene;
+        $('note').textContent = 'The 3D scene could not load. It needs WebGL 2.';
+    }
 }
 
 async function start() {
@@ -231,6 +250,10 @@ async function start() {
     let timer;
     $('search').oninput = () => { clearTimeout(timer); timer = setTimeout(filter, 250, true); };
     document.querySelector('form').onsubmit = e => { e.preventDefault(); filter(true); };
+    for (const button of document.querySelectorAll('#time button')) button.onclick = () => {
+        for (const other of document.querySelectorAll('#time button')) other.setAttribute('aria-pressed', other === button);
+        scene?.light(button.value).catch(console.error);
+    };
     $('close').onclick = () => {
         history.replaceState(null, '', location.pathname + location.search);
         show();
