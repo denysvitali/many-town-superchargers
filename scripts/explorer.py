@@ -10,6 +10,7 @@ from pathlib import Path
 
 from shapely import Point, Polygon
 
+from hardware import apply_hardware, outputs
 from layout import assignment, bay_ends
 from regional import tesla_id, write, xy
 
@@ -38,13 +39,7 @@ def number(text):
 
 def power(tags):
     """Highest DC output in kW among the tagged sockets."""
-    found = [
-        float(kw.replace(",", "."))
-        for k, v in tags.items()
-        if k.endswith(":output") and "type2:" not in k
-        for kw in re.findall(r"(\d+(?:[.,]\d+)?)\s*kW", v, re.IGNORECASE)
-    ]
-    return round(max(found)) if found else None
+    return max(outputs(tags), default=None)
 
 
 def genuine(tags):
@@ -87,7 +82,33 @@ def axis(outline):
     return round(math.degrees(math.atan2(x, y)) % 180)
 
 
-def layout(origin, posts, bays, area):
+def pair_headings(posts):
+    """Back-to-back pairs repeat across a row. Side-by-side pairs do not."""
+    pairs = paired_mounts(posts)
+    if len(pairs) < 2:
+        return {}
+    centres = [[(x + y) / 2 for x, y in zip(posts[i], posts[j])] for i, j in pairs]
+    headings = {}
+    for k, (i, j) in enumerate(pairs):
+        centre = centres[k]
+        neighbour = min((c for n, c in enumerate(centres) if n != k),
+                        key=lambda c: distance(centre, c))
+        along = xy(centre, neighbour)
+        spine = xy(posts[i], posts[j])
+        # Require a plausible adjacent bay pitch (single or double) and
+        # agreement within 15 degrees of perpendicular throughout the site.
+        pitch = math.hypot(*along)
+        if not 2.3 <= pitch <= 7 or abs(along[0] * spine[0] + along[1] * spine[1]) > (
+            math.sin(math.radians(15)) * pitch * math.hypot(*spine)
+        ):
+            return {}
+        bearing = math.degrees(math.atan2(*spine))
+        headings[i] = round((bearing + 180) % 360, 3)
+        headings[j] = round(bearing % 360, 3)
+    return headings
+
+
+def layout(origin, posts, bays, area, *, allow_pairs=True):
     """Match each mapped bay to at most one post, allowing incomplete rows."""
     points = [xy(origin, p) for p in posts]
     candidates = {i: [] for i in range(len(posts))}
@@ -110,11 +131,23 @@ def layout(origin, posts, bays, area):
     for choices in candidates.values():
         choices.sort()
     matches = assignment(candidates, allow_partial=True)
+    paired = pair_headings(posts) if allow_pairs and len(matches) < len(posts) else {}
+    # A mapped bay across the inferred axis contradicts the row interpretation.
+    if paired:
+        for i, index in matches.items():
+            a, b = ends[index]
+            axis = math.degrees(math.atan2(b[0] - a[0], b[1] - a[1]))
+            if abs(math.remainder(axis - paired[i], 180)) > 15:
+                paired = {}
+                break
     result = []
     for i, p in enumerate(posts):
         if i in matches:
             a, b = sorted(ends[matches[i]], key=lambda end: math.dist(points[i], end))
             result.append(round(math.degrees(math.atan2(b[0] - a[0], b[1] - a[1])) % 360, 3))
+            continue
+        if i in paired:
+            result.append(paired[i])
             continue
         # Otherwise stand square to the line through the closest neighbour.
         others = [xy(p, q) for j, q in enumerate(posts) if j != i]
@@ -141,14 +174,15 @@ def sites(docs):
                 continue
             if gap < 40 or (same and gap < 300):
                 other["ref"] = other["ref"] or ref
+                other["station_tags"].append(s["tags"])
                 other["tags"] = s["tags"] | other["tags"]
                 break
         else:
-            result.append(dict(s, ref=ref, posts=[]))
+            result.append(dict(s, ref=ref, posts=[], station_tags=[s["tags"]]))
     # Mappers often leave the brand off individual posts beside a branded site.
     for doc in docs:
         for p in doc["nearby"]["points"]:
-            posts.setdefault(p["node"], dict(p, tags={}, region=region(doc)))
+            posts.setdefault(p["node"], dict(p, tags={}, evidence=p.get("tags", {}), region=region(doc)))
     loose = []
     for _, p in sorted(posts.items()):
         ref = tesla_id(p["tags"])
@@ -181,6 +215,7 @@ def sites(docs):
                 "tags": tags,
                 "region": g[0]["region"],
                 "posts": g,
+                "station_tags": [],
             }
         )
     bays = {json.dumps(b): b for doc in docs for b in doc["nearby"]["bays"]}
@@ -219,6 +254,7 @@ def appearance(site, ref):
     if review.get("generation") == "v4":
         site["v4"] = True
     if review.get("surface") == "grass_paver":
+        site.pop("blockPaving", None)
         site["pavers"] = True
     if review.get("mount") == "paired" and site.get("v4"):
         pairs = paired_mounts([p[:2] for p in posts])
@@ -239,6 +275,7 @@ def appearance(site, ref):
                 posts[i][2] = round(bearing % 360, 3)
                 posts[j][2] = round((bearing + 180) % 360, 3)
         if review.get("surface") == "block_paving":
+            site.pop("pavers", None)
             site["blockPaving"] = True
 
 
@@ -252,19 +289,22 @@ def describe(site):
         area = None
     # Proximity to a station pin alone cannot identify an unbranded charger.
     branded = [p["lat_lon"] for p in site["posts"] if p["tags"]]
-    places = []
+    places, post_tags = [], []
     for post in site["posts"]:
         p = post["lat_lon"]
-        if post["tags"]:
-            places.append(p)
-        elif area is not None:
-            if area.covers(Point(p)):
-                places.append(p)
-        elif any(distance(p, q) < 4 for q in branded):
-            places.append(p)
-    headings, bays = layout(site["lat_lon"], places, site.get("bays", []), area)
-    powers = [power(t) for t in (tags, *(p["tags"] for p in site["posts"]))]
-    kw = max(filter(None, powers), default=None)
+        if not post["tags"]:
+            if area is not None:
+                if not area.covers(Point(p)):
+                    continue
+            elif not any(distance(p, q) < 4 for q in branded):
+                continue
+        places.append(p)
+        post_tags.append(post.get("evidence", post["tags"]))
+    station_tags = site.get("station_tags", [tags])
+    levels = {t.get("level", "0") for t in post_tags}
+    headings, bays = layout(site["lat_lon"], places, site.get("bays", []), area,
+                            allow_pairs=len(levels) == 1 and (not stalls or stalls == len(places)))
+    kw = max((kw for t in station_tags + post_tags for kw in outputs(t)), default=None)
     link = tags.get("website", "")
     item = {
         "id": site["id"],
@@ -283,9 +323,9 @@ def describe(site):
         "bays": [[[round(v, 7) for v in c] for c in bay] for bay in bays],
         "outline": outline if area is not None else None,
         "axis": axis(site["outline"]) if site.get("outline") and not places else None,
-        "v4": (kw or 0) > 250,
     }
-    appearance(item,site.get("ref"))
+    apply_hardware(item, station_tags, post_tags)
+    appearance(item, site.get("ref"))
     return {k: v for k, v in item.items() if v not in (None, [], False)}
 
 

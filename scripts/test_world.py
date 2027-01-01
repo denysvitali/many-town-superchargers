@@ -30,6 +30,26 @@ class WorldTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             merge(doc | {"license": "private"}, data, index)
 
+    def test_world_hardware_and_surface_outline(self):
+        area = {"id": 1, "type": "way",
+                "tags": station(1, 0, surface="paving_stones", generation="4")["tags"],
+                "geometry": [{"lat": y, "lon": x} for x, y in
+                             [(0, -1), (.001, -1), (.001, -.999), (0, -.999), (0, -1)]]}
+        post = {"id": 2, "type": "node", "lat": -1, "lon": .0001,
+                "tags": {"man_made": "charge_point", "brand": "Tesla Supercharger",
+                         "manufacturer:model": "Supercharger V4"}}
+        (site,), _ = extract(snapshot(area, post))
+        self.assertTrue(site["v4"] and site["blockPaving"])
+        self.assertEqual(site["posts"], [[-1, .0001, 0]])
+        self.assertEqual(len(site["outline"]), 5)
+        post["tags"].update(model="V3", surface="concrete")
+        (site,), _ = extract(snapshot(area, post))
+        self.assertNotIn("v4", site)
+        self.assertNotIn("blockPaving", site)
+        (site,), _ = extract(snapshot(area))
+        self.assertNotIn("posts", site)
+        self.assertNotIn("blockPaving", site)
+
     def test_reject_partial_response(self):
         with self.assertRaises(ValueError):
             extract(snapshot() | {"remark": "runtime error"})

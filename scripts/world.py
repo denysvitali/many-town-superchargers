@@ -24,8 +24,11 @@ QUERY = """[out:json][timeout:120];
  nwr["amenity"="charging_station"]["brand"~"Tesla|特斯拉",i];
  nwr["amenity"="charging_station"]["operator"~"Tesla|特斯拉",i];
  nwr["amenity"="charging_station"]["network"~"Tesla|特斯拉",i];
-);
+)->.candidates;
+way.candidates["amenity"="charging_station"]["surface"]->.surfaced;
+(.candidates; - .surfaced;);
 out center;
+.surfaced out geom;
 """
 
 
@@ -83,7 +86,20 @@ def extract(data):
             tags["network"] = "Tesla Supercharger"
         if not is_tesla(tags) or not genuine(tags):
             continue
+        outline = None
+        geom = e.get("geometry", [])
+        if (e["type"] == "way" and tags.get("amenity") == "charging_station"
+                and len(geom) >= 4 and all(geom) and geom[0] == geom[-1]):
+            ring = [[p["lat"], p["lon"]] for p in geom]
+            if Polygon(ring).is_valid:
+                outline = ring
         pos = e.get("center", e)
+        if "bounds" in e:
+            bounds = e["bounds"]
+            pos = {k: (bounds["min" + k] + bounds["max" + k]) / 2 for k in ("lat", "lon")}
+        elif outline:
+            pos = {k: (min(p[k] for p in geom) + max(p[k] for p in geom)) / 2
+                   for k in ("lat", "lon")}
         if "lat" not in pos or "lon" not in pos:
             continue  # Empty relations have no position.
         at = [pos["lat"], pos["lon"]]
@@ -97,7 +113,7 @@ def extract(data):
             if place:
                 tags["name"] = f"{place} · Tesla Supercharger"
         if tags.get("amenity") == "charging_station":
-            doc["stations"].append(dict(id=key, lat_lon=at, tags=tags))
+            doc["stations"].append(dict(id=key, lat_lon=at, tags=tags, outline=outline))
         elif e["type"] == "node" and tags.get("man_made") == "charge_point":
             doc["posts"].append(dict(node=e["id"], lat_lon=at, tags=tags, version=0))
     return sites([doc]), countries

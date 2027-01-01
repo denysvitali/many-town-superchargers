@@ -100,7 +100,9 @@ class ExplorerTest(unittest.TestCase):
         review = dict(station=1, capacity=4, generation="v4", mount="paired", surface="block_paving")
         self.assertNotIn("v4", sites([doc])[0])
         with patch.dict("explorer.REVIEWS", {"test":review}):
+            area["tags"].update(surface="grass_paver", model="V3")
             item = sites([doc])[0]
+            self.assertNotIn("pavers", item)
             self.assertTrue(item["blockPaving"] and item["v4"])
             self.assertEqual(item["pairs"], [[0,2],[1,3]])
             self.assertEqual([p[2] for p in item["posts"]], [90,90,270,270])
@@ -115,6 +117,67 @@ class ExplorerTest(unittest.TestCase):
             self.assertNotIn("pairs", sites([doc])[0])
             doc["posts"].pop()
             self.assertNotIn("blockPaving", sites([doc])[0])
+
+    def test_model_consensus_and_power_conflicts(self):
+        output = "socket:type2_combo:output"
+        area = station("way/1", 0, capacity="2", **{output: "250 kW"})
+        model = {"manufacturer:model": "Tesla Supercharger V4"}
+        doc = extract("a", [area], [post(1, 0, **model), post(2, 3, generation="4")])
+        self.assertTrue(sites([doc])[0]["v4"])
+        for tags in [{}, {"model": "V3"}, {"model": "V4;V3"}, {"model": "V40"},
+                     {"model": "V4", "manufacturer": "Other"}]:
+            doc["posts"][1] = post(2, 3, **tags)
+            self.assertNotIn("v4", sites([doc])[0])
+        area["tags"].update(model)
+        doc["posts"][1] = post(2, 3)
+        self.assertTrue(sites([doc])[0]["v4"])
+        doc["stations"].append(station("node/3", 1, **{"manufacturer:model": "V2"}))
+        self.assertNotIn("v4", sites([doc])[0])
+        doc["stations"] = []
+        self.assertNotIn("v4", sites([doc])[0])  # Loose first post is no station.
+        doc["posts"] = [post(1, 0, **{output: "325 kW"}), post(2, 3, **{output: "150 kW"})]
+        item = sites([doc])[0]
+        self.assertEqual(item["kw"], 325)
+        self.assertNotIn("v4", item)
+        doc["posts"].pop()
+        self.assertTrue(sites([doc])[0]["v4"])
+        doc["posts"][0]["tags"][output] = "150 kW;325 kW"
+        self.assertNotIn("v4", sites([doc])[0])
+        doc["posts"][0]["tags"][output] = "325 kW"
+        doc["posts"][0]["tags"]["model"] = "Supercharger V3"
+        self.assertNotIn("v4", sites([doc])[0])
+
+    def test_surface_and_unbranded_evidence(self):
+        station_way = station("way/1", 0, surface="paving_stones")
+        point = {"node": 2, "lat_lon": [0, 0], "tags": {"model": "V4"}}
+        doc = extract("a", [station_way], points=[point])
+        item = sites([doc])[0]
+        for key in ("posts", "v4", "blockPaving"):
+            self.assertNotIn(key, item)
+        station_way["outline"] = [[-1,-1], [-1,1], [1,1], [1,-1], [-1,-1]]
+        item = sites([doc])[0]
+        self.assertTrue(item["blockPaving"] and item["v4"])
+        point["tags"]["surface"] = "asphalt"
+        self.assertNotIn("blockPaving", sites([doc])[0])
+        del station_way["tags"]["surface"]
+        point["tags"]["surface"] = "grass_paver"
+        self.assertTrue(sites([doc])[0]["pavers"])
+        station_way["tags"]["capacity"] = "2"
+        self.assertNotIn("pavers", sites([doc])[0])
+        self.assertNotIn("v4", sites([doc])[0])
+
+    def test_repeated_back_to_back_pairs_only_change_unmatched_turns(self):
+        points = [[y / 111132, x / 111320] for x in (0, 3) for y in (0, 1)]
+        bay = [[y / 111132, x / 111320] for x, y in
+               [(-1, 2.5), (1, 2.5), (1, 7.5), (-1, 7.5)]]
+        self.assertEqual(layout([0, 0], points, [bay], None)[0], [180, 0, 180, 0])
+        self.assertEqual(layout([0, 0], points[::-1], [], None)[0], [0, 180, 0, 180])
+        self.assertEqual(layout([0, 0], points[:2], [], None)[0], [90, 90])
+        side = [[0, x / 111320] for x in (0, 1, 4, 5)]
+        self.assertEqual(layout([0, 0], side, [], None)[0], [0] * 4)
+        posts = [post(i, 0) | {"lat_lon": p} for i, p in enumerate(points)]
+        doc = extract("a", [station("way/1", 0, capacity="5")], posts)
+        self.assertEqual([p[2] for p in sites([doc])[0]["posts"]], [90] * 4)
 
     def test_nearby_chargers_need_evidence(self):
         stations = [

@@ -11,7 +11,9 @@ from urllib.parse import urlsplit
 import osmium
 from shapely import Polygon
 
-FIELDS = (
+from hardware import FIELDS as HARDWARE
+
+FIELDS = HARDWARE + (
     "ref",
     "ref:tesla",
     "ref:supercharge_info",
@@ -27,7 +29,9 @@ FIELDS = (
     "orientation",
     "level",
     "covered",
-    "surface",
+    "charge_point:output",
+    "socket:tesla_supercharger:output",
+    "socket:tesla_supercharger_ccs:output",
     "socket:tesla_supercharger",
     "socket:tesla_supercharger_ccs",
     "socket:type2_combo",
@@ -41,9 +45,6 @@ PLACE = (
     "addr:postcode",
     "addr:country",
     "opening_hours",
-    "socket:type2_combo:output",
-    "socket:tesla_supercharger:output",
-    "socket:tesla_supercharger_ccs:output",
 )
 ACTIVE = {"OPEN", "EXPANDING", "CLOSED_TEMP"}
 
@@ -155,7 +156,8 @@ def surroundings(source, places):
             p = [item.location.lat, item.location.lon]
             branded = any(k in t for k in ("brand", "operator", "network", "name"))
             if not branded and near(p):
-                points.append({"node": item.id, "lat_lon": p})
+                points.append({"node": item.id, "lat_lon": p,
+                               "tags": {k: t[k] for k in HARDWARE + ("level",) if k in t}})
     wanted = {n for ring in rings for n in ring}
     corners = {}
     if wanted:

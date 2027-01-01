@@ -1,6 +1,9 @@
+import json
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
-from regional import is_post, reconcile, rows
+from regional import extract, is_post, reconcile, rows
 
 
 def point(node, x, y, **tags):
@@ -17,6 +20,26 @@ SITE = {
 
 
 class RegionalTest(unittest.TestCase):
+    def test_extract_keeps_hardware_even_on_nearby_points(self):
+        tags = {"manufacturer": "Tesla", "manufacturer:model": "Supercharger V4",
+                "generation": "4", "surface": "paving_stones"}
+        with TemporaryDirectory() as tmp:
+            source = Path(tmp) / "sample.osm"
+            dest = Path(tmp) / "sample.json"
+            nodes = []
+            for node, extra in enumerate([
+                {"amenity": "charging_station", "brand": "Tesla Supercharger"},
+                {"man_made": "charge_point", "brand": "Tesla Supercharger"},
+                {"man_made": "charge_point"},
+            ], 1):
+                fields = "".join(f'<tag k="{k}" v="{v}"/>' for k, v in (tags | extra).items())
+                nodes.append(f'<node id="{node}" lat="0" lon="0.0000{node}">{fields}</node>')
+            source.write_text('<osm version="0.6">' + "".join(nodes) + "</osm>")
+            extract(source, dest)
+            doc = json.loads(dest.read_text())
+        for group in [doc["stations"], doc["posts"], doc["nearby"]["points"]]:
+            self.assertTrue(tags.items() <= group[0]["tags"].items())
+
     def test_no_station_centroids_or_ac(self):
         self.assertFalse(
             is_post({"amenity": "charging_station", "name": "Tesla Supercharger"})
