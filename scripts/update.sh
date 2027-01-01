@@ -5,7 +5,7 @@ mkdir -p out
 tmp=$(mktemp -d out/run.XXXXXXXX)
 trap 'rm -rf "$tmp"' EXIT
 get() {
-    curl --fail --silent --show-error --retry 3 --max-time 180 \
+    curl --fail --silent --show-error --retry 3 --retry-connrefused --max-time 180 \
         --user-agent 'many-town-superchargers/0.1 (+https://github.com/denysvitali/many-town-superchargers)' "$1" -o "$2"
 }
 if [[ -n ${SITES:-} ]]; then

@@ -36,7 +36,7 @@ out center;
 
 def download(url, *args):
     return json.loads(subprocess.check_output([
-        "curl", "-fsSL", "--retry", "2", "--retry-delay", "30", "--max-time", "160",
+        "curl", "-fsSL", "--retry", "2", "--retry-connrefused", "--retry-delay", "30", "--max-time", "160",
         "-A", "many-town-superchargers/1.0 (+https://github.com/denysvitali/many-town-superchargers)",
         url, *args,
     ]))
