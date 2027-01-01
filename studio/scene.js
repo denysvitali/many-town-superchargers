@@ -350,7 +350,10 @@ export class SiteScene {
         this.site = site;
         this.group = new T.Group();
         this.scene.add(this.group);
-        const [lat0, lon0] = site.posts?.[0] ?? surroundings.frame[0], east = 111320 * Math.cos(radians(lat0));
+        // Centre the landscape on the mapped footprint, independent of ring order.
+        const origin = site.posts?.[0] ?? new T.Box2().setFromPoints(
+            surroundings.frame.map(p => new T.Vector2(...p))).getCenter(new T.Vector2()).toArray();
+        const [lat0, lon0] = origin, east = 111320 * Math.cos(radians(lat0));
         const local = site.metric ? ([x,z]) => new T.Vector2(x,z)
             : ([lat, lon]) => new T.Vector2((lon - lon0) * east, (lat0 - lat) * 111132);
         this.detail = new Detail();
@@ -564,10 +567,12 @@ export class SiteScene {
     woods(rings, buildings, bays, mapped) {
         // Use only mapped woodland as a planting area. Individual trees are illustrative.
         const trees = [];
+        const reach = this.area.length ? 150 : 85;
+        const step = this.area.length ? 7 : 5;
         for (const ring of rings) {
             const bounds = new T.Box2().setFromPoints(ring);
-            for (let x=Math.max(-85,bounds.min.x);x<Math.min(85,bounds.max.x);x+=5)
-                for (let z=Math.max(-85,bounds.min.y);z<Math.min(85,bounds.max.y);z+=5) {
+            for (let x=Math.max(-reach,bounds.min.x);x<Math.min(reach,bounds.max.x);x+=step)
+                for (let z=Math.max(-reach,bounds.min.y);z<Math.min(reach,bounds.max.y);z+=step) {
                     const p=new T.Vector2(x+this.rng()*4,z+this.rng()*4);
                     if (!inside(p,ring) || trees.some(q=>p.distanceToSquared(q)<9) || mapped.some(q=>p.distanceToSquared(q)<9)
                         || this.posts.some(q=>p.distanceTo(q.at)<4)
@@ -576,8 +581,15 @@ export class SiteScene {
                 }
         }
         const center = new T.Box2().setFromPoints(this.posts.length ? this.posts.map(p => p.at) : this.area).getCenter(new T.Vector2());
-        this.trees = [...mapped.filter(p => p.distanceTo(center)<180),
-            ...trees.sort((a,b)=>a.distanceToSquared(center)-b.distanceToSquared(center))].slice(0,170);
+        this.trees = mapped.filter(p => p.distanceTo(center)<180).slice(0,170);
+        const budget = 170 - this.trees.length;
+        // In an area overview, sample all the woods instead of stopping on a visible arc.
+        if (this.area.length && trees.length > budget) {
+            for (let i=0; i<budget; i++) this.trees.push(trees[Math.floor(i*trees.length/budget)]);
+        } else {
+            trees.sort((a,b)=>a.distanceToSquared(center)-b.distanceToSquared(center));
+            this.trees.push(...trees.slice(0,budget));
+        }
         for (const p of this.trees)
             this.detail.tree(p, mapped.includes(p) ? 4+this.rng()*4 : 6+this.rng()*9, this.rng, !mapped.includes(p));
     }

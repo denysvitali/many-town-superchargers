@@ -126,7 +126,7 @@ def assemble(site, items):
             # Clip long roads at segment boundaries, keeping their mapped vertices.
             for i, (a, b) in enumerate(zip(local, local[1:])):
                 gap = LineString([a, b]).distance(center)
-                if gap < 125:
+                if gap < 330:  # Continue known approaches to the rendered horizon.
                     segment = line[i : i + 2]
                     ctx["roads"].append(dict(kind=kind, line=segment))
                     if max(map(lambda v: Point(v).distance(center), (a, b))) < 130:
