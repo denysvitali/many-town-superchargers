@@ -1,9 +1,10 @@
 //! Square Web Mercator views. All pixel coordinates use the upper left edge as zero.
 use super::{Result, V, hash};
 use image::{ImageFormat, RgbImage, codecs::jpeg::JpegEncoder};
-use std::{f64::consts::PI, fs, path::Path, process::Command};
+use std::{f64::consts::PI, fs, path::Path, process::Command, time::Duration};
 
 pub const SIZE: u32 = 960;
+const FRESH: Duration = Duration::from_secs(7 * 86400);
 const R: f64 = 6378137.;
 const WORLD: f64 = 2. * PI * R;
 
@@ -252,29 +253,9 @@ impl View {
             let (u, v, k) = self.tile();
             let mut raster = RgbImage::new(SIZE, SIZE);
             for (url, tile) in &requests {
-                let r = Command::new("curl")
-                    .args([
-                        "-fsS",
-                        "--proto",
-                        "=https",
-                        "--max-time",
-                        "30",
-                        "--max-filesize",
-                        "8000000",
-                        "-A",
-                        "local-map-review/1.0",
-                        url,
-                    ])
-                    .output()?;
-                if !r.status.success() {
-                    let message = String::from_utf8_lossy(&r.stderr);
-                    if message.contains("429") || message.contains("403") {
-                        *budget = 0;
-                    }
-                    return Err(message.trim().to_string().into());
-                }
+                let body = download(url, budget)?;
                 if let Some((i, j)) = tile {
-                    let t = decode(&r.stdout, 256)?;
+                    let t = decode(&body, 256)?;
                     for (x, y, pixel) in raster.enumerate_pixels_mut() {
                         let a = ((u - *i as f64 + (x as f64 + 0.5) * k) * 256.).floor() as i32;
                         let b = ((v - *j as f64 + (y as f64 + 0.5) * k) * 256.).floor() as i32;
@@ -283,7 +264,7 @@ impl View {
                         }
                     }
                 } else {
-                    raster = decode(&r.stdout, SIZE)?;
+                    raster = decode(&body, SIZE)?;
                     if p["survey"]["crs"] == "EPSG:4326" {
                         raster = self.reproject(&raster)
                     }
@@ -296,13 +277,115 @@ impl View {
             fs::rename(tmp, &file)?;
             bytes
         };
-        let mut image = serde_json::json!({"file":name,"sha256":hash(bytes),"urls":urls,
+        let sha = hash(bytes);
+        let mut image = serde_json::json!({"file":name,"sha256":sha,"urls":urls,
             "provider":p["provider"],"attribution":p["attribution"],"date":p["frequency"]});
         if p["survey"]["visualOnly"] == true {
             image["visualOnly"] = V::Bool(true);
         }
+        match self.captured(p, &file, &sha, budget) {
+            Ok(Some(date)) => image["date"] = V::String(date),
+            Ok(None) => {}
+            Err(e) => eprintln!("{}: capture date unavailable: {e}", p["provider"]),
+        }
         Ok(image)
     }
+    /// Ask a rolling mosaic when it flew the centre of the frame. The answer
+    /// describes today's mosaic, so an older cached frame stays undated.
+    fn captured(
+        &self,
+        p: &V,
+        file: &Path,
+        sha: &str,
+        budget: &mut usize,
+    ) -> Result<Option<String>> {
+        let query = &p["survey"]["captured"];
+        if query.is_null() {
+            return Ok(None);
+        }
+        let record = file.with_extension("json");
+        if record.try_exists()? {
+            let saved: V = serde_json::from_slice(&fs::read(&record)?)?;
+            // A refreshed frame must not inherit the date of the old one.
+            if saved["sha256"] == sha {
+                return Ok(Some(
+                    period(&saved["date"]).ok_or("invalid saved date")?.into(),
+                ));
+            }
+        }
+        let age = fs::metadata(file)?
+            .modified()?
+            .elapsed()
+            .unwrap_or_default();
+        if *budget == 0 || age > FRESH {
+            return Ok(None);
+        }
+        *budget -= 1;
+        let url = self.date_request(query)?;
+        let answer: V = serde_json::from_slice(&download(&url, budget)?)?;
+        let date = query["pointer"]
+            .as_str()
+            .and_then(|path| answer.pointer(path))
+            .and_then(period)
+            .ok_or("no date in the answer")?;
+        fs::write(
+            record,
+            serde_json::json!({"date":date,"sha256":sha,"url":url}).to_string(),
+        )?;
+        Ok(Some(date.into()))
+    }
+    fn date_request(&self, query: &V) -> Result<String> {
+        let [lon, lat] = self.lon_lat([SIZE as f64 / 2.; 2]);
+        let span = self.step * SIZE as f64;
+        let (left, top) = (self.left, self.top);
+        let bbox = format!("{left:.3},{:.3},{:.3},{top:.3}", top - span, left + span);
+        Ok(query["url"]
+            .as_str()
+            .ok_or("missing date service")?
+            .replace("{lon}", &format!("{lon:.7}"))
+            .replace("{lat}", &format!("{lat:.7}"))
+            .replace("{bbox}", &bbox))
+    }
+}
+/// A year, month or day in ISO form. Descriptions such as "rolling" fail.
+fn period(date: &V) -> Option<&str> {
+    let date = date.as_str()?;
+    let digits = date.bytes().enumerate().all(|(i, b)| match i {
+        4 | 7 => b == b'-',
+        _ => b.is_ascii_digit(),
+    });
+    (digits && matches!(date.len(), 4 | 7 | 10)).then_some(date)
+}
+/// Flag a frame flown before the station opened. A flight in the opening
+/// month or year is undecided, and construction can precede the opening.
+pub fn predates(image: &V, opened: &V) -> Option<String> {
+    let (flown, opened) = (period(&image["date"])?, period(opened)?);
+    let n = flown.len().min(opened.len());
+    (flown[..n] < opened[..n]).then(|| format!("aerial from {flown} predates the {opened} opening"))
+}
+fn download(url: &str, budget: &mut usize) -> Result<Vec<u8>> {
+    let r = Command::new("curl")
+        .args([
+            "-fsS",
+            "--proto",
+            "=https",
+            "--max-time",
+            "30",
+            "--max-filesize",
+            "8000000",
+            "-A",
+            "local-map-review/1.0",
+            url,
+        ])
+        .output()?;
+    if !r.status.success() {
+        let message = String::from_utf8_lossy(&r.stderr);
+        if message.contains("429") || message.contains("403") {
+            *budget = 0;
+        }
+        return Err(message.trim().to_string().into());
+    }
+    Ok(r.stdout)
 }
 fn decode(bytes: &[u8], size: u32) -> Result<RgbImage> {
     // Some municipal WMS servers return PNG even for image/jpeg. Reject
@@ -402,6 +485,56 @@ mod tests {
         fs::write(path, b"changed").unwrap();
         assert!(load(&meta).is_err());
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn capture_dates_belong_to_fresh_frames() {
+        let view = View::new([40., -3.], 120.);
+        let dir = std::env::temp_dir().join(format!("survey-date-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("a.jpg");
+        fs::write(&file, b"frame").unwrap();
+        let p = json!({"survey":{"captured":{"pointer":"/date",
+            "url":"https://example.org/?at={lon},{lat}&box={bbox}"}}});
+        let url = view.date_request(&p["survey"]["captured"]).unwrap();
+        assert!(url.starts_with("https://example.org/?at=-3.0000000,40.0000000&box=-3340"));
+        // No budget, an old frame or a provider without dates never asks.
+        assert_eq!(view.captured(&p, &file, "a", &mut 0).unwrap(), None);
+        let old = std::time::SystemTime::now() - 2 * FRESH;
+        fs::File::options()
+            .write(true)
+            .open(&file)
+            .unwrap()
+            .set_modified(old)
+            .unwrap();
+        let mut budget = 1;
+        assert_eq!(view.captured(&p, &file, "a", &mut budget).unwrap(), None);
+        assert_eq!(
+            view.captured(&json!({}), &file, "a", &mut budget).unwrap(),
+            None
+        );
+        assert_eq!(budget, 1);
+        fs::write(dir.join("a.json"), r#"{"date":"2024-06","sha256":"a"}"#).unwrap();
+        assert_eq!(
+            view.captured(&p, &file, "a", &mut 0).unwrap().unwrap(),
+            "2024-06"
+        );
+        assert_eq!(view.captured(&p, &file, "b", &mut 0).unwrap(), None);
+        fs::write(dir.join("a.json"), r#"{"date":"rolling","sha256":"a"}"#).unwrap();
+        assert!(view.captured(&p, &file, "a", &mut 0).is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn only_a_certain_earlier_flight_predates_the_opening() {
+        let check = |date: &str, opened: V| predates(&json!({ "date": date }), &opened).is_some();
+        assert!(check("2024", json!("2025-01-02")));
+        assert!(check("2024-05", json!("2024-06-01")));
+        assert!(!check("2024-06", json!("2024-06-30")));
+        assert!(!check("2024", json!("2024-12-31")));
+        assert!(!check("2025", json!("2024-12-31")));
+        assert!(!check("rolling", json!("2024-12-31")));
+        assert!(!check("2024", V::Null));
     }
 
     #[test]

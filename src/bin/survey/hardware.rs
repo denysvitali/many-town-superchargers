@@ -321,6 +321,7 @@ fn reconcile(doc: &V, feed: &V, history: &V) -> Result<V> {
             None => row["result"] = json!("unmatched"),
             Some(id) if candidates.len() == 1 && claims[id] == 1 => {
                 let record = records[id];
+                row["opened"] = record["dateOpened"].clone();
                 // A history link can explain a stale number only after the normal
                 // worldwide match. Never use it to choose between claimants.
                 let conversion = record["osmId"]

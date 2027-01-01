@@ -183,7 +183,7 @@ def copy_file(source, dest, name):
             raise ValueError(f"conflicting evidence in {source.name}: {name}")
         return
     target.parent.mkdir(exist_ok=True)
-    shutil.copyfile(path, target)
+    shutil.copy2(path, target)  # The survey dates only recently fetched frames.
 
 
 def copy_evidence(batch, dest, selected, records=()):
@@ -208,7 +208,7 @@ def copy_evidence(batch, dest, selected, records=()):
                 raise ValueError("invalid aerial path")
             if hashlib.sha256((source / image["file"]).read_bytes()).hexdigest() != image["sha256"]:
                 raise ValueError(f"changed image for {row['id']}")
-            paths.append(image["file"])
+            paths += [image["file"], image["file"].removesuffix("jpg") + "json"]
         for name in paths:
             copy_file(source, dest, name)
 

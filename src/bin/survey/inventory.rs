@@ -107,6 +107,9 @@ pub(super) fn review(
             match aerial::View::new(at, 120.).obtain(p, &dir, slots) {
                 Ok(image) => {
                     cached += 1;
+                    if let Some(flag) = aerial::predates(&image, &row["opened"]) {
+                        row["flag"] = json!(flag);
+                    }
                     let sha = image["sha256"].as_str().ok_or("missing aerial digest")?;
                     let key = hash(format!("inventory-aerial-v1:{digest}:{id}:{sha}"));
                     row["image"] = image;

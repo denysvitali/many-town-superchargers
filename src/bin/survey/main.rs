@@ -220,6 +220,7 @@ fn inspect(
     } else {
         flags.push("no configured aerial coverage".into())
     }
+    flags.extend(audit.and_then(|row| aerial::predates(&image, &row["opened"])));
     let (lines, parking) = if image["visualOnly"] == true {
         flags.push("visual comparison only · tracing disabled".into());
         (vec![], V::Null)
