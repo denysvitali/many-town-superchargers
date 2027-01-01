@@ -9,7 +9,7 @@ type Points = BTreeMap<String, Point>;
 
 // Surface chord between WGS84 positions at zero ellipsoid height, in cm.
 // No Web Mercator scale approximation or geographic rounding at the gate.
-fn cm(a: Point, b: Point) -> f64 {
+pub(super) fn cm(a: Point, b: Point) -> f64 {
     fn xyz([lon, lat]: Point) -> [f64; 3] {
         let (s, c) = lat.to_radians().sin_cos();
         let (y, x) = lon.to_radians().sin_cos();

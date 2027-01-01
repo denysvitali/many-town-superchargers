@@ -1,6 +1,7 @@
 //! Private OSM and orthophoto review. Never synthesize missing pedestals.
 mod aerial;
 mod context;
+mod hardware;
 mod markings;
 mod precision;
 mod profile;
@@ -227,15 +228,19 @@ fn inspect(
 }
 fn main() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
-    let usage = "usage: survey SITES.json BATCH pilot|all|CC,CC|node/ID,way/ID [--fetch N] [--context N] [--require-cm 1..100]";
+    let usage = "usage: survey SITES.json BATCH pilot|all|CC,CC|node/ID,way/ID [--fetch N] [--context N] [--require-cm 1..100]\n       survey SITES.json BATCH all --hardware-only allSites.json";
     if args.len() < 3 || (args.len() - 3) % 2 != 0 {
         return Err(usage.into());
     }
+    let mut inventory = None;
     let mut fetch = None;
     let mut neighbourhood = None;
     let mut strict = None;
     for pair in args[3..].as_chunks::<2>().0 {
         match pair[0].as_str() {
+            "--hardware-only" if args.len() == 5 && args[2] == "all" => {
+                inventory = Some(Path::new(&pair[1]))
+            }
             "--fetch" if fetch.is_none() => fetch = Some(pair[1].parse()?),
             "--context" if neighbourhood.is_none() => {
                 neighbourhood = Some(pair[1].parse::<usize>()?)
@@ -264,6 +269,9 @@ fn main() -> Result<()> {
         return Err("invalid batch name".into());
     }
     let dir = Path::new("out/surveys").join(batch);
+    if let Some(feed) = inventory {
+        return hardware::run(Path::new(&args[0]), feed, &dir);
+    }
     // Invalidate the previous qualified export even on a failed rebuild.
     for file in ["qualified.geojson", "precision.json"] {
         let path = dir.join(file);
