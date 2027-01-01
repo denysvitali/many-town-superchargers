@@ -2,10 +2,23 @@ import { strict as assert } from 'node:assert';
 import test from 'node:test';
 import { Vector2 } from 'three';
 import { visibleRuns } from './dividers.js';
-import { Detail } from './landscape.js';
+import { Detail, roundedFooting } from './landscape.js';
 
 const a = new Vector2(0,0), b = new Vector2(5,0);
 const post = (x,y=0) => ({at:new Vector2(x,y)});
+
+test('round-ended precast pads keep the surveyed width, depth and height',()=>{
+    const geometry = roundedFooting();
+    const detail = new Detail();
+    detail.post({...post(4,6),turn:90,footing:{width:1.08,depth:.5,height:.14,rounded:true}},false);
+    const [placement] = detail.parts.get('roundedFooting');
+    geometry.applyMatrix4(placement);
+    geometry.computeBoundingBox();
+    const {min,max} = geometry.boundingBox;
+    const bounds = [...min.toArray(),...max.toArray()].map(n=>Math.round(n*100));
+    assert.deepEqual(bounds,[375,0,546,425,14,654]);
+    assert.equal(detail.parts.has('footing'),false);
+});
 
 test('only intersecting bases interrupt paint, independent of post order',()=>{
     assert.deepEqual(visibleRuns(a,b,[post(1,1),post(-2)],true),[[0,5]]);

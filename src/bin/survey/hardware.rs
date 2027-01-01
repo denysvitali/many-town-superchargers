@@ -60,7 +60,15 @@ pub(super) fn closed(site: &V) -> bool {
     })
 }
 
-fn assess(row: &mut V, site: &V, record: &V, number: u64, web: Option<&str>, conversion: &V) {
+fn assess(
+    row: &mut V,
+    site: &V,
+    record: &V,
+    number: u64,
+    web: Option<&str>,
+    conversion: &V,
+    reference: &V,
+) {
     let mut issues = Vec::new();
     let mut evidence = Vec::new();
     if let Some(id) = record["osmId"].as_u64() {
@@ -68,7 +76,9 @@ fn assess(row: &mut V, site: &V, record: &V, number: u64, web: Option<&str>, con
             evidence.push("osmId")
         } else if conversion["node"] == id
             && site["id"].as_str().is_some_and(|s| s.starts_with("way/"))
-            && web.is_some_and(|w| conversion["locationId"] == w)
+            && (web.is_some_and(|w| conversion["locationId"] == w)
+                || (reference["kind"] == "ref:EU:EVSE"
+                    && reference["locationId"] == conversion["locationId"]))
             && conversion["changeset"].as_u64().is_some_and(|n| n > 0)
             && matches!(
                 conversion["link"].as_str(),
@@ -87,6 +97,10 @@ fn assess(row: &mut V, site: &V, record: &V, number: u64, web: Option<&str>, con
         } else {
             issues.push("different Tesla ID")
         }
+    }
+    if let Some(tag) = reference["kind"].as_str() {
+        evidence.push(tag);
+        row["stationReference"] = reference.clone();
     }
     let distance = gap(site, record);
     if distance.is_none_or(|d| d > MAX_GAP_M) {
@@ -164,7 +178,59 @@ fn assess(row: &mut V, site: &V, record: &V, number: u64, web: Option<&str>, con
     }
 }
 
-fn reconcile(doc: &V, feed: &V, conversions: &V) -> Result<V> {
+// The private station reference file is bound to both input hashes. Recheck
+// the identity, release provenance and parcel before admitting another claim.
+fn reference_id(site: &V, proof: &V, operator: &V, records: &BTreeMap<u64, &V>) -> Option<u64> {
+    let id = proof["inventoryId"].as_u64()?;
+    let record = records.get(&id)?;
+    let key = location(record["locationId"].as_str()?)?;
+    if !site["id"].as_str()?.starts_with("way/")
+        || !site["web"].is_null()
+        || proof["version"].as_u64()? == 0
+        || proof["locationId"] != key
+        || site["stalls"].as_u64()? == 0
+        || site["stalls"] != record["stallCount"]
+        || record["status"] != "OPEN"
+        || record["address"]["region"] != "Europe"
+        || !site["region"].is_string()
+        || site["region"] != record["address"]["country"]
+        || gap(site, record)? > 50.
+    {
+        return None;
+    }
+    let value = proof["ref"].as_str()?;
+    match proof["kind"].as_str()? {
+        "ref:supercharge_info" if value == id.to_string() && proof["conversion"].is_null() => {
+            Some(id)
+        }
+        "ref:EU:EVSE" => {
+            let station = value.strip_prefix("FR*TSL*P")?;
+            let digest = operator["sha256"].as_str()?;
+            let link = &proof["conversion"];
+            (site["region"] == "France"
+                && !station.is_empty()
+                && station
+                    .bytes()
+                    .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+                && operator["dataset"] == "62ea8cd6af9f2e745fa84023"
+                && digest.len() == 64
+                && digest.bytes().all(|c| c.is_ascii_hexdigit())
+                && operator["resource"].is_string()
+                && proof["updated"].is_string()
+                && link["locationId"] == key
+                && link["node"].as_u64()? > 0
+                && link["node"] == record["osmId"]
+                && link["link"] == "deleted"
+                && link["wayVersion"] == 1
+                && link["nodeVersion"].as_u64()? > 1
+                && link["changeset"].as_u64()? > 0)
+                .then_some(id)
+        }
+        _ => None,
+    }
+}
+
+fn reconcile(doc: &V, feed: &V, history: &V) -> Result<V> {
     let sites = select(doc, "all")?;
     let mut records = BTreeMap::new();
     let mut by_number = BTreeMap::<u64, Vec<u64>>::new();
@@ -196,6 +262,11 @@ fn reconcile(doc: &V, feed: &V, conversions: &V) -> Result<V> {
     // Check both directions across the whole map, including inactive rivals.
     let mut claims = BTreeMap::<u64, usize>::new();
     let mut matches = vec![];
+    let references = &history["references"];
+    if !references.is_null() && !references.is_object() {
+        return Err("invalid station references".into());
+    }
+    let mut checked = 0;
     for site in sites {
         let id = site["id"].as_str().unwrap();
         let number = id
@@ -215,16 +286,33 @@ fn reconcile(doc: &V, feed: &V, conversions: &V) -> Result<V> {
         if let Some(ids) = web.as_ref().and_then(|k| by_location.get(k)) {
             candidates.extend(ids.iter().copied())
         }
+        let reference = &references[id];
+        if !reference.is_null() {
+            let candidate = reference_id(site, reference, &history["operator"], &records)
+                .ok_or_else(|| format!("invalid station reference for {id}"))?;
+            candidates.insert(candidate);
+            if reference["kind"] == "ref:EU:EVSE" {
+                candidates.extend(
+                    by_location[reference["locationId"].as_str().unwrap()]
+                        .iter()
+                        .copied(),
+                );
+            }
+            checked += 1;
+        }
         for &id in &candidates {
             *claims.entry(id).or_default() += 1
         }
-        matches.push((site, number, web, candidates));
+        matches.push((site, number, web, candidates, reference));
+    }
+    if references.as_object().is_some_and(|r| r.len() != checked) {
+        return Err("station reference outside the current map".into());
     }
     let mut rows = vec![];
     let mut results = BTreeMap::new();
     let mut issues = BTreeMap::new();
     let mut confirmed = BTreeMap::new();
-    for (site, number, web, candidates) in matches {
+    for (site, number, web, candidates, reference) in matches {
         let mut row = json!({
             "id":site["id"], "region":site["region"], "capacity":site["stalls"],
             "posts":list(&site["posts"]).len(), "candidates":candidates,
@@ -238,9 +326,23 @@ fn reconcile(doc: &V, feed: &V, conversions: &V) -> Result<V> {
                 let conversion = record["osmId"]
                     .as_u64()
                     .filter(|n| by_number[n].len() == 1)
-                    .map(|_| &conversions[site["id"].as_str().unwrap()])
+                    .map(|_| {
+                        if reference.is_null() {
+                            &history["ways"][site["id"].as_str().unwrap()]
+                        } else {
+                            &reference["conversion"]
+                        }
+                    })
                     .unwrap_or(&V::Null);
-                assess(&mut row, site, record, number, web.as_deref(), conversion)
+                assess(
+                    &mut row,
+                    site,
+                    record,
+                    number,
+                    web.as_deref(),
+                    conversion,
+                    reference,
+                )
             }
             _ => row["result"] = json!("ambiguous"),
         }
@@ -288,7 +390,7 @@ pub(super) fn run(map: &Path, feed: &Path, dir: &Path, history: Option<&Path>) -
     let mut digest = None;
     if let Some(path) = history {
         let raw = fs::read(path)?;
-        let mut data: V = serde_json::from_slice(&raw)?;
+        let data: V = serde_json::from_slice(&raw)?;
         if data["mapSha256"] != map_hash
             || data["feedSha256"] != feed_hash
             || data["distribution"] != "local only"
@@ -296,7 +398,7 @@ pub(super) fn run(map: &Path, feed: &Path, dir: &Path, history: Option<&Path>) -
         {
             return Err("conversion evidence does not match audit inputs".into());
         }
-        conversions = data["ways"].take();
+        conversions = data;
         digest = Some(hash(raw));
     }
     let mut report = reconcile(
@@ -488,6 +590,36 @@ fn check_photo(photo: &V, sources: &[V], today: Date) -> Option<()> {
         return None;
     }
     Some(())
+}
+
+/// An observed aisle can disambiguate which side of a hoop row faces traffic.
+/// Keep the mapped axis. Never infer the reader edge of a V4 from an aisle.
+pub(super) fn aisle_bearings(site: &V, review: &V, audit: Option<&V>) -> Option<Vec<Option<f64>>> {
+    let posts = list(&site["posts"]);
+    let count = posts.len();
+    let reversed = review["aisleReversals"].as_array()?;
+    if reversed.is_empty()
+        || !review["image"]["sha256"].is_string()
+        || review["image"]["visualOnly"] == true
+        || review.get("photoFacing").is_some()
+        || review["note"].as_str()?.trim().is_empty()
+        || review["reported"] != count
+        || site["stalls"] != count
+        || site["v4"] == true
+        || model(audit?, count)?.1 != 0
+    {
+        return None;
+    }
+    let mut headings = vec![None; count];
+    for index in reversed {
+        let i = usize::try_from(index.as_u64()?).ok()?;
+        let bearing = posts.get(i)?[2].as_f64()?;
+        if headings[i].is_some() || !bearing.is_finite() {
+            return None;
+        }
+        headings[i] = Some((bearing + 180.).rem_euclid(360.));
+    }
+    Some(headings)
 }
 
 /// Apply observed orientations only in the order of an intact OSM post list.
@@ -755,13 +887,115 @@ mod tests {
     }
 
     #[test]
+    fn reviewed_aisle_only_reverses_listed_hoops_on_usable_imagery() {
+        let (mut map, mut feed) = inputs();
+        map["sites"][0]["posts"] = json!([[1, 2, 182], [1, 3, 270], [1, 4, 1]]);
+        let review = json!({"image":{"sha256":"abc"},"reported":3,"note":"visible aisle",
+                            "aisleReversals":[0,2]});
+        let check = |feed: &V, review: &V| {
+            let audit = reconcile(&map, feed).unwrap();
+            aisle_bearings(&map["sites"][0], review, Some(&audit["sites"][0]))
+        };
+        assert!(check(&feed, &review).is_none());
+        feed[0]["stalls"] = json!({"v3":3});
+        assert_eq!(
+            check(&feed, &review).unwrap(),
+            vec![Some(2.), None, Some(181.)]
+        );
+        for invalid in [
+            json!([3]),
+            json!([1, 1]),
+            json!([-1]),
+            json!([]),
+            json!([1.5]),
+        ] {
+            let mut bad = review.clone();
+            bad["aisleReversals"] = invalid;
+            assert!(check(&feed, &bad).is_none());
+        }
+        for (key, value) in [
+            ("image", V::Null),
+            ("image", json!({"sha256":"a","visualOnly":true})),
+            ("photoFacing", json!({})),
+            ("reported", json!(2)),
+        ] {
+            let mut bad = review.clone();
+            bad[key] = value;
+            assert!(check(&feed, &bad).is_none());
+        }
+    }
+
+    #[test]
+    fn station_tag_adds_a_claim_but_never_resolves_collisions() {
+        let (mut map, mut feed) = inputs();
+        let address = json!({"region":"Europe","country":"United Kingdom"});
+        feed[0]["address"] = address.clone();
+        feed[0]["osmId"] = V::Null;
+        map["sites"][0]["region"] = address["country"].clone();
+        map["sites"][0]["web"] = V::Null;
+        let proof = json!({"kind":"ref:supercharge_info","ref":"10","inventoryId":10,
+                    "version":2,"locationId":"test-1"});
+        let mut history = json!({"references":{"way/7":proof}, "ways":{}});
+        let result = |map: &V, feed: &V, history: &V| {
+            super::reconcile(map, feed, history).unwrap()["sites"][0].clone()
+        };
+        let row = result(&map, &feed, &history);
+        assert_eq!(row["result"], "confirmed");
+        assert_eq!(row["matchedBy"], json!(["ref:supercharge_info"]));
+        feed[0]["osmId"] = json!(92);
+        assert_eq!(result(&map, &feed, &history)["result"], "review");
+        feed[0]["osmId"] = V::Null;
+        let rival = json!({"id":30,"status":"CLOSED","osmId":7});
+        assert_eq!(
+            result(&map, &json!([feed[0], rival]), &history)["result"],
+            "ambiguous"
+        );
+        let mut other = map["sites"][0].clone();
+        other["id"] = json!("way/8");
+        map["sites"].as_array_mut().unwrap().push(other);
+        history["references"]["way/8"] = proof;
+        assert_eq!(result(&map, &feed, &history)["result"], "ambiguous");
+        history["references"]["way/7"]["ref"] = json!("101");
+        assert!(super::reconcile(&map, &feed, &history).is_err());
+    }
+
+    #[test]
+    fn roaming_code_needs_operator_provenance_and_deleted_station_link() {
+        let (mut map, mut feed) = inputs();
+        feed[0]["address"] = json!({"region":"Europe","country":"France"});
+        feed[0]["osmId"] = json!(8);
+        map["sites"][0]["region"] = json!("France");
+        map["sites"][0]["web"] = V::Null;
+        let proof = json!({"kind":"ref:EU:EVSE","ref":"FR*TSL*P5","inventoryId":10,
+                    "version":2,"locationId":"test-1","updated":"2026-01-01",
+                    "conversion":{"node":8,"nodeVersion":2,"wayVersion":1,"locationId":"test-1",
+                        "changeset":9,"link":"deleted"}});
+        let mut history = json!({"references":{"way/7":proof}, "ways":{}});
+        assert!(super::reconcile(&map, &feed, &history).is_err());
+        history["operator"] = json!({"dataset":"62ea8cd6af9f2e745fa84023","resource":"sample",
+                                   "sha256":"a".repeat(64)});
+        let result = super::reconcile(&map, &feed, &history).unwrap();
+        assert_eq!(
+            result["sites"][0]["matchedBy"],
+            json!(["osmConversion", "ref:EU:EVSE"])
+        );
+        assert_eq!(result["sites"][0]["result"], "confirmed");
+        let inactive = json!({"id":12,"status":"CLOSED","locationId":"test-1"});
+        let rivals = json!([feed[0], inactive]);
+        let result = super::reconcile(&map, &rivals, &history).unwrap();
+        assert_eq!(result["sites"][0]["result"], "ambiguous");
+        history["references"]["way/7"]["conversion"]["node"] = json!(10);
+        assert!(super::reconcile(&map, &feed, &history).is_err());
+    }
+
+    #[test]
     fn conversion_requires_a_unique_claim_and_changes_only_the_number_check() {
         let (map, mut feed) = inputs();
         feed[0]["osmId"] = json!(8);
         let history =
             json!({"way/7":{"node":8,"locationId":"test-1","changeset":1,"link":"boundary"}});
         let audit = |feed: &V, history: &V| {
-            super::reconcile(&map, feed, history).unwrap()["sites"][0].clone()
+            super::reconcile(&map, feed, &json!({"ways":history})).unwrap()["sites"][0].clone()
         };
         let row = audit(&feed, &history);
         assert_eq!(row["result"], "confirmed");

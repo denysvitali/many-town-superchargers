@@ -95,7 +95,7 @@ for (const s of index.sites) {
         if (sketch.surfaces) {
             assert(!sketch.pavers, 'Use separate surface polygons or one grid for the lot');
             context.surfaces = sketch.surfaces.map(({ring,material,bearing}) => {
-                assert(['redAsphalt','greenAsphalt','blueAsphalt','gravel','greyGravel','blockPaving','darkPaving','grassGrid',
+                assert(['redAsphalt','darkAsphalt','greenAsphalt','blueAsphalt','gravel','greyGravel','blockPaving','darkPaving','grassGrid',
                     'interlocking','darkInterlocking','concrete','artificialTurf','poolWater'].includes(material));
                 assert(Array.isArray(ring) && ring.length >= 3 && ring.every(inImage));
                 if (bearing !== undefined)
@@ -127,19 +127,20 @@ for (const s of index.sites) {
         if (sketch.footings) {
             assert(Array.isArray(sketch.footings));
             context.footings = [];
-            for (const {post,width,depth,height} of sketch.footings) {
+            for (const {post,width,depth,height,rounded=false} of sketch.footings) {
                 assert(Number.isInteger(post) && post >= 0 && post < posts.length);
                 assert(!context.footings[post], 'Duplicate post footing');
                 assert([width,depth,height].every(Number.isFinite));
                 assert(width >= (site.v4 ? .22 : .9) && width <= 2.5);
                 assert(depth >= (site.v4 ? .68 : .36) && depth <= 2.5);
                 assert(height > 0 && height <= .75);
-                context.footings[post] = {width,depth,height};
+                assert(typeof rounded === 'boolean' && (!rounded || width >= depth));
+                context.footings[post] = {width,depth,height,rounded};
             }
         }
         const paint = ['white','yellow','blue','red','green'];
         context.stencils = (sketch.stencils ?? []).map(({line,kind,color='white'}) => {
-            assert(['riservato','evPlug','tesla','teslaT'].includes(kind));
+            assert(['riservato','evPlug','plug','tesla','teslaT'].includes(kind));
             assert(paint.includes(color));
             return {line:measuredSpan(line),kind,color};
         });

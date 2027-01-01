@@ -92,7 +92,7 @@ fn apply_review(
         return true;
     }
     row["note"] = note["note"].clone();
-    for key in ["photoHardware", "photoFacing"] {
+    for key in ["photoHardware", "photoFacing", "aisleReversals"] {
         if let Some(photo) = note.get(key) {
             row[key] = photo.clone();
         }
@@ -331,6 +331,18 @@ fn inspect(
             directions = Some(bearings);
         } else {
             flags.push("check photo bearings, date, count, source and hardware".into());
+            hold = true;
+        }
+    }
+    if !hold && let Some(flips) = result.get("aisleReversals") {
+        if let Some(bearings) = hardware::aisle_bearings(site, &result, audit) {
+            evidence["aisleReversals"] = flips.clone();
+            evidence["positions"] = json!("OSM posts, estimated aisle direction from aerial");
+            evidence["attribution"] = image["attribution"].clone();
+            flags.push("hoop headings estimated from aisle · local only".into());
+            directions = Some(bearings);
+        } else {
+            flags.push("check aerial, reversed post indices, count and hoop hardware".into());
             hold = true;
         }
     }

@@ -143,6 +143,10 @@ function aggregate(grey) {
 // The traced span locates each individual marking. Lettering and icons
 // approximate the paint appearance without embedding reference photographs.
 function stencilTexture(kind) {
+    if (kind === 'plug') return canvas(256,512,g => {
+        g.fillStyle = '#fff';
+        g.fill(new Path2D('M0 94H46V4H78V94H178V4H210V94H256V151Q255 257 145 278V508H111V278Q1 257 0 151Z'));
+    });
     if (kind === 'teslaT') return canvas(384,384,g => {
         g.fillStyle = '#fff';
         g.fill(new Path2D('M4 32 Q192 -24 380 32 L374 52 Q192 -1 10 52 Z M13 64 Q89 42 165 42 L192 76 L219 42 Q295 42 371 64 L354 101 Q305 78 228 85 L192 380 L156 85 Q79 78 30 101 Z'));
@@ -393,6 +397,7 @@ export class SiteScene {
             artificialTurf: ground({...lawn,color:new T.Color(.95,3.9,1.8)},1.4,4),
             road: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#b9babb', roughness: 0.9 }, 3, 2),
             redAsphalt: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#c47160', roughness: 0.9 }, 3, 4),
+            darkAsphalt: ground({map:asphalt,normalMap:bumps,normalScale:bump,color:'#58595b',roughness:.84},3,4),
             greenAsphalt: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#58a87e', roughness: 0.9 }, 3, 4),
             blueAsphalt: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#4a91cc', roughness: 0.9 }, 3, 4),
             path: ground({ map: concrete, normalMap: joints, normalScale: bump, color: new T.Color(1.15, 1.2, 1.3), roughness: 0.85 }, 1.8, 1),
@@ -699,7 +704,7 @@ export class SiteScene {
             if (finish === 'gravel' || finish === 'greyGravel')
                 this.ground[finish] ??= this.makeGravel(finish === 'greyGravel');
             if (finish === 'poolWater') this.ground.poolWater ??= poolWater();
-            if (['redAsphalt','greenAsphalt','blueAsphalt','gravel','greyGravel','concrete','artificialTurf','poolWater'].includes(finish)) {
+            if (['redAsphalt','darkAsphalt','greenAsphalt','blueAsphalt','gravel','greyGravel','concrete','artificialTurf','poolWater'].includes(finish)) {
                 this.add(geometry,this.ground[finish]);
                 continue;
             }

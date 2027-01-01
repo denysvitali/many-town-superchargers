@@ -8,11 +8,11 @@ import subprocess
 import time
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import urlsplit
 
 from shapely import Point, Polygon
 
 from explorer import distance, genuine, power
+from station_refs import irve, references, station_refs
 
 ROOT = Path("out/surveys/worldwide")
 API = "https://api.openstreetmap.org/api/0.6"
@@ -52,23 +52,6 @@ def fetch(kind, keys, cache, online):
     if data.keys() != set(keys):
         raise ValueError("incomplete OSM history response")
     return data
-
-
-def references(tags):
-    """Check all Tesla location claims in an edit, including old Find Us queries."""
-    ids = {tags["ref:tesla"].lower()} if tags.get("ref:tesla") else set()
-    try:
-        url = urlsplit(tags.get("website", ""))
-    except ValueError:
-        return ids
-    if url.hostname not in ("tesla.com", "www.tesla.com"):
-        return ids
-    parts = url.path.rstrip("/").split("/")
-    if len(parts) >= 4 and parts[-3:-1] in (["location", "supercharger"], ["guest", "site"]):
-        ids.add(parts[-1].lower())
-    if "findus" in parts:
-        ids.update(arg[9:].lower() for arg in url.query.split("&") if arg.startswith("location="))
-    return ids
 
 
 def reduced_station(previous, node, edit):
@@ -292,7 +275,12 @@ def resolve(pairs, sites, load, claimed=()):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--fetch", action="store_true", help="fetch uncached OSM revisions")
+    parser.add_argument("--station-refs", action="store_true", help="check explicit OSM station tags")
+    parser.add_argument("--irve", type=Path, help="private Tesla France operator CSV")
+    parser.add_argument("--metadata", type=Path, help="corresponding data.gouv.fr dataset JSON")
     args = parser.parse_args()
+    if bool(args.irve) != bool(args.metadata):
+        parser.error("supply both --irve and --metadata")
     report = json.loads((ROOT / "hardware.json").read_bytes())
     if "conversionsSha256" in report:
         raise ValueError("start with a plain worldwide hardware audit")
@@ -322,6 +310,15 @@ def main():
     matches = resolve(pairs, sites, lambda kind, keys: fetch(kind, keys, cache, args.fetch), claimed)
     doc = {k: report[k] for k in ("mapSha256", "feedSha256", "distribution", "attribution")}
     doc["ways"] = matches
+    if args.station_refs or args.irve:
+        register = {}
+        if args.irve:
+            register, doc["operator"] = irve(args.irve.read_bytes(), json.loads(args.metadata.read_bytes()))
+        directory = cache / "references"
+        directory.mkdir(exist_ok=True)
+        doc["references"] = station_refs(report, osm, records,
+            lambda kind, keys: fetch(kind, keys, directory, args.fetch), register)
+        print(len(doc["references"]), "explicit station references")
     (ROOT / "conversions.json").write_text(json.dumps(doc, sort_keys=True, indent=2) + "\n")
     print(len(matches), "documented conversions of", len(pairs), "candidate ways")
 

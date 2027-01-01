@@ -5,6 +5,16 @@ const up = new T.Vector3(0, 1, 0);
 const box = (x, y, z, width, height, depth, turn = 0) => new T.Matrix4().compose(
     new T.Vector3(x, y, z), new T.Quaternion().setFromAxisAngle(up, turn), new T.Vector3(width, height, depth));
 
+// Rounded ends on a precast hoop pad. The instance supplies its measured extents.
+export function roundedFooting() {
+    const outline = new T.Shape();
+    outline.absarc(.25,0,.25,-Math.PI/2,Math.PI/2);
+    outline.absarc(-.25,0,.25,Math.PI/2,1.5*Math.PI);
+    outline.closePath();
+    return new T.ExtrudeGeometry(outline,{depth:1,bevelEnabled:false,curveSegments:6})
+        .translate(0,0,-.5).scale(1,2,1).rotateX(-Math.PI/2);
+}
+
 export function finishes(canvas, random, leaf, mask) {
     const material = (color, roughness = 0.86, metallic = 0) =>
         new T.MeshStandardMaterial({ color, roughness, metalness: metallic });
@@ -121,6 +131,7 @@ export function finishes(canvas, random, leaf, mask) {
         ledge:block(material('#d5d0c6',.85)),
         rubber:block(material('#28282a',.94)), reflector:block(material('#ecb225',.62)),
         trim:block(material('#adaea9',.55,.22)), footing:block(material('#8e8981')),
+        roundedFooting:{geometry:roundedFooting(),material:material('#9e9b91')},
         timber:block(material('#926847')), stained:block(material('#504036')),
         reveal:block(material('#384144',.52,.33)), glass:block(glass),
         skirt:{geometry:new T.PlaneGeometry().rotateX(-Math.PI/2),
@@ -301,7 +312,8 @@ export class Detail {
         const turn=-p.turn*Math.PI/180;
         this.put('shade',box(p.at.x,.009,p.at.y,slab?1.45:2.1,1,slab?1.95:1.35,turn));
         const {width,depth,height} = p.footing ?? {width:slab ? .49 : 1, depth:slab ? .86 : .48, height:.026};
-        this.put('footing',box(p.at.x,height/2,p.at.y,width,height,depth,turn));
+        this.put(p.footing?.rounded ? 'roundedFooting' : 'footing',
+            box(p.at.x,height/2,p.at.y,width,height,depth,turn));
     }
 
     finish(stage) {
