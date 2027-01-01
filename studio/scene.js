@@ -47,6 +47,41 @@ function canvas(w, h, draw) {
     return t;
 }
 
+// Same nominal cell pitch as the native permeable grid. One continuous
+// surface across the row, with a column of red inserts aligned to each post.
+function parkingGrid(geometry, posts, facing) {
+    const along = side(facing), { position, uv } = geometry.attributes;
+    const points = Array.from({ length: position.count }, (_, i) =>
+        new T.Vector2(position.getX(i), position.getZ(i)));
+    const u = points.map(p => p.dot(along)), start = Math.min(...u);
+    const rows = 8, cell = 24, pitch = 0.273;
+    const columns = Math.ceil((Math.max(...u) - start) / pitch);
+    // A changed outline must not allocate an unbounded texture.
+    if (!columns || columns * cell > 4096) return null;
+    const inserts = new Set(posts.map(p => Math.floor((p.at.dot(along) - start) / pitch)));
+    points.forEach((p, i) => uv.setXY(i, (u[i] - start) / (columns * pitch), p.dot(facing) / (rows * 0.28)));
+    const map = canvas(columns * cell, rows * cell, (g, w, h) => {
+        const r = random('pavers');
+        g.fillStyle = '#b8b5a9';
+        g.fillRect(0, 0, w, h);
+        for (let x = 0; x < columns; x++) for (let y = 0; y < rows; y++) {
+            const red = inserts.has(x);
+            g.fillStyle = red ? '#b96450' : r() < 0.5 ? '#716c52' : '#797c54';
+            g.beginPath();
+            g.roundRect(x * cell + 4, y * cell + 4, 16, 16, 2);
+            g.fill();
+        }
+        for (let i = 0; i < w * h / 5; i++) {
+            g.fillStyle = r() < 0.5 ? '#0002' : '#fff2';
+            g.fillRect(r() * w, r() * h, 1, 1);
+        }
+    });
+    map.colorSpace = T.SRGBColorSpace;
+    return new T.MeshStandardMaterial({
+        map, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12,
+    });
+}
+
 export class SiteScene {
     constructor(element) {
         this.renderer = new T.WebGLRenderer({ canvas: element, antialias: true, powerPreference: 'high-performance' });
@@ -284,6 +319,9 @@ export class SiteScene {
             if (o.isInstancedMesh) o.dispose();
             else if (o.isMesh) o.geometry.dispose();
         });
+        this.grid?.map.dispose();
+        this.grid?.dispose();
+        this.grid = null;
         this.scene.remove(this.group);
     }
 
@@ -336,20 +374,12 @@ export class SiteScene {
         }
         if (outline) {
             const shape = new T.Shape(outline.map(p => new T.Vector2(p.x, -p.y)));
-            this.add(new T.ShapeGeometry(shape).rotateX(-Math.PI / 2), this.ground.lot);
+            const surface = new T.ShapeGeometry(shape).rotateX(-Math.PI / 2);
+            if (this.site.pavers) this.grid = parkingGrid(surface, this.posts, this.facing);
+            this.add(surface, this.grid ?? this.ground.lot);
         } else {
             for (const bay of bays) this.quads([bay], 0, this.ground.lot);
         }
-        // Mark the two long edges of each mapped space.
-        const lines = [];
-        for (const bay of bays) {
-            const sides = bay.map((p, i) => [p, bay[(i + 1) % bay.length]]).sort((a, b) => b[0].distanceTo(b[1]) - a[0].distanceTo(a[1]));
-            for (const [a, b] of sides.slice(0, 2)) {
-                const d = b.clone().sub(a);
-                lines.push(this.rectangle(a.clone().add(b).multiplyScalar(0.5), d.clone().normalize(), 0.11, d.length()));
-            }
-        }
-        for (const q of lines) this.quads([q], 0, this.paintwork);
     }
 
     build(buildings, posts, bays) {

@@ -59,6 +59,22 @@ def insert(path, anchor, extra, occurrences=1):
     path.write_text(text.replace(anchor, anchor + extra, 1))
 
 
+# The reviewed paving already carries the dividers. Exclude just these
+# mapped spaces from the upstream parking paint inference.
+bays = sorted(p["bay"] for p in layout["posts"])
+if len(set(bays)) != len(posts) or any(type(b) != int or b <= 0 for b in bays):
+    raise ValueError("invalid reviewed bay IDs")
+markings = root.parents[1] / "map-markings/src"
+install_text(markings / "station_bays.rs", f"&{bays}\n")
+insert(
+    markings / "parking.rs",
+    "fn surface(f: &Feature) -> bool {",
+    """
+    let bays: &[u64] = include!("station_bays.rs");
+    if bays.iter().any(|&id| f.id == map_core::Id::new(map_core::Kind::OsmWay, id)) {
+        return false;
+    }""",
+)
 insert(folder.with_suffix(".rs"), "mod obj;", "\npub mod stations;")
 insert(
     root / "tiles.rs",

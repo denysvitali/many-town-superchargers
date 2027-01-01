@@ -17,13 +17,13 @@ from regional import tesla_id, write, xy
 REGIONS = {"ireland-and-northern-ireland": "Ireland & Northern Ireland"}
 
 
-# OSM has no hardware generation. Above 250 kW it has to be V4, and we reviewed these sites.
-V4 = {
-    review["tesla"]
+# Appearance reviews never supply geometry to the explorer.
+REVIEWS = {
+    review["tesla"]: review
     for review in (
         json.loads(f.read_text()) for f in (Path(__file__).parents[1] / "overrides").glob("*.json")
     )
-    if review.get("generation") == "v4"
+    if "tesla" in review
 }
 
 
@@ -217,6 +217,7 @@ def describe(site):
     powers = [power(t) for t in (tags, *(p["tags"] for p in site["posts"]))]
     kw = max(filter(None, powers), default=None)
     link = tags.get("website", "")
+    review = REVIEWS.get(site.get("ref"), {})
     item = {
         "id": site["id"],
         "at": [round(v, 6) for v in site["lat_lon"]],
@@ -234,7 +235,11 @@ def describe(site):
         "bays": [[[round(v, 7) for v in c] for c in bay] for bay in bays],
         "outline": outline if area is not None else None,
         "axis": axis(site["outline"]) if site.get("outline") and not places else None,
-        "v4": (kw or 0) > 250 or site.get("ref") in V4,
+        "v4": (kw or 0) > 250 or review.get("generation") == "v4",
+        "pavers": review.get("surface") == "grass_paver"
+        and site["id"] == f"way/{review.get('station')}"
+        and review.get("capacity") == len(places) == stalls
+        and area is not None,
     }
     return {k: v for k, v in item.items() if v not in (None, [], False)}
 

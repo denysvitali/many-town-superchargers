@@ -71,7 +71,7 @@ function addLayers() {
     });
     map.addLayer({
         id: 'lines', type: 'line', source: 'bays', minzoom: 16,
-        paint: { 'line-color': '#fff', 'line-width': ['interpolate', ['exponential', 2], ['zoom'], 16, 0.5, 21, 6] },
+        paint: { 'line-color': '#65747c', 'line-width': 1, 'line-dasharray': [3, 3] },
     });
     map.addLayer({
         id: 'clusters', type: 'circle', source: 'sites', filter: ['has', 'point_count'],

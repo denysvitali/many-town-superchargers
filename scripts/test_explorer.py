@@ -2,6 +2,7 @@ import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from chargers import hoop, slab
 from explorer import build, genuine, layout, sites
@@ -76,6 +77,21 @@ class ExplorerTest(unittest.TestCase):
         (site,) = sites([doc])
         self.assertEqual(site["axis"], 90)
         self.assertNotIn("posts", site)
+
+    def test_paving_requires_matching_review_and_mapped_row(self):
+        outline = [[-0.00001, -0.00001], [0.00005, -0.00001],
+                   [0.00005, 0.00004], [-0.00001, 0.00004], [-0.00001, -0.00001]]
+        area = station("way/1", 1, capacity="2", **{"ref:tesla": "test"}) | {"outline": outline}
+        doc = extract("austria", [area], [post(2, 0), post(3, 3)])
+        review = {"station": 1, "capacity": 2, "surface": "grass_paver"}
+        self.assertNotIn("pavers", sites([doc])[0])
+        with patch.dict("explorer.REVIEWS", {"test": review}):
+            self.assertTrue(sites([doc])[0]["pavers"])
+            area["id"] = "way/4"
+            self.assertNotIn("pavers", sites([doc])[0])
+            area["id"] = "way/1"
+            doc["posts"].pop()
+            self.assertNotIn("pavers", sites([doc])[0])
 
     def test_nearby_chargers_need_evidence(self):
         stations = [

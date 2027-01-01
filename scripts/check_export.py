@@ -5,6 +5,8 @@ import sys
 from math import cos, hypot, radians, sin, sqrt
 from pathlib import Path
 
+from shapely import Point, Polygon
+
 from generated_glb import Glb
 
 
@@ -23,6 +25,7 @@ def check(layout, path):
     data = file.data
     origin = data["asset"]["extras"]["manyTown"]["origin"]
     posts = {post["node"]: centre(post["lat_lon"], origin) for post in layout["posts"]}
+    strip = Polygon([centre(p, origin) for p in layout["boundary"]])
     faces = {node: [] for node in posts}
     metal = []
     cells = set()
@@ -30,6 +33,10 @@ def check(layout, path):
         for part in mesh["primitives"]:
             material = data["materials"][part["material"]]
             attrs = part["attributes"]
+            if material["name"] == "many-town:paint-white" and any(
+                strip.contains(Point(x, z)) for x, _, z in file.read(attrs["POSITION"])
+            ):
+                raise ValueError("Unexpected white paint on the reviewed paver strip")
             if material["name"] == "many-town:metal":
                 metal.extend(file.read(attrs["POSITION"]))
             if material["name"] == "many-town:paving.permeable-grid":
