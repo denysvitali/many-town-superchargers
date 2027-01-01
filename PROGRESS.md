@@ -127,6 +127,8 @@ Nine sites have new approximate traces covering 144 posts. They are Næstved, Ko
 
 Another 63 sites have notes, and 33 inventory records have evidence notes. Haverslev shows 40 posts against 24 in the inventory, and Slagelse shows 26 against 28. Rødekro’s ten-post OSM outline is attached to the wrong inventory record. No Norwegian site was traced.
 
+Lantmäteriet has 16 cm orthophotos of Sweden. Its public flight catalogue dates 89 of the 105 active stations after their listed opening. The official service needs an account and approval. Its Min karta web map proxies the same images without a login, but using that from the survey would bypass the access control, so it is not a source.
+
 ### Italy, Iberia and the Alps · 2027-01-01
 
 Six sites have new approximate traces covering 80 posts. They are Dalmine, Mérida, Xinzo de Limia, Torija, Sallent and Caldes de Malavella. Headings at Xinzo and Sallent could be reversed, the eastern bank at Dalmine is not photographed, and Caldes has photos of one bank only. Kemptthal, Egerkingen and Pratteln have 40 measured posts but stay on hold because no ground photo shows which way the posts face. Sources also disagree on the models at Pratteln.
