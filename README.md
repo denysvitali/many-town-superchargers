@@ -39,6 +39,8 @@ python scripts/atlas.py --survey europe-01
 
 Append any further source batch names after `pilot`. The first command replays private imagery, notes, context and measurements offline, rejects conflicting files and rebuilds the scenes. Inspect `out/surveys/europe-01/queue.json` for every open or expanding European inventory record, including unmatched sites. Open the batch’s `index.html` for aerial review. The second command links **Survey preview** on matching private map entries. It checks the audit and viewer hashes. When using [OSM history](validation/hardware.md#checking-former-station-nodes), supply the same `--conversions` file on both atlas runs.
 
+For observations without a confirmed OSM match, save `inventory/<numeric-id>.json` in the source survey batch. Include the inventory `id` and `name`, the exact `feedSha256` from the hardware audit, a dated `note`, HTTPS page `links` and an optional positive integer `reported` for the observed total. Keep media external. Inventory notes never supply OSM links or geometry. The private atlas shows current notes on the inventory pin and withholds model assignments and previews on stale reviews or count conflicts.
+
 ## Build the European index
 
 Use current stable Rust, Python 3.11 or 3.12, Bash and curl.
@@ -89,10 +91,11 @@ Append `--explorer` to reuse matching OSM scenery from `out/site` where a mapped
 For local aerial details, save `context/<slug>.json` in the batch with the current `id`, `fingerprint` and source attribution in `source` for external surveys. Use survey pixel coordinates with the first measured post as the common anchor. Use these optional fields.
 
 * `lot` is the main polygon. `parking`, `islands` and `woods` hold additional paved, raised and wooded polygons. `trees` and `lights` hold individual points.
-* Each entry in `surfaces` has a polygon `ring` and a `material` of `redAsphalt`, `blockPaving`, `darkPaving` or `grassGrid`. Trace the row and aisle separately where the material changes. Use `pavers: true` alone only for a full grid with red inserts aligned to the posts.
+* Each entry in `surfaces` has a polygon `ring` and a `material` of `redAsphalt`, `greenAsphalt`, `blockPaving`, `darkPaving` or `grassGrid`. Trace the row and aisle separately where the material changes. Use `pavers: true` alone only for a full grid with red inserts aligned to the posts.
 * Each building has a `ring`, metre `height`, optional `kind` and optional OSM way `id` to replace an existing footprint. Each rooflight in `rooflights` has a two-point `line` and roof `height`. Each boundary in `edges` has a two-point `line` and optional `kind` of `kerb`, `hedge`, `wall` or `fence`.
 * Each entry in `markings` has a two-point `line`, optional `color` (white, yellow or blue) and optional metre `width`. Trace all visible ordinary rows, crossings and hatching. This layer replaces automatic bay dividers for that scene and preserves the survey’s charging paint. It never creates a charger or changes capacity.
 * Each measured rubber stop in `wheelStops` has a two-point `line` along its centre and an optional reflector `color` of `white` or `yellow`. Omit obscured stops. Use the `power_cabinet` building kind for visible electrical enclosures.
+* Each painted symbol in `stencils` has a `kind` of `evPlug` or `riservato`. Measure a two-point `line` through its centre from left to right as seen by an approaching driver. Include only visible markings. The viewer uses an illustrative icon or lettering within that span.
 
 Keep the sketch local. Heights estimated from levels, window patterns, landscaping and lighting are illustrative. The neighbourhood importer omits complex multipolygon relations.
 
@@ -112,9 +115,11 @@ Choose the observed bay divider for each row. The optional `dividerStyle` accept
 
 Use discussion links and browser-mcp to check dated ground photos. Save **Export review** to the batch’s `reviews/` directory under the suggested filename, then rerun without `--fetch`. The compiler withholds a preview on a conflicting reported count or a changed map record or image until reviewed again. The JSON index records sources, hashes, flags and results. The review is local to that batch.
 
-Only `--fetch N` enables imagery requests for up to N uncached sites. Austria may need several tiles per site. Coverage is limited to the registered extents in [sources.json](sources.json). Dates marked rolling have unknown capture dates. For a refresh move the old JPEG out of the batch before fetching again. Keep the entire survey directory private and forum pictures external. The Pages build reads none of these outputs.
+When a documented rebuild calls the mapped positions into question, enter the reason under **Withhold 3D** (`layoutHold` in the review). This keeps the private layout on hold even if the stall count is unchanged. Clear the reason only after checking the new layout against current evidence.
 
-For German coverage, run `python scripts/aerial_regions.py out/site/sites.json --fetch` before surveying that same map. This caches the BKG VG250 state boundaries privately. Omit `--fetch` to reuse them for another snapshot. The survey checks the map hash and selects a state service only for an unambiguous interior point. Without a matching boundary index it uses the smaller rectangles in the registry. A source marked `visualOnly` permits manual comparison only. The survey disables both automatic stripe detection and tracing for those images.
+Only `--fetch N` enables imagery requests. Each uncached site uses one slot, which may cover several WMTS tiles. The survey stops fetching on HTTP 403 or 429. Coverage is limited to the registered extents in [sources.json](sources.json). Dates marked rolling have unknown capture dates. For a refresh move the old JPEG out of the batch before fetching again. Keep the entire survey directory private and forum pictures external. The Pages build reads none of these outputs.
+
+Run `python scripts/aerial_regions.py out/site/sites.json --fetch` for German coverage and repeat with `--country Italy` for Italy. This privately caches the BKG state and ISTAT province boundaries. Omit `--fetch` to reuse the boundaries on a new map. Each index is bound to one map hash. A regional service requires an unambiguous interior point. Without a matching index only sources with explicit geographic bounds are eligible. A source marked `visualOnly` permits manual comparison only. The survey disables both automatic stripe detection and tracing for those images.
 
 ### Checking position accuracy
 

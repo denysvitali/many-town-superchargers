@@ -81,7 +81,7 @@ for (const s of index.sites) {
         if (sketch.surfaces) {
             assert(!sketch.pavers, 'Use separate surface polygons or one grid for the lot');
             context.surfaces = sketch.surfaces.map(({ring,material}) => {
-                assert(['redAsphalt','blockPaving','darkPaving','grassGrid'].includes(material));
+                assert(['redAsphalt','greenAsphalt','blockPaving','darkPaving','grassGrid'].includes(material));
                 assert(Array.isArray(ring) && ring.length >= 3 && ring.every(inImage));
                 return {ring:ring.map(local),material};
             });
@@ -93,13 +93,20 @@ for (const s of index.sites) {
             context.buildings.push({ring:ring.map(local),height,kind,base:0});
         }
         if (sketch.markings?.length) context.parkingSpaces = [];
-        context.wheelStops = (sketch.wheelStops ?? []).map(({line,color='white'}) => {
-            assert(['white','yellow'].includes(color));
+        const measuredSpan = line => {
             assert(Array.isArray(line) && line.length === 2 && line.every(inImage));
             const [a,b] = line.map(local);
             const length = Math.hypot(a[0]-b[0],a[1]-b[1]);
             assert(length >= .35 && length <= 3);
-            return {line:[a,b],color};
+            return [a,b];
+        };
+        context.wheelStops = (sketch.wheelStops ?? []).map(({line,color='white'}) => {
+            assert(['white','yellow'].includes(color));
+            return {line:measuredSpan(line),color};
+        });
+        context.stencils = (sketch.stencils ?? []).map(({line,kind}) => {
+            assert(['riservato','evPlug'].includes(kind));
+            return {line:measuredSpan(line),kind};
         });
         for (const {line,color='white',width=.105} of sketch.markings ?? []) {
             assert.equal(line.length,2);

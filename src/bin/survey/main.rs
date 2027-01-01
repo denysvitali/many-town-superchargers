@@ -100,6 +100,17 @@ fn apply_review(
             links.push(url.to_string());
         }
     }
+    // A replacement can have the same capacity as the former installation.
+    if let Some(reason) = note.get("layoutHold") {
+        let reason = reason.as_str().unwrap_or("").trim();
+        let reason = if reason.is_empty() {
+            "invalid layout hold, recheck the review"
+        } else {
+            reason
+        };
+        row["layoutHold"] = json!(reason);
+        flags.push(format!("Layout on hold · {reason}"));
+    }
     if !note["reported"].is_null() {
         let Some(n) = note["reported"].as_u64().filter(|n| *n > 0) else {
             flags.push("invalid reported count".into());
@@ -111,7 +122,7 @@ fn apply_review(
             return true;
         }
     }
-    false
+    note.get("layoutHold").is_some()
 }
 /// A station marker may lie on an access road. Keep it for identity and
 /// choose a separate aerial window only after reviewing the parcel.
@@ -369,20 +380,23 @@ fn main() -> Result<()> {
     }
     let raw = fs::read(&args[0])?;
     let map_hash = hash(&raw);
-    let boundaries = Path::new("out/surveys/coverage").join(format!("{map_hash}.json"));
-    let states = if boundaries.try_exists()? {
+    let mut states = json!({});
+    for (country, suffix, layer) in [("Germany", "", "VG250_LAN"), ("Italy", "-it", "IT_UTS")] {
+        let boundaries = Path::new("out/surveys/coverage").join(format!("{map_hash}{suffix}.json"));
+        if !boundaries.try_exists()? {
+            continue;
+        }
         let mut coverage = read(&boundaries)?;
         if coverage["mapSha256"] != map_hash
             || coverage["distribution"] != "local only"
-            || coverage["source"]["regions"] != "VG250_LAN"
+            || coverage["source"]["regions"] != layer
+            || coverage["source"]["coverage"] != country
             || !coverage["states"].is_object()
         {
             return Err("invalid aerial provider coverage index".into());
         }
-        coverage["states"].take()
-    } else {
-        V::Null
-    };
+        states[country] = coverage["states"].take();
+    }
     let doc: V = serde_json::from_slice(&raw)?;
     let audit = audit.map(|path| hardware::index(path, &raw)).transpose()?;
     let selection = select(&doc, &args[2])?;
@@ -427,7 +441,8 @@ fn main() -> Result<()> {
                     .ok_or("incomplete hardware audit")
             })
             .transpose()?;
-        let state = states[site["id"].as_str().unwrap()].as_str();
+        let state =
+            states[site["region"].as_str().unwrap_or("")][site["id"].as_str().unwrap()].as_str();
         let mut item = inspect(site, &sources, &dir, &mut budget, &models, row, state)?;
         context::add(&mut item, &dir, &mut remaining, &sources)?;
         eprintln!(
@@ -522,6 +537,12 @@ mod tests {
         assert_eq!(links, ["https://tff-forum.de/t/a/1"]);
         note["reported"] = json!(2);
         assert!(!apply_review(&mut row, Some(&note), &mut flags, &mut links));
+        note["layoutHold"] = json!("Rebuilt after acquisition");
+        assert!(apply_review(&mut row, Some(&note), &mut flags, &mut links));
+        assert_eq!(row["layoutHold"], "Rebuilt after acquisition");
+        note["layoutHold"] = json!(false);
+        assert!(apply_review(&mut row, Some(&note), &mut flags, &mut links));
+        assert!(row["layoutHold"].as_str().unwrap().contains("invalid"));
     }
     #[test]
     fn ordered_subset_requires_attribution_and_unique_ids() {

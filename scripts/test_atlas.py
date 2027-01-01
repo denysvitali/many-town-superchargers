@@ -43,6 +43,21 @@ class Atlas(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.build()
 
+    def test_field_dispute_keeps_private_pin_without_model_or_preview(self):
+        audit = json.dumps(dict(sites=[self.row])).encode()
+        preview = b"offline preview"
+        review = dict(status="count conflict", reported=3, note="Revisit.")
+        queue = dict(distribution="local only", sites=[dict(id=9, match="confirmed",
+                     candidates=["way/1"], stalls=2, layout="count-matched OSM",
+                     inventoryReview=review)], auditSha256=hashlib.sha256(audit).hexdigest(),
+                     previewSha256=hashlib.sha256(preview).hexdigest())
+        link_previews(dict(sites=[self.pin]), queue, audit, preview)
+        pin = self.build()
+        self.assertEqual(pin["inventoryReview"], review)
+        self.assertEqual(pin["stalls"], 2)
+        self.assertEqual(pin["at"], [0, 0])
+        self.assertFalse({"posts", "scenery", "preview", "v4"} & pin.keys())
+
     def test_private_preview_is_a_snapshot_bound_link_only(self):
         atlas = dict(sites=[self.pin])
         audit = json.dumps(dict(sites=[self.row])).encode()

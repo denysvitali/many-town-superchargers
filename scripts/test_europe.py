@@ -5,10 +5,61 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from europe import active, copy_evidence, inventory_queue
+from europe import active, copy_evidence, inventory_queue, inventory_review
 
 
 class Europe(unittest.TestCase):
+    def test_inventory_notes_keep_private_identity_without_inventing_a_match(self):
+        record = dict(id=1, name="Example", status="OPEN", stallCount=2,
+                      address=dict(region="Europe", country="Italy"))
+        digest = "a" * 64
+        raw = dict(id=1, name="Example", feedSha256=digest, note="Check the east bank.",
+                   links=["https://example.org/review"], reported=3)
+        with tempfile.TemporaryDirectory() as tmp, patch("europe.ROOT", Path(tmp)):
+            src, dest = Path(tmp) / "one", Path(tmp) / "two"
+            dest.mkdir()
+            (src / "inventory").mkdir(parents=True)
+            (src / "index.json").write_text(json.dumps({
+                "source": "OSM survey", "distribution": "local only", "sites": [],
+            }))
+            name = "inventory/1.json"
+            (src / name).write_text(json.dumps(raw))
+            copy_evidence("one", dest, set(), {1: record})
+            review = inventory_review(dest / name, record, digest)
+            item, = inventory_queue({1: record}, dict(sites=[]), {}, {1: review})
+            self.assertEqual(item["inventoryReview"]["status"], "count conflict")
+            self.assertEqual(item["match"], "missing identifier")
+            self.assertFalse(item["candidates"])
+            self.assertNotIn("layout", item)
+            for current, sha in ((record, "b" * 64), (dict(record, name="Moved"), digest)):
+                self.assertEqual(inventory_review(dest / name, current, sha), {"status": "stale"})
+            for bad in (dict(id=True), dict(reported=False), dict(reported=0), dict(note=" "),
+                        dict(links=["javascript:alert(1)"]), dict(links=["https://name@host/"])):
+                (src / name).write_text(json.dumps(raw | bad))
+                with self.assertRaises(ValueError):
+                    inventory_review(src / name, record, digest)
+            with self.assertRaises(ValueError):
+                copy_evidence("one", dest, set(), {1: record})
+
+    def test_conflict_holds_preview_even_if_identifiers_agree(self):
+        record = dict(id=1, name="Example", status="OPEN", stallCount=2,
+                      address=dict(region="Europe", country="Italy"))
+        audit = dict(sites=[dict(id="way/10", candidates=[1], result="confirmed")])
+        site = dict(flags=[], image=None, note="Checked", reported=2, scene="example",
+                    evidence=dict(inventory={"type": "v3"}))
+        for status in ("count conflict", "stale", "current"):
+            item, = inventory_queue({1: record}, audit, {"way/10": site}, {1: dict(status=status)})
+            self.assertEqual(item["surveyReview"]["status"], "current")
+            self.assertEqual("layout" in item, status == "current")
+        site["reported"] = 3
+        item, = inventory_queue({1: record}, audit, {"way/10": site})
+        self.assertNotIn("layout", item)
+        self.assertEqual(item["surveyReview"]["status"], "count conflict")
+        site.update(reported=2, layoutHold="Installation was replaced")
+        item, = inventory_queue({1: record}, audit, {"way/10": site})
+        self.assertNotIn("layout", item)
+        self.assertEqual(item["surveyReview"]["reason"], site["layoutHold"])
+
     def test_scope_includes_expansions_and_keeps_disputes(self):
         def record(key, country, status="OPEN"):
             return dict(id=key, name="Example", status=status, stallCount=2,

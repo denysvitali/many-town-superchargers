@@ -95,6 +95,28 @@ function canvas(w, h, draw) {
     return t;
 }
 
+// The traced span locates each individual marking. Lettering and icons
+// approximate the paint appearance without embedding reference photographs.
+function stencilTexture(kind) {
+    if (kind === 'riservato') return canvas(768, 144, g => {
+        g.fillStyle = '#fff';
+        g.font = '900 158px sans-serif';
+        g.textAlign = 'center';
+        g.fillText('RISERVATO', 384, 129, 750);
+    });
+    return canvas(512, 336, g => {
+        g.strokeStyle = '#fff';
+        g.lineWidth = 16;
+        g.lineCap = g.lineJoin = 'round';
+        const symbol = new Path2D('M67 279 H24 V210 L92 188 L135 130 H246 L305 187 L380 206 V279 H339 M137 279 H268 M278 156 C315 61 396 184 441 96 M402 52 H481 V64 Q481 96 441 96 Q402 96 402 64 Z M421 52 V15 M462 52 V15');
+        for (const x of [102,304]) {
+            symbol.moveTo(x+35,279);
+            symbol.arc(x,279,35,0,2*Math.PI);
+        }
+        g.stroke(symbol);
+    });
+}
+
 // Same nominal cell pitch as the native permeable grid. One continuous
 // surface across the row, with a column of red inserts aligned to each post.
 function parkingGrid(geometry, posts, facing) {
@@ -283,6 +305,7 @@ export class SiteScene {
             grass: ground({ map: grass, color: new T.Color(1.5, 2.1, 1.15), roughness: 1 }, 3.2, 0),
             road: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#b9babb', roughness: 0.9 }, 3, 2),
             redAsphalt: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#c47160', roughness: 0.9 }, 3, 4),
+            greenAsphalt: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#58a87e', roughness: 0.9 }, 3, 4),
             path: ground({ map: concrete, normalMap: joints, normalScale: bump, color: new T.Color(1.15, 1.2, 1.3), roughness: 0.85 }, 1.8, 1),
             lot: ground({ map: asphalt, normalMap: bumps, normalScale: bump, color: '#878b91', roughness: 0.71 }, 3, 3),
         };
@@ -396,14 +419,15 @@ export class SiteScene {
     }
 
     // Flat quads on the ground, each given by four corners in order.
-    quads(list, y, material) {
+    quads(list, y, material, fitTexture = false) {
         if (!list.length) return;
         const position = [], uv = [], index = [];
         list.forEach((quad, n) => {
             quad.forEach(p => { position.push(p.x, y, p.y); });
             const w = quad[0].distanceTo(quad[1]), h = quad[1].distanceTo(quad[2]);
             const from = n * 0.37;
-            uv.push(from, from, from + w / 2, from, from + w / 2, from + h / 2, from, from + h / 2);
+            if (fitTexture) uv.push(0,0, 1,0, 1,1, 0,1);
+            else uv.push(from, from, from + w / 2, from, from + w / 2, from + h / 2, from, from + h / 2);
             index.push(4 * n, 4 * n + 1, 4 * n + 2, 4 * n, 4 * n + 2, 4 * n + 3);
         });
         const g = new T.BufferGeometry();
@@ -568,8 +592,8 @@ export class SiteScene {
         }
         for (const [finish,shapes] of groups) {
             const geometry = new T.ShapeGeometry(shapes).rotateX(-Math.PI/2);
-            if (finish === 'redAsphalt') {
-                this.add(geometry,this.ground.redAsphalt);
+            if (finish === 'redAsphalt' || finish === 'greenAsphalt') {
+                this.add(geometry,this.ground[finish]);
                 continue;
             }
             const mat = finish === 'grassGrid' ? parkingGrid(geometry,[],this.facing)
@@ -656,6 +680,22 @@ export class SiteScene {
         const colors = {white:this.paintwork, yellow:this.accessible, blue:this.blue};
         for (const {line,color,width} of surroundings.markings ?? []) stripe(line,colors[color],width);
         for (const [material,quads] of groups) this.quads(quads,.008,material);
+        for (const kind of new Set((surroundings.stencils ?? []).map(mark => mark.kind))) {
+            const material = this.paintwork.clone();
+            material.map = stencilTexture(kind);
+            this.paving.push(material);
+            const {width,height} = material.map.image;
+            const marks = [];
+            for (const mark of surroundings.stencils) {
+                if (mark.kind !== kind) continue;
+                const [a,b] = mark.line.map(local);
+                this.markEnds.push(a,b);
+                const span = a.distanceTo(b);
+                const forward = side(a.clone().sub(b)).normalize();
+                marks.push(this.rectangle(a.clone().lerp(b,.5),forward,span,span*height/width));
+            }
+            this.quads(marks,.008,material,true);
+        }
         for (const points of surroundings.islands ?? []) {
             const ring = points.map(local);
             const shape = new T.Shape(ring.map(p => new T.Vector2(p.x,-p.y)));

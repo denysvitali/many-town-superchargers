@@ -56,6 +56,9 @@ dt{font-size:11px;color:var(--soft)}
 dd{margin:0;font-weight:600;font-size:16px}
 .links button{padding:0;text-decoration:underline;font-weight:600}
 .links{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:13px}
+.review{margin-top:12px;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.review summary{cursor:pointer;font-weight:600}
+.review p{margin:6px 0;white-space:pre-line}
 #message{margin:0;padding:14px 16px}
 .maplibregl-ctrl-attrib{font-size:11px}
 @media(prefers-reduced-motion:reduce){#scene{transition:none}}
@@ -69,7 +72,7 @@ dd{margin:0;font-weight:600;font-size:16px}
  form{grid-template-columns:repeat(2,minmax(0,1fr))}
  #count{grid-column:1/-1}
  #list{max-height:21vh}
- #site{max-height:none}
+ #site{max-height:100%}
  body.open form,body.open #list{display:none}
  .maplibregl-ctrl-top-right,.maplibregl-ctrl-top-left{top:60px}
  .maplibregl-ctrl-top-left{max-width:calc(100% - 60px)}

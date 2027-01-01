@@ -8,6 +8,7 @@ import shutil
 import subprocess
 from collections import Counter, defaultdict
 from pathlib import Path
+from urllib.parse import urlsplit
 
 ROOT = Path("out/surveys")
 OSM = Path("out/site/sites.json")
@@ -23,7 +24,36 @@ def active(feed):
     }
 
 
-def inventory_queue(records, audit, survey):
+def inventory_review(path, record, feed_hash):
+    """Keep field evidence keyed to the inventory, even with no OSM object."""
+    note = json.loads(path.read_bytes())
+    key = record["id"]
+    if (type(note.get("id")) is not int or note["id"] != key
+            or not isinstance(note.get("name"), str)
+            or not re.fullmatch("[a-f0-9]{64}", str(note.get("feedSha256", "")))
+            or not isinstance(note.get("note"), str) or not note["note"].strip()
+            or not isinstance(note.get("links"), list)):
+        raise ValueError(f"invalid inventory review for {key}")
+    for url in note["links"]:
+        if not isinstance(url, str) or not url.startswith("https://") or "\\" in url:
+            raise ValueError(f"invalid inventory reference for {key}")
+        parsed = urlsplit(url)
+        if not parsed.hostname or parsed.username is not None or any(c.isspace() for c in url):
+            raise ValueError(f"invalid inventory reference for {key}")
+    if note["feedSha256"] != feed_hash or note["name"] != record["name"]:
+        return dict(status="stale")
+    review = dict(status="current", note=note["note"], links=note["links"])
+    if "reported" in note:
+        n = note["reported"]
+        if type(n) is not int or n <= 0:
+            raise ValueError(f"invalid inventory count for {key}")
+        review["reported"] = n
+        if n != record.get("stallCount"):
+            review["status"] = "count conflict"
+    return review
+
+
+def inventory_queue(records, audit, survey, reviews=None):
     claims = defaultdict(list)
     for row in audit["sites"]:
         for key in row["candidates"]:
@@ -38,9 +68,23 @@ def inventory_queue(records, audit, survey):
         item = dict(id=key, name=record["name"], country=record["address"]["country"],
                     status=record["status"], stalls=record.get("stallCount"),
                     match=status, candidates=[r["id"] for r in candidates])
+        if reviews and key in reviews:
+            item["inventoryReview"] = reviews[key]
         if status in ("confirmed", "mixed", "inventoryOnly"):
             site = survey[candidates[0]["id"]]
-            if site.get("scene"):
+            if site.get("note") or site.get("layoutHold"):
+                review = dict(status="current", note=site.get("note", ""), links=site.get("links", []))
+                if site.get("layoutHold"):
+                    review.update(status="layout on hold", reason=site["layoutHold"])
+                if site.get("reported"):
+                    review["reported"] = site["reported"]
+                    if review["reported"] != item["stalls"]:
+                        review["status"] = "count conflict"
+                item["surveyReview"] = review
+            elif "stale review" in site["flags"]:
+                item["surveyReview"] = dict(status="stale")
+            if site.get("scene") and all(item[k]["status"] == "current"
+                                         for k in ("inventoryReview", "surveyReview") if k in item):
                 if site.get("trace"):
                     item["layout"] = "approximate aerial trace"
                 elif status == "confirmed" and site["evidence"].get("inventory"):
@@ -56,11 +100,29 @@ def inventory_queue(records, audit, survey):
     return queue
 
 
-def copy_evidence(batch, dest, selected):
+def copy_file(source, dest, name):
+    path = source / name
+    if not path.is_file():
+        return
+    target = dest / name
+    if target.exists():
+        if target.read_bytes() != path.read_bytes():
+            raise ValueError(f"conflicting evidence in {source.name}: {name}")
+        return
+    target.parent.mkdir(exist_ok=True)
+    shutil.copyfile(path, target)
+
+
+def copy_evidence(batch, dest, selected, records=()):
     source = ROOT / batch
     index = json.loads((source / "index.json").read_bytes())
     if index.get("distribution") != "local only" or index.get("source") != "OSM survey":
         raise ValueError(f"expected private OSM survey {batch}")
+    for path in (source / "inventory").glob("*.json"):
+        if not re.fullmatch(r"[1-9][0-9]*", path.stem):
+            raise ValueError(f"invalid inventory review filename in {batch}")
+        if int(path.stem) in records:
+            copy_file(source, dest, f"inventory/{path.name}")
     for row in index["sites"]:
         if row["id"] not in selected:
             continue
@@ -75,15 +137,7 @@ def copy_evidence(batch, dest, selected):
                 raise ValueError(f"changed image for {row['id']}")
             paths.append(image["file"])
         for name in paths:
-            if not (source / name).is_file():
-                continue
-            target = dest / name
-            if target.exists():
-                if target.read_bytes() != (source / name).read_bytes():
-                    raise ValueError(f"conflicting evidence for {row['id']} in {batch}: {name}")
-                continue
-            target.parent.mkdir(exist_ok=True)
-            shutil.copyfile(source / name, target)
+            copy_file(source, dest, name)
 
 
 def main():
@@ -109,18 +163,21 @@ def main():
     # Never overwrite original field notes or carry a previous run's files forward.
     dest.mkdir()
     for batch in args.sources:
-        copy_evidence(batch, dest, selected)
+        copy_evidence(batch, dest, selected, records)
+    reviews = {int(p.stem): inventory_review(p, records[int(p.stem)], report["feedSha256"])
+               for p in (dest / "inventory").glob("*.json")}
     subprocess.run(["cargo", "run", "--quiet", "--release", "--locked", "--bin", "survey", "--",
                     OSM, args.batch, ",".join(sorted(selected)), "--hardware-audit", AUDIT], check=True)
     survey = json.loads((dest / "index.json").read_bytes())
     rows = {r["id"]: r for r in survey["sites"]}
     if survey["mapSha256"] != report["mapSha256"] or rows.keys() != selected:
         raise ValueError("survey does not cover the expected OSM snapshot")
-    queue = inventory_queue(records, report, rows)
+    queue = inventory_queue(records, report, rows, reviews)
     document = {k: report[k] for k in ("distribution", "mapSha256", "feedSha256", "attribution")}
     document.update(sites=queue, batches=args.sources, auditSha256=hashlib.sha256(audit).hexdigest())
     print(len(queue), "active European sites", dict(Counter(s["match"] for s in queue)))
     print(dict(Counter(s.get("layout", "unresolved") for s in queue)))
+    print(len(reviews), "inventory reviews", dict(Counter(r["status"] for r in reviews.values())))
     print(sum(bool(s.get("note")) for s in rows.values()), "current reviews",
           sum("stale review" in s["flags"] for s in rows.values()), "stale")
     if any(r.get("scene") for r in rows.values()):

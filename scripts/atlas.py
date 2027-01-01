@@ -29,6 +29,8 @@ def join(inventory, osm, report):
             raise ValueError("multiple OSM claims")
         matched.add(key)
         pin = pins[key]
+        if pin.get("reviewHold"):
+            continue
         source = index[row["id"]]
         types = row["hardware"]
         model = (
@@ -66,7 +68,7 @@ def join(inventory, osm, report):
 
 
 def link_previews(atlas, queue, audit, preview):
-    """Link a private walkaround only for the exact reviewed inventory match."""
+    """Attach notes to private pins. Only exact matches get a walkaround."""
     if (queue.get("distribution") != "local only"
             or queue.get("auditSha256") != hashlib.sha256(audit).hexdigest()
             or queue.get("previewSha256") != hashlib.sha256(preview).hexdigest()):
@@ -75,12 +77,19 @@ def link_previews(atlas, queue, audit, preview):
                if row["result"] == "confirmed" and not row.get("issues")}
     pins = {s["id"]: s for s in atlas["sites"]}
     for row in queue["sites"]:
+        pin = pins[f"site/{row['id']}"]
+        for field in ("inventoryReview", "surveyReview"):
+            if review := row.get(field):
+                pin[field] = review
+                if review["status"] != "current":
+                    pin["reviewHold"] = True
+        if pin.get("reviewHold"):
+            continue
         if row.get("layout") not in ("count-matched OSM", "approximate aerial trace"):
             continue
         if row["match"] != "confirmed":
             continue
         source, = row["candidates"]
-        pin = pins[f"site/{row['id']}"]
         if matches.get(source) != [row["id"]] or pin["stalls"] != row["stalls"]:
             raise ValueError("changed survey match")
         pin["preview"] = hashlib.sha256(source.encode()).hexdigest()
@@ -110,11 +119,7 @@ def main():
     for path, key in [(sites, "mapSha256"), (feed, "feedSha256")]:
         if hashlib.sha256(path.read_bytes()).hexdigest() != report[key]:
             raise ValueError("input changed during reconciliation")
-    atlas = join(
-        json.loads((root / "world/inventory.json").read_bytes()),
-        json.loads(sites.read_bytes()),
-        report,
-    )
+    atlas = json.loads((root / "world/inventory.json").read_bytes())
     dest.mkdir(parents=True, exist_ok=True)
     if args.survey:
         if not re.fullmatch(r"[A-Za-z0-9-]+", args.survey):
@@ -125,6 +130,7 @@ def main():
         (dest / "photoreal.html").write_bytes(preview)
     else:
         (dest / "photoreal.html").unlink(missing_ok=True)
+    atlas = join(atlas, json.loads(sites.read_bytes()), report)
     for name in ("models", "scans", "maplibre"):
         shutil.copytree(public / name, dest / name, dirs_exist_ok=True)
     for name in ("explorer.js", "scene.js"):

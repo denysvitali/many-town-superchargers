@@ -175,6 +175,26 @@ function link(text, href) {
     return el('a', text, { href, target: '_blank', rel: 'noopener noreferrer' });
 }
 
+function reviewDetails(panel, site) {
+    for (const old of panel.querySelectorAll('.review')) old.remove();
+    for (const [title, review] of [['Inventory notes', site.inventoryReview], ['Survey notes', site.surveyReview]]) {
+        if (!review) continue;
+        const section = el('details', null, { className:'review' });
+        const status = review.status === 'stale' ? ' · needs recheck'
+            : review.status === 'layout on hold' ? ' · layout on hold'
+            : review.status === 'count conflict' ? ` · ${review.reported} reported, ${site.stalls} listed` : '';
+        section.append(el('summary', title + status));
+        if (review.reason) section.append(el('p', review.reason));
+        for (const url of review.links ?? []) {
+            if (URL.canParse(url) && new URL(url).protocol === 'https:') {
+                section.append(link(new URL(url).hostname.replace(/^www\./, ''), url), ' ');
+            }
+        }
+        section.append(el('p', review.note ?? 'Recheck the source record before using these observations.'));
+        panel.append(section);
+    }
+}
+
 function show() {
     if (map.getLayoutProperty('area-buildings','visibility') === 'visible') {
         map.setLayoutProperty('area-buildings','visibility','none');
@@ -212,6 +232,10 @@ function show() {
         ...(localFeed && site.preview ? [link('Survey preview', 'photoreal.html#' + site.preview)] : []),
         ...(!localFeed ? [link('OpenStreetMap', `https://www.openstreetmap.org/${site.id}`)] : []),
     );
+    if (localFeed) {
+        reviewDetails(panel, site);
+        panel.scrollTop = 0;
+    }
     const inset = narrow.matches
         ? { top: 140, left: 20, right: 20, bottom: innerHeight - panel.getBoundingClientRect().top + 12 }
         : padding();

@@ -8,9 +8,9 @@ The 2027-01-01 snapshot covers 1,857 open and 12 expanding sites. It uses the Su
 
 | Scope | Active sites | Matched to OSM | Single hardware type with matching count | Also has a mapped 3D layout | Fully verified |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Europe | 1,869 | 1,354 | 1,253 | 119 | 0 |
+| Europe | 1,869 | 1,354 | 1,253 | 118 | 0 |
 | Slovenia | 8 | 7 | 7 | 1 | 0 |
-| Italy | 113 | 72 | 62 | 1 | 0 |
+| Italy | 113 | 72 | 62 | 0 | 0 |
 | Germany | 335 | 255 | 241 | 20 | 0 |
 | Austria | 56 | 39 | 39 | 5 | 0 |
 | Switzerland | 40 | 33 | 32 | 22 | 0 |
@@ -27,19 +27,21 @@ The country rows show the initial priorities. The Europe total includes all coun
 
 The 15:50 UTC public OSM snapshot contains 6,087 map records worldwide against 9,389 active inventory records. Compared with 15:10 it adds 19 stations, including 12 UK partner sites and six more in continental Europe and Iceland. It preserves all 4,321 mapped post positions worldwide. The three perimeter rows at Nootdorp now face into the parking court.
 
-Reading additional Tesla URL formats and checking [station conversions](validation/hardware.md#checking-former-station-nodes) raised the European match total from the original 1,139 to 1,354. Of 224 candidate ways, 192 have conversion evidence and 190 could use it after checking competing claims. Other conflicts still apply. Count-matched OSM scenes increased from 57 to 119 with 1,484 posts. These counts measure linkage and consistency only.
+Reading additional Tesla URL formats and checking [station conversions](validation/hardware.md#checking-former-station-nodes) raised the European match total from the original 1,139 to 1,354. Of 224 candidate ways, 192 have conversion evidence and 190 could use it after checking competing claims. Other conflicts still apply. The fifth batch has 118 count-matched OSM previews with 1,476 posts, down one from 16:23 while the Livorno imagery was changing. These counts measure linkage and consistency only.
 
-### Combined private review · 16:23 UTC
+### Combined private review · 16:58 UTC
 
-The fourth combined survey covers 1,830 OSM records and keeps all 1,869 active inventory IDs in the queue. There are 924 registered aerials, 872 current reviews and no stale reviews. The 15:41 batch had 903 aerials and 289 reviews. The private survey now has aerials for all 298 French, 113 Spanish, 69 Austrian, 57 Dutch and 28 Belgian OSM records. Some images predate construction.
+The fifth survey covers 1,830 OSM records. The private queue keeps all 1,869 active inventory IDs, including 54 with separate inventory notes. Faversham has 16 stalls reported against 15 listed. Keep the count conflict visible and the preview on hold.
 
-There are 199 private previews including 53 approximate aerial traces of 651 posts. Three traces cover individual posts without matching bay edges. Of all traces, 52 link to active inventory sites and cover 635 posts across Germany (14 sites), the Netherlands (12), France (9), Spain (9), Austria (3), Slovenia (3), Belgium (1) and Italy (1). The remaining Austrian trace has no clean link. The private atlas links 170 previews, including 51 traces. It excludes mixed hardware and disputes from model assignments.
+There are 1,034 registered aerials and 1,178 current reviews, up from 924 and 872 at 16:23. L’Aquila and Livorno need their new reviews in the next combined run. Italy now has 112 of 117 OSM records covered by aerials. Missing imagery includes Parma North and two sites each in Basilicata and Calabria. Some flights predate construction.
 
-Of the 199 previews, 91 lack complete bay geometry and 108 await independent measurements. No layout passed the 25 cm test. At Vegamót the operator and inventory give six stalls against twelve in OSM. At Zaventem the operator gives 24 against 16 in OSM. At Aosta the same 16 stalls appear across three separate entrances but the counts disagree at two entrances. Keep disputed previews on hold.
+Of 224 previews, 79 are approximate traces of 942 individual posts. Fifteen traces have no confirmed bay edges. Of all traces, 78 link to active inventory sites and cover 926 posts across Germany (31 sites), France (13), the Netherlands (12), Spain (9), Italy (4), Austria (3), Slovenia (3), Belgium (2) and Sweden (1). The other Austrian trace lacks a clean link. The private atlas links 195 previews, including 77 traces. It excludes mixed hardware and disputes from model assignments.
+
+No layout passed the 25 cm test. Of the 224 previews, 103 lack complete bay geometry and 121 await independent measurements. At Vegamót the operator and inventory give six stalls against twelve in OSM. At Zaventem the operator gives 24 against 16 in OSM. At Aosta the same 16 stalls appear across three separate entrances but the counts disagree at two entrances.
 
 ### Further field work
 
-Edegem has a separate 18-post approximation with visible wheel stops, equipment cabinets and tree islands. Check the angled units and uncertain bay ends against recent ground evidence. Include this and additional French and German traces in the next combined batch.
+Include the next UK, Italian, Nordic, Irish and Balkan reviews. The Enköping rebuild invalidates the old layout despite an unchanged count. Recheck Belfast against the eight V4 units photographed at the service centre. At Dalmine, verify the double stripes, mounting and obscured paint. Compare the first three Finnish municipal aerials against dated ground photos.
 
 ## Next work
 
