@@ -29,8 +29,43 @@ class Neighbourhoods(unittest.TestCase):
         ctx = assemble(self.site, [space])
         self.assertEqual(ctx["parkingSpaces"], [ctx["frame"]])
         self.assertNotIn("posts", self.site)
+        cabinet = dict(
+            space, tags={"man_made": "street_cabinet", "street_cabinet": "power"}
+        )
+        buildings = assemble(self.site, [space, cabinet])["buildings"]
+        self.assertEqual(buildings[0]["kind"], "power_cabinet")
+        self.assertEqual(buildings[0]["height"], 2.2)
         space["tags"]["location"] = "underground"
         self.assertIsNone(assemble(self.site, [space]))
+
+    def test_roof_uses_total_height_and_long_axis(self):
+        ring = [(0, 0), (100, 0), (100, 200), (0, 200), (0, 0)]
+        tags = {
+            "building": "house",
+            "roof:shape": "gabled",
+            "height": "9",
+            "roof:height": "3",
+            "roof:colour": "#AAbB00",
+        }
+        house = dict(
+            type="way",
+            tags=tags,
+            geometry=[dict(lat=x / 1e6, lon=y / 1e6) for x, y in ring],
+        )
+
+        def building():
+            return assemble(self.site, [house])["buildings"][0]
+
+        self.assertEqual(building()["ridge"], [1, 3, 0])
+        self.assertEqual(building()["height"], 9)
+        self.assertEqual(building()["roofColour"], "#aabb00")
+        tags["roof:orientation"] = "across"
+        self.assertEqual(building()["ridge"][0], 0)
+        del tags["height"]
+        self.assertEqual(building()["height"], 8)
+        tags["roof:height"] = "0"
+        house["geometry"][2]["lat"] = 0.00004
+        self.assertNotIn("ridge", building())
 
     def test_complete_branded_set(self):
         for items in (

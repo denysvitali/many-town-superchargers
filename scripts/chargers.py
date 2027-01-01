@@ -157,12 +157,16 @@ def slab(m):
     block("black", (0, 0, 0.104), (0.216, 0.678, 0.208))
     block("black", (0, -0.343, 1.75), (0.112, 0.066, 0.144))
     block("trim", (0, 0.356, 1.137), (0.114, 0.061, 0.115))
+    # The parked cable wraps around the outside of the lower cover. A
+    # centre-plane loop would disappear into the black spine and plinth.
     lead = []
-    for i in range(41):
-        t = i / 40
-        y = -0.372 + 0.744 * (0.5 - 0.5 * cos(pi * t))
-        z = 1.68 * (1 - t) + 1.10 * t - (1.68 * (1 - t) + 1.10 * t - 0.20) * sin(pi * t) ** 0.7
-        lead.append((y, 0.0, max(z, 0.23)))
+    for i in range(65):
+        t = i / 64
+        arc = sin(pi * t)
+        along = -0.378 * cos(pi * t)
+        across = 0.197 * arc**0.65
+        high = 1.68 * (1 - t) + 1.10 * t
+        lead.append((along, across, high - (high - 0.15) * arc**1.6))
     m.tube("rubber", lead, 0.018, 8)
 
 

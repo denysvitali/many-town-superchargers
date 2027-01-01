@@ -19,6 +19,52 @@ const ahead = turn => new T.Vector2(Math.sin(radians(turn)), -Math.cos(radians(t
 const side = d => new T.Vector2(-d.y, d.x);
 const spin = turn => new T.Quaternion().setFromAxisAngle(UP, -radians(turn));
 
+// The importer accepts a single ridge only for near-rectangular footprints.
+// Close both gable ends with the facade finish and hips with the roof finish.
+function roofGeometry(ring, ridge) {
+    if (!ridge) {
+        const flat = new T.ShapeGeometry(new T.Shape(ring.map(p => new T.Vector2(p.x,-p.y))));
+        return flat.rotateX(-Math.PI / 2);
+    }
+    const [first, h, inset] = ridge;
+    const [a,b,c,d] = ring.map((_,i) => ring[(first+i)%4]);
+    const left = a.clone().lerp(d,.5), right = b.clone().lerp(c,.5);
+    const p = left.clone().lerp(right,inset), q = right.clone().lerp(left,inset);
+    const positions = [], uv = [];
+    const triangle = (i,j,k,hi=0,hj=0,hk=h) => {
+        const axis = j.clone().sub(i).normalize();
+        for (const [point,y] of [[i,hi],[j,hj],[k,hk]]) {
+            const delta = point.clone().sub(i);
+            positions.push(point.x,y,point.y);
+            uv.push(delta.dot(axis),Math.hypot(delta.cross(axis),y-hi));
+        }
+    };
+    triangle(a,b,q);
+    triangle(c,d,p);
+    if (inset < .5) {
+        triangle(q,p,a,h,h,0);
+        triangle(p,q,c,h,h,0);
+    }
+    const end = positions.length/3;
+    triangle(d,a,p);
+    triangle(b,c,q);
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute('position', new T.Float32BufferAttribute(positions,3));
+    geometry.setAttribute('uv', new T.Float32BufferAttribute(uv,2));
+    geometry.computeVertexNormals();
+    geometry.addGroup(0,end,0);
+    geometry.addGroup(end,6,inset ? 0 : 1);
+    return geometry;
+}
+
+function tint(geometry, value, fallback, from=0) {
+    const color = new T.Color(value?.startsWith('#') || Object.hasOwn(T.Color.NAMES,value) ? value : fallback);
+    const count = geometry.attributes.position.count;
+    const colors = geometry.attributes.color ?? new T.BufferAttribute(new Float32Array(count*3),3);
+    for (let i=from;i<count;i++) colors.setXYZ(i,color.r,color.g,color.b);
+    geometry.setAttribute('color',colors);
+}
+
 function inside(p, ring) {
     let hit = false;
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
@@ -82,6 +128,39 @@ function parkingGrid(geometry, posts, facing) {
     return new T.MeshStandardMaterial({
         map, color: "#a29e97", bumpMap: map, bumpScale: .035, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12,
     });
+}
+
+// Continuous herringbone laid along the aisle. Keep the station boundary intact.
+function blockPaving(geometry, facing) {
+    const {position,uv} = geometry.attributes;
+    const along = side(facing);
+    for (let i=0;i<position.count;i++) {
+        const p = new T.Vector2(position.getX(i),position.getZ(i));
+        uv.setXY(i,p.dot(along)/3.2,p.dot(facing)/3.2);
+    }
+    const map = canvas(1024,1024,(g,w,h) => {
+        const r = random('block paving');
+        g.fillStyle='#625e55';
+        g.fillRect(0,0,w,h);
+        for (let x=-1;x<32;x++) for (let y=-1;y<32;y++) {
+            const index = (x+y+4)%4;
+            if (index%2) continue;
+            const v = 125+Math.floor(r()*31);
+            g.fillStyle='rgb('+v+','+(v-5)+','+(v-16)+')';
+            g.beginPath();
+            g.roundRect(32*x+1,32*y+1,index ? 30 : 62,index ? 62 : 30,2);
+            g.fill();
+            g.strokeStyle='#fff4';
+            g.stroke();
+        }
+        for (let i=0;i<w*h/5;i++) {
+            g.fillStyle=r()<.5?'#0002':'#fff2';
+            g.fillRect(w*r(),h*r(),1,1);
+        }
+    });
+    map.colorSpace = T.SRGBColorSpace;
+    return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.012,roughness:.9,
+        polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-16});
 }
 
 export class SiteScene {
@@ -212,7 +291,7 @@ export class SiteScene {
         this.blue.color.set('#3a72ac');
         this.accessible = this.paintwork.clone();
         this.accessible.color.set('#edc24b');
-        this.roof = new T.MeshStandardMaterial({ color: '#77756f', roughness: 0.95, side: T.DoubleSide });
+        this.roof = this.finishes.roof;
         const trees = canvas(4096, 256, (g, w, h) => {
             const r = random('trees');
             for (let pass = 0; pass < 3; pass++) for (let x = -20; x < w + 20; x += 5 + r() * 9) {
@@ -362,6 +441,7 @@ export class SiteScene {
         const posts = (site.posts ?? []).map(([lat, lon, turn]) => ({ at: local([lat, lon]), turn }));
         const bays = (site.bays ?? []).map(b => b.map(local));
         this.posts = posts;
+        this.bayCentre = new T.Box2().setFromPoints(bays.flat()).getCenter(new T.Vector2());
         this.area = (surroundings.frame ?? []).map(local);
         this.facing = ahead(posts[0]?.turn ?? 0);
         const parking = (site.parkingLots ?? surroundings.parking ?? []).map(r => r.map(local));
@@ -382,6 +462,7 @@ export class SiteScene {
         if (posts.length) this.stand(site, posts);
         for (const { line, fence, kind } of surroundings.edges ?? [])
             this.detail.edge(...line.map(local), fence || kind === 'fence', kind);
+        for (const [i,j] of site.pairs ?? []) this.detail.plinth(posts[i].at,posts[j].at);
         for (const post of posts) this.detail.post(post, site.v4);
         this.woods((surroundings.woods ?? []).map(r => r.map(local)), buildings, bays,
             (surroundings.trees ?? []).map(local));
@@ -437,7 +518,8 @@ export class SiteScene {
         if (outline) {
             const shape = new T.Shape(outline.map(p => new T.Vector2(p.x, -p.y)));
             const surface = new T.ShapeGeometry(shape).rotateX(-Math.PI / 2);
-            if (this.site.pavers) this.grid = parkingGrid(surface, this.posts, this.facing);
+            if (this.site.blockPaving) this.grid = blockPaving(surface,this.facing);
+            else if (this.site.pavers) this.grid = parkingGrid(surface, this.posts, this.facing);
             this.add(surface, this.grid ?? this.ground.lot);
         } else {
             for (const bay of bays) this.quads([bay], 0, this.ground.lot);
@@ -447,10 +529,10 @@ export class SiteScene {
     // Keep ordinary spaces, islands and circulation markings separate from charger evidence.
     parkingMarks(surroundings,local) {
         const groups = new Map();
-        this.markEnds = this.site.pavers ? (this.site.outline ?? []).map(local) : [];
+        this.markEnds = this.site.blockPaving || this.site.pavers ? (this.site.outline ?? []).map(local) : [];
         const dividers = new Map();
         const ordinary = this.site.parkingSpaces ?? surroundings.parkingSpaces ?? [];
-        const charging = this.site.pavers || this.site.paint?.length || surroundings.markings?.length ? [] : this.site.bays ?? [];
+        const charging = this.site.blockPaving || this.site.pavers || this.site.paint?.length || surroundings.markings?.length ? [] : this.site.bays ?? [];
         const surface = [];
         // Only the long sides of actual OSM polygons. Preserve gaps and open aisles.
         for (const [spaces,charger] of [[ordinary,false],[charging,true]]) for (const corners of spaces) {
@@ -520,12 +602,17 @@ export class SiteScene {
         this.obstacles = [];
         const centres = bays.map(b => b.reduce((m, p) => m.add(p), new T.Vector2()).divideScalar(b.length));
         this.facades = [];
-        for (const { ring, height, base, kind } of buildings) {
+        for (const { ring, height, base, kind, wallColour, roofColour, ridge } of buildings) {
             const area = Math.abs(T.ShapeUtils.area(ring));
-            if (area < 6) continue;
+            const cabinet = kind === 'power_cabinet';
+            if (area < (cabinet ? .12 : 6)) continue;
             // Canopies and overhanging storeys are generalised to one footprint. Keep the bays open.
-            const over = kind === "roof" || [...posts.map(p => p.at), ...centres].some(p => inside(p, ring));
-            const low = over ? Math.max(base, 4.2) : base, top = Math.max(height, low + (over ? 0.35 : 2.6));
+            const covers = [...posts.map(p => p.at), ...centres].some(p => inside(p, ring));
+            if (cabinet && covers) continue;
+            const over = kind === "roof" || covers;
+            const pitch = over ? null : ridge;
+            const low = over ? Math.max(base, 4.2) : base;
+            const top = cabinet ? height : Math.max(height - (pitch?.[1] ?? 0), low + (over ? 0.35 : 2.6));
             if (over && low > 0) {
                 const middle = new T.Box2().setFromPoints(ring).getCenter(new T.Vector2());
                 const supports = [];
@@ -542,7 +629,7 @@ export class SiteScene {
             ring.forEach((a, i) => {
                 const b = ring[(i + 1) % ring.length];
                 this.detail.wall(a,b,low,top,outward,over,this.rng,kind);
-                if (!over && a.distanceTo(b)>4)
+                if (!over && !cabinet && a.distanceTo(b)>4)
                     this.facades.push({a,b,height:top});
                 for (const [p, y] of [[a, low], [b, low], [b, top], [a, low], [b, top], [a, top]])
                 {
@@ -554,12 +641,17 @@ export class SiteScene {
             g.setAttribute('position', new T.Float32BufferAttribute(position, 3));
             g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
             g.computeVertexNormals();
-            const finish = ['casino','industrial','service','warehouse'].includes(kind) ? this.finishes.graphite
-                : kind === 'hotel' ? this.finishes.sand : this.wall;
-            this.obstacles.push(this.add(g, finish, { cast: true }));
+            const baseTone = ['casino','industrial','service','warehouse'].includes(kind) ? '#58595d'
+                : kind === 'hotel' ? '#ccbda5' : '#b6b4af';
+            tint(g,wallColour,cabinet ? '#c8c9ca' : baseTone);
+            this.obstacles.push(this.add(g, this.wall, { cast: true }));
             for (const y of over ? [low, top] : [top]) {
-                const lid = new T.ShapeGeometry(new T.Shape(ring.map(p => new T.Vector2(p.x, -p.y)))).rotateX(-Math.PI / 2);
-                this.add(lid, this.roof, { cast: true }).position.y = y;
+                const lid = roofGeometry(ring,pitch);
+                tint(lid,roofColour,pitch ? '#804e38' : '#858581');
+                if (pitch && !pitch[2]) tint(lid,wallColour,baseTone,lid.groups[1].start);
+                const roof = this.add(lid,pitch ? [this.roof,this.wall] : this.roof,{cast:true});
+                roof.position.y = y;
+                if (pitch) this.obstacles.push(roof);
             }
         }
     }
@@ -639,7 +731,14 @@ export class SiteScene {
             this.camera.position.copy(this.overview.eye);
             this.controls.target.copy(this.overview.aim);
         } else {
-            const p = this.posts[0], f = ahead(p.turn), along = side(f);
+            const p = this.posts[0], f = ahead(p.turn);
+            if (this.site.pairs) {
+                // Look from the side with most room between the row and the lot edge.
+                const span = this.posts.map(q => q.at.dot(f));
+                const middle = (Math.min(...span) + Math.max(...span)) / 2;
+                if (f.dot(this.bayCentre) < middle) f.negate();
+            }
+            const along = side(f);
             // Aim into the row from its end, allowing more distance on narrow screens.
             const offsets = this.posts.slice(1).map(q => q.at.clone().sub(p.at))
                 .filter(d => Math.abs(d.dot(f)) < 1.5 && Math.abs(d.dot(along)) > 1)

@@ -53,6 +53,7 @@ def query(sites):
         + """)->.s;
 (
  way(around.s:95)["building"];
+ way(around.s:60)["man_made"="street_cabinet"]["street_cabinet"="power"];
  way(around.s:100)["natural"="wood"];
  way(around.s:100)["landuse"="forest"];
  way(around.s:85)["amenity"~"^(parking_space|parking)$"];
@@ -69,6 +70,49 @@ out geom;"""
 def metres(value, default):
     match = re.fullmatch(r"(\d+(?:\.\d+)?)\s*m?", str(value))
     return float(match[1]) if match and 0 < float(match[1]) < 400 else default
+
+
+def architecture(tags, poly, ring, height, base):
+    """Keep mapped finishes. A single ridge is safe only on a rectangular outline."""
+    result = {}
+    for key, target in [
+        ("building:colour", "wallColour"),
+        ("roof:colour", "roofColour"),
+    ]:
+        value = tags.get(key, "").strip().lower()
+        if re.fullmatch(r"#[0-9a-f]{6}|[a-z]{3,20}", value):
+            result[target] = value
+    shape = tags.get("roof:shape")
+    if (
+        shape not in ("gabled", "hipped", "pyramidal")
+        or tags.get("roof:direction")
+        or tags.get("building") == "roof"
+    ):
+        return result
+    if len(ring) != 4 or poly.area < 0.97 * poly.minimum_rotated_rectangle.area:
+        return result
+    pts = list(poly.exterior.coords)
+    from math import dist
+
+    spans = [dist(pts[i], pts[i + 1]) for i in range(2)]
+    start = int(spans[1] > spans[0])
+    if tags.get("roof:orientation") == "across":
+        start = 1 - start
+    width = spans[1 - start]
+    rise = metres(tags.get("roof:height"), min(4, width * 0.25))
+    if "height" not in tags:
+        height += rise
+    if rise <= 0.1 or height - rise < base + 2.6:
+        return result
+    inset = {
+        "gabled": 0,
+        "pyramidal": 0.5,
+        "hipped": min(0.5, width / (2 * spans[start])),
+    }[shape]
+    result.update(
+        height=round(height, 2), ridge=[start, round(rise, 2), round(inset, 4)]
+    )
+    return result
 
 
 def assemble(site, items):
@@ -147,6 +191,18 @@ def assemble(site, items):
                 ctx["woods"].append(ring)
             elif tags.get("amenity") == "fuel":
                 choices.append((gap + 15, ring))
+            elif (
+                tags.get("man_made") == "street_cabinet"
+                and tags.get("street_cabinet") == "power"
+            ):
+                ctx["buildings"].append(
+                    dict(
+                        ring=ring,
+                        kind="power_cabinet",
+                        height=metres(tags.get("height"), 2.2),
+                        base=0,
+                    )
+                )
             elif tags.get("building") not in (None, "no"):
                 kind = tags["building"]
                 default = {
@@ -170,6 +226,10 @@ def assemble(site, items):
                             max(0, height - 0.4) if kind == "roof" else 0,
                         ),
                     )
+                )
+                building = ctx["buildings"][-1]
+                building.update(
+                    architecture(tags, poly, ring, height, building["base"])
                 )
                 if poly.area < 10000:
                     choices.append((gap + 42, ring))

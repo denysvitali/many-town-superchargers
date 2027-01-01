@@ -1,0 +1,14 @@
+{
+  "tesla": "30221",
+  "station": 1318783989,
+  "capacity": 8,
+  "generation": "v4",
+  "mount": "paired",
+  "cable_face": "west",
+  "surface": "block_paving",
+  "references": {
+    "appearance": "https://tff-forum.de/t/tesla-supercharger-dresden-elbepark/380171/9",
+    "operating": "https://tff-forum.de/t/tesla-supercharger-dresden-elbepark/380171/46",
+    "detail": "https://tff-forum.de/t/tesla-supercharger-dresden-elbepark/380171/93"
+  }
+}

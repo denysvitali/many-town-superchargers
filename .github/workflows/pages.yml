@@ -2,7 +2,7 @@ name: Pages
 on:
   push:
     branches: [main]
-    paths: [.github/workflows/pages.yml, scripts/**, studio/**, requirements.txt]
+    paths: [.github/workflows/pages.yml, overrides/**, scripts/**, studio/**, requirements.txt]
   workflow_run:
     workflows: [Regional OSM]
     types: [completed]

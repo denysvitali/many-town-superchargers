@@ -45,14 +45,14 @@ export function finishes(canvas, random, leaf, mask) {
     });
     const foliage = canvas(1024,1024,g => {
         const r = random('bough');
-        for (let i=0;i<80;i++) {
+        for (let i=0;i<66;i++) {
             const a = i*2.4, length = 95+340*Math.sqrt(r());
             const x = 512+Math.cos(a)*length, y = 512+Math.sin(a)*length;
             g.strokeStyle='#433425';
             g.lineWidth=2.2;
             g.beginPath();g.moveTo(512,512);g.lineTo(x,y);g.stroke();
-            for (let j=0;j<42;j++) {
-                const t = r()*Math.PI*2, d = Math.sqrt(r())*78, size = 24+37*r();
+            for (let j=0;j<28;j++) {
+                const t = r()*Math.PI*2, d = Math.sqrt(r())*78, size = 17+30*r();
                 g.save();
                 g.translate(x+Math.cos(t)*d,y+Math.sin(t)*d);
                 g.rotate(t+1.57);
@@ -68,11 +68,25 @@ export function finishes(canvas, random, leaf, mask) {
     });
     atlas.dispose();
     foliage.colorSpace=T.SRGBColorSpace;
-    const leaves = new T.MeshStandardMaterial({map:foliage,color:'#a8c898',alphaTest:.29,
+    const leaves = new T.MeshStandardMaterial({map:foliage,color:'#a2b584',alphaTest:.46,
         alphaToCoverage:true,side:T.DoubleSide,roughness:.9});
-    const panel = color => new T.MeshStandardMaterial({
-        map:stucco, color, bumpMap:stucco, bumpScale:.016, roughness:.84, side:T.DoubleSide,
+    const panel = (map, scale) => new T.MeshStandardMaterial({
+        map, vertexColors:true, bumpMap:map, bumpScale:scale, roughness:.84, side:T.DoubleSide,
     });
+    const roofing = canvas(512,512,(g,w,h) => {
+        const r=random('roofing');
+        g.fillStyle='#e8e8e6'; g.fillRect(0,0,w,h);
+        for (let i=0;i<52000;i++) {
+            g.fillStyle = r()<.5 ? '#56483a38' : '#ffffff88';
+            g.fillRect(w*r(),h*r(),2,2);
+        }
+        for (let x=0;x<w;x+=128) {
+            g.fillStyle='#24262c77'; g.fillRect(x,0,2,h);
+            g.fillStyle='#fff9'; g.fillRect(x+2,0,2,h);
+        }
+    });
+    roofing.colorSpace = T.SRGBColorSpace;
+    roofing.repeat.set(.25,.25);
     // Recess shadows, a roller blind and reflections from the HDR environment.
     const panes = canvas(256,256,(g,w,h) => {
         const glass = g.createLinearGradient(0,0,0,h);
@@ -101,7 +115,7 @@ export function finishes(canvas, random, leaf, mask) {
     const lamp = material('#fff5df');
     lamp.emissive.set('#ffd393');
     return {
-        wall: panel('#b6b4af'), graphite: panel('#58595d'), sand: panel('#ccbda5'),
+        wall:panel(stucco,.016), roof:panel(roofing,.025),
         lamp:block(lamp), shadowGlass:block(material('#182433',.23,.42)),
         metal:block(material('#81878a',.43,.6)), bronze:block(material('#876247',.48,.48)),
         ledge:block(material('#d5d0c6',.85)),
@@ -136,6 +150,16 @@ export class Detail {
         if (canopy) return;
         if (!low) at('skirt',length/2,.012,length,1,1.4);
         at('footing',length/2,low+.16,length,.32,.09);
+        if (kind === 'power_cabinet') {
+            const doors = Math.ceil(length/1.1);
+            for (let i=0;i<doors;i++) {
+                const w = length/doors, t = (i+.5)*w;
+                at('trim',t,high*.51,w-.03,high*.84,.034,.022);
+                at('reveal',t-w*.34,high*.5,.028,.16,.048,.049);
+                for (let j=0;j<7;j++) at('reveal',t,high*.74+.03*j,w*.76,.015,.02,.045);
+            }
+            return;
+        }
         if (length < 3.5) return;
         at('metal',.18,(high+low)/2,.095,high-low,.11,.09);
         at('reveal',length/2,high-.23,length,.07,.16);
@@ -239,6 +263,11 @@ export class Detail {
         for (let i=0; i<=n; i++) part('reveal',i/n,1,.065,2,.065);
         for (let i=1; i<=19; i++) part('reveal',.5,.2+i*.09,length,.009,.009);
         for (let i=0; i<n*20; i++) part('reveal',i/(n*20),1.06,.009,1.72,.009);
+    }
+
+    plinth(a,b) {
+        const mid = a.clone().lerp(b,.5);
+        this.put('ledge',box(mid.x,.016,mid.y,a.distanceTo(b)+.92,.032,.65,-Math.atan2(b.y-a.y,b.x-a.x)));
     }
 
     post(p, slab) {

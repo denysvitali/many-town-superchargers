@@ -195,6 +195,53 @@ def sites(docs):
     return [describe(s) for s in sorted(result, key=lambda s: s["id"])]
 
 
+def paired_mounts(posts):
+    """Only accept isolated mutual pairs. The V4 spine runs between their feet."""
+    if len(posts) < 2 or len(posts) % 2:
+        return []
+    pairs = []
+    for i, p in enumerate(posts):
+        near = [j for j, q in enumerate(posts) if i != j and distance(p, q) < 2.2]
+        if len(near) != 1 or distance(p, posts[near[0]]) < .8:
+            return []
+        if i < near[0]:
+            pairs.append([i, near[0]])
+    return pairs
+
+
+def appearance(site, ref):
+    review = REVIEWS.get(ref, {})
+    posts = site.get("posts", [])
+    if not posts or site["id"] != f"way/{review.get('station')}" or not site.get("outline"):
+        return
+    if review.get("capacity") != len(posts) or site.get("stalls") != len(posts):
+        return
+    if review.get("generation") == "v4":
+        site["v4"] = True
+    if review.get("surface") == "grass_paver":
+        site["pavers"] = True
+    if review.get("mount") == "paired" and site.get("v4"):
+        pairs = paired_mounts([p[:2] for p in posts])
+        if not pairs:
+            return
+        site["pairs"] = pairs
+        for i, j in pairs:
+            east, north = xy(posts[i][:2], posts[j][:2])
+            bearing = math.degrees(math.atan2(east, north))
+            # The slab model carries its lead on the left of its local axis.
+            # Resolve the 180° ambiguity only when the review identifies a face.
+            face = review.get("cable_face")
+            if face in ("east", "west"):
+                if (north > 0) != (face == "west"):
+                    bearing += 180
+                posts[i][2] = posts[j][2] = round(bearing % 360, 3)
+            else:
+                posts[i][2] = round(bearing % 360, 3)
+                posts[j][2] = round((bearing + 180) % 360, 3)
+        if review.get("surface") == "block_paving":
+            site["blockPaving"] = True
+
+
 def describe(site):
     tags = site["tags"]
     sockets = [number(v) for k, v in tags.items() if re.fullmatch(r"socket:[a-z0-9_]+", k)]
@@ -219,7 +266,6 @@ def describe(site):
     powers = [power(t) for t in (tags, *(p["tags"] for p in site["posts"]))]
     kw = max(filter(None, powers), default=None)
     link = tags.get("website", "")
-    review = REVIEWS.get(site.get("ref"), {})
     item = {
         "id": site["id"],
         "at": [round(v, 6) for v in site["lat_lon"]],
@@ -237,12 +283,9 @@ def describe(site):
         "bays": [[[round(v, 7) for v in c] for c in bay] for bay in bays],
         "outline": outline if area is not None else None,
         "axis": axis(site["outline"]) if site.get("outline") and not places else None,
-        "v4": (kw or 0) > 250 or review.get("generation") == "v4",
-        "pavers": review.get("surface") == "grass_paver"
-        and site["id"] == f"way/{review.get('station')}"
-        and review.get("capacity") == len(places) == stalls
-        and area is not None,
+        "v4": (kw or 0) > 250,
     }
+    appearance(item,site.get("ref"))
     return {k: v for k, v in item.items() if v not in (None, [], False)}
 
 

@@ -202,7 +202,8 @@ function show() {
     const counts = [posts && `${posts} ${posts === 1 ? 'post' : 'posts'}`, bays && `${bays} ${bays === 1 ? 'bay' : 'bays'}`]
         .filter(Boolean).join(' and ');
     $('note').textContent = localFeed ? site.status + ' · Supercharge.info snapshot' : posts
-        ? `OpenStreetMap shows ${counts}. Hardware, facing and finishes are approximate.${(site.parkingSpaces || (bays && !site.pavers)) ? ' Lines show mapped space boundaries.' : ''}`
+        ? site.pairs ? `OpenStreetMap shows ${counts}. Site photos show paired V4 chargers on block paving. Spacing and finishes are approximate.`
+        : `OpenStreetMap shows ${counts}. Hardware, facing and finishes are approximate.${(site.parkingSpaces || (bays && !site.pavers)) ? ' Lines show mapped space boundaries.' : ''}`
         : `OpenStreetMap shows ${counts || (site.outline ? 'the station boundary' : 'the station location')}. Individual post locations are missing.`;
     const [lat, lon] = site.at;
     panel.querySelector('.links').replaceChildren(

@@ -93,6 +93,29 @@ class ExplorerTest(unittest.TestCase):
             doc["posts"].pop()
             self.assertNotIn("pavers", sites([doc])[0])
 
+    def test_paired_v4_requires_complete_isolated_pairs(self):
+        outline = [[-.0001,-.0001],[.0001,-.0001],[.0001,.0001],[-.0001,.0001],[-.0001,-.0001]]
+        area = station("way/1", 0, capacity="4", **{"ref:tesla":"test","socket:type2_combo:output":"250 kW"}) | {"outline":outline}
+        doc = extract("austria", [area], [post(i,x) for i,x in enumerate([0,6,1.5,7.5])])
+        review = dict(station=1, capacity=4, generation="v4", mount="paired", surface="block_paving")
+        self.assertNotIn("v4", sites([doc])[0])
+        with patch.dict("explorer.REVIEWS", {"test":review}):
+            item = sites([doc])[0]
+            self.assertTrue(item["blockPaving"] and item["v4"])
+            self.assertEqual(item["pairs"], [[0,2],[1,3]])
+            self.assertEqual([p[2] for p in item["posts"]], [90,90,270,270])
+            review["cable_face"] = "west"
+            for idx, p in enumerate(doc["posts"]):
+                p["lat_lon"] = [(idx % 2 - idx // 2) / 111132, p["lat_lon"][1]]
+            reviewed = sites([doc])[0]
+            for i,j in reviewed["pairs"]:
+                self.assertEqual(reviewed["posts"][i][2],reviewed["posts"][j][2])
+                self.assertGreater(reviewed["posts"][i][2],270)
+            doc["posts"][3] = post(3,3)
+            self.assertNotIn("pairs", sites([doc])[0])
+            doc["posts"].pop()
+            self.assertNotIn("blockPaving", sites([doc])[0])
+
     def test_nearby_chargers_need_evidence(self):
         stations = [
             station("node/1", 0, **{"ref:tesla": "a"}),
