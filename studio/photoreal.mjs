@@ -104,6 +104,11 @@ for (const s of index.sites) {
             });
         }
         for (const ring of sketch.parking ?? []) context.parking.push(ring.map(local));
+        if (sketch.accessiblePaint !== undefined) {
+            assert(['white','yellow'].includes(sketch.accessiblePaint));
+            if (sketch.accessiblePaint === 'white')
+                site.paint = site.paint?.map(([line,,...style]) => [line,false,...style]);
+        }
         if (sketch.lot) site.outline = sketch.lot.map(local);
         for (const {ring,height,kind,id,wallColour,roofColour} of sketch.buildings ?? []) {
             for (const colour of [wallColour,roofColour]) {
@@ -164,8 +169,10 @@ for (const s of index.sites) {
         for (const {line,fence,kind,height} of sketch.edges ?? []) {
             assert.equal(line.length,2);
             assert([undefined,'hedge','wall','fence','kerb','timberRail','timberScreen'].includes(kind));
-            if (height !== undefined)
-                assert(kind === 'wall' && Number.isFinite(height) && height >= .1 && height <= 10);
+            if (height !== undefined) {
+                const [low,high] = {wall:[.1,10], kerb:[.02,.4]}[kind] ?? [];
+                assert(Number.isFinite(height) && height >= low && height <= high);
+            }
             context.edges.push({line:line.map(local),fence,kind,height});
         }
     }

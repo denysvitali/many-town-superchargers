@@ -1026,6 +1026,18 @@
     "terms": "https://docs.ndw.nu/en/faq/DOT-NL/"
   },
   {
+    "provider": "Fintraffic · AFIR charging network",
+    "url": "https://afir.digitraffic.fi/api/charging-network/v1/locations/all",
+    "license": "CC BY 4.0",
+    "attribution": "Source: Fintraffic / digitraffic.fi, license CC 4.0 BY",
+    "redistribution": "blocked",
+    "derivatives": "private count comparison only",
+    "coverage": "Finland",
+    "frequency": "every minute",
+    "use": "private stall counts, never positions",
+    "terms": "https://www.digitraffic.fi/en/terms-of-service/"
+  },
+  {
     "provider": "Lechner Tudásközpont · Ortofotó",
     "url": "https://inspire.lechnerkozpont.hu/",
     "license": "CC BY 4.0 at 2.5 m only, separate licence for sharper imagery",

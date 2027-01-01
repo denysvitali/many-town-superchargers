@@ -75,6 +75,14 @@ test('the wall cap ends at the observed height and the base meets the ground',()
     assert.equal(cap[13]+cap[5]/2,3.2);
 });
 
+test('a measured kerb stands on the ground at its own height',()=>{
+    const detail = new Detail();
+    detail.edge(a,b,false,'kerb',.06);
+    const e = detail.parts.get('footing')[0].elements;
+    assert.equal(e[5],.06);
+    assert.equal(e[13],.03);
+});
+
 test('recorded paver dashes keep their own axes, widths and gaps', async()=>{
     const {SiteScene} = await import('./scene.js');
     const parts = new Map();

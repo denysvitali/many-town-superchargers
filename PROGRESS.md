@@ -74,15 +74,16 @@ The private files behind `europe-12` and `missing-12` are absent from the curren
 
 ### Official register comparison · 21:15 UTC
 
-[Official registers](README.md#official-charge-point-registers) give an outside check on inventory counts in three countries. They do not change the match totals or verify a layout.
+[Official registers](README.md#official-charge-point-registers) give an outside check on inventory counts in four countries. They do not change the match totals or verify a layout.
 
 | Register | Snapshot | Active sites | Supports inventory | Supports map only | Differs or several addresses | No usable entry |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Germany | 2026-12-08 | 335 | 304 | 8 | 15 | 8 |
 | Netherlands | 2027-01-01 | 57 | 55 | 0 | 2 | 0 |
+| Finland | 2027-01-01 | 54 | 54 | 0 | 0 | 0 |
 | France | 2026-03-20 | 288 | 141 | 2 | 15 | 130 |
 
-The register backs the inventory at 70 sites in conflict review, four with ambiguous links and 23 with no identifier candidate. OSM is probably out of date at many of the 70. It differs at 20 sites whose OSM and inventory counts agree, so agreement between those two is not enough. The French file is nine months old and repeats stall labels at 92 of 260 stations. Those remain unusable. Half of its usable rows had reversed coordinates, which the parser now corrects.
+The register backs the inventory at 72 sites in conflict review, four with ambiguous links and 32 with no identifier candidate. OSM is probably out of date at many of the 72. It differs at 20 sites whose OSM and inventory counts agree, so agreement between those two is not enough. The French file is nine months old and repeats stall labels at 92 of 260 stations. Those remain unusable. Half of its usable rows had reversed coordinates, which the parser now corrects.
 
 Hungary’s free orthophotos are limited to 2.5 m pixels and cannot support a review. Norway’s terms rule out tracing. The Polish and Slovak services could not be reached from this workspace.
 
@@ -94,7 +95,7 @@ Hungary’s free orthophotos are limited to 2.5 m pixels and cannot support a re
 
 Of the 178 records with no identifier candidate, 45 have one [probable OSM object](README.md#probable-osm-objects). These are leads and do not count as matches.
 
-Viby J has an approximate trace of all 20 V4 posts. An aerial and a photo posted on 2024-12-19 agree on 11 posts to the south and nine to the north. The overhead and eye-level views were inspected. Hatching, lamps and the access road are missing. Kerb height and the colour of the accessible bay lines are wrong.
+Viby J has an approximate trace of all 20 V4 posts. An aerial and a photo posted on 2024-12-19 agree on 11 posts to the south and nine to the north. The overhead and eye-level views were inspected. The first version had 19 posts turned by 90°. A closer look at the photo corrected this, and hatching, lamps, access road, white bay lines and a lower kerb were added.
 
 ### UK and Ireland evidence · 2027-01-01
 
@@ -114,12 +115,30 @@ All 16 count or identity conflicts have notes. Dated reports support the invento
 
 Bulgaria has a working orthophoto WMS in EPSG:32635, but its licence is unclear. Wrocław’s open 5 cm imagery predates its station. Slovakia’s service still returns 503. No usable source was found for the rest of Poland, Romania, Serbia, Greece or Turkey.
 
-The traces above and the UK notes are in the country batches. `europe-14` does not include them until the next combined survey.
+### Germany · 2027-01-01
+
+Fourteen sites have new approximate traces covering 190 posts. They are Nörten-Hardenberg, Bad Oeynhausen, Schönefeld, Wetzlar, Posthausen, Herrieden, Lehre, Limburg Süd, Kösching, Soest, Lutterberg, Nottuln, Winsen and Bielefeld Beckhausstraße. The last three replace incomplete OSM post lists. Overlays were checked on all 14. The aerials have no capture date, and V3 facing relies on the connector holster seen in photos.
+
+Seventeen other sites have notes on why they cannot be traced yet, and 51 inventory records have conflict notes. GoingElectric agrees with the inventory at 46 compared sites but may share its sources. Engen and Oberhausen Bero Zentrum are confirmed by photos but need a Tesla link in OSM. TFF Forum and GoingElectric now refuse requests from this workspace, which limits further German ground evidence.
+
+### Nordics and Baltics · 2027-01-01
+
+Nine sites have new approximate traces covering 144 posts. They are Næstved, Korsør, Struer, Vejle South, Högsbo, Kuopio South, Espoo East, Hartola and Kempele. Struer and Vejle South replace OSM layouts that disagree with the aerial. Headings at Korsør and Hartola could be reversed. Kolding has 40 measured posts but stays on hold because no photo shows which way 20 of them face.
+
+Another 63 sites have notes, and 33 inventory records have evidence notes. Haverslev shows 40 posts against 24 in the inventory, and Slagelse shows 26 against 28. Rødekro’s ten-post OSM outline is attached to the wrong inventory record. No Norwegian site was traced.
+
+### Italy, Iberia and the Alps · 2027-01-01
+
+Six sites have new approximate traces covering 80 posts. They are Dalmine, Mérida, Xinzo de Limia, Torija, Sallent and Caldes de Malavella. Headings at Xinzo and Sallent could be reversed, the eastern bank at Dalmine is not photographed, and Caldes has photos of one bank only. Kemptthal, Egerkingen and Pratteln have 40 measured posts but stay on hold because no ground photo shows which way the posts face. Sources also disagree on the models at Pratteln.
+
+Another 99 mapped sites have notes, including 25 Spanish candidates flown before they opened. Notes on 32 of the 74 conflicts include dated support for the inventory at Mogliano, Arese, Ondara, Occhiobello, Roma South West, Rovereto, Valdepeñas and Rivas. Landquart shows 20 posts against 24 in OSM. The other 42 conflicts, 17 layout reviews and about 145 trace candidates are untouched.
 
 ## Next work
 
+The country batches `eu13-*` hold all traces and notes made after `europe-14`. Combine them once France and Benelux finish.
+
 1. Reconcile 505 active sites without a clean OSM match. Of these, 178 have no identifier candidate, 18 are ambiguous and 309 need conflict review. Check specific station references, historical moves and disagreements between the OSM and inventory counts.
-2. Trace the other six visible installations after finding ground photos. Inspect the 45 probable OSM objects and the 20 sites where a register contradicts matching counts. Check the Icelandic entries against the flight index. Seek current street photos and as-built layouts for unresolved banks and new sites. Keep the underground garage at Luxembourg and the replacements at Vierumäki in the queue. The Italian aerial gaps are Parma North and two sites each in Basilicata and Calabria.
+2. Store flight dates with Spanish, Swiss and Czech aerials, whose services publish them, so frames older than a site are flagged. Allow more than one charger model in a trace, which Kliplev, Kuusamo and Karesuvanto need. Flag implausible OSM capacities and keep the eye-level camera clear of cabinets. Inspect the 45 probable OSM objects and the 20 sites where a register contradicts matching counts. Check the Icelandic entries against the flight index. Seek current street photos and as-built layouts for unresolved banks and new sites. Keep the underground garage at Luxembourg and the replacements at Vierumäki in the queue. The Italian aerial gaps are Parma North and two sites each in Basilicata and Calabria.
 3. Verify each site’s equipment, mounting, full parking layout and surroundings from overhead and eye level. Apply each reusable fix across Europe and rerun affected sites.
 4. Start the worldwide reconstruction campaign once Europe meets the completion criteria.
 

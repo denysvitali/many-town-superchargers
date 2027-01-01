@@ -283,8 +283,9 @@ export class Detail {
             part('trim',.5,h-.0275,length,.055,.32);
             return;
         }
+        const kerb = height ?? .2;
         for (let i=0; i<n; i++)
-            part('footing',(i+.5)/n,.1,length/n-.008,.2,.24);
+            part('footing',(i+.5)/n,kerb/2,length/n-.008,kerb,.24);
         if (!fence) return;
         for (let i=0; i<=n; i++) part('reveal',i/n,1,.065,2,.065);
         for (let i=1; i<=19; i++) part('reveal',.5,.2+i*.09,length,.009,.009);

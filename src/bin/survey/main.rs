@@ -99,10 +99,8 @@ fn apply_review(
         }
     }
     for url in list(&note["links"]).iter().filter_map(V::as_str) {
-        if (url.starts_with("https://forum.supercharge.info/t/")
-            || url.starts_with("https://tff-forum.de/t/"))
-            && !links.iter().any(|l| l == url)
-        {
+        // Evidence also comes from registers, galleries and host pages.
+        if url.starts_with("https://") && !links.iter().any(|l| l == url) {
             links.push(url.to_string());
         }
     }
@@ -645,7 +643,7 @@ mod tests {
     #[test]
     fn reviews_cannot_override_geometry_or_inject_links() {
         let mut row = json!({"id":"node/1","fingerprint":"a","count":2});
-        let mut note = json!({"id":"node/1","fingerprint":"b","reported":3,"note":"pending","links":["javascript:void(0)","https://tff-forum.de/t/a/1"]});
+        let mut note = json!({"id":"node/1","fingerprint":"b","reported":3,"note":"pending","links":["javascript:void(0)","http://a.example/","https://tff-forum.de/t/a/1","https://b.example/2"]});
         let mut flags = vec![];
         let mut links = vec![];
         assert!(apply_review(&mut row, Some(&note), &mut flags, &mut links));
@@ -653,7 +651,7 @@ mod tests {
         note["fingerprint"] = json!("a");
         assert!(apply_review(&mut row, Some(&note), &mut flags, &mut links));
         assert_eq!(row["count"], 2);
-        assert_eq!(links, ["https://tff-forum.de/t/a/1"]);
+        assert_eq!(links, ["https://tff-forum.de/t/a/1", "https://b.example/2"]);
         note["reported"] = json!(2);
         assert!(!apply_review(&mut row, Some(&note), &mut flags, &mut links));
         note["layoutHold"] = json!("Rebuilt after acquisition");

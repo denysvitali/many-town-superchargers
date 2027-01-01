@@ -3,7 +3,7 @@ import json
 import unittest
 
 from europe import register_counts
-from registers import bundesnetzagentur, compare, ndw
+from registers import bundesnetzagentur, compare, fintraffic, ndw
 
 HEADER = ("Ladeeinrichtungs-ID;Betreiber;Status;Anzahl Ladepunkte;"
           "Nennleistung Ladeeinrichtung [kW];Inbetriebnahmedatum;Breitengrad;Längengrad")
@@ -33,6 +33,16 @@ class Registers(unittest.TestCase):
         other = place | dict(evses=[evse(1) | dict(evse_id="NL*VLN*1")])
         snapshot, (site,) = ndw(gzip.compress(json.dumps([place, other]).encode()))
         self.assertEqual((snapshot, site["count"], site["kilowatts"]), ("2026-12-28", 2, [150.0]))
+
+    def test_finnish_places_count_each_tesla_unit_once(self):
+        unit = lambda n, power="DC": dict(id=f"FI*TSL*{n}", connectors=[dict(powerType=power, maxElectricPower=250000)] * 2)
+        place = lambda operator, *units: dict(geometry=dict(coordinates=[25.7, 62.5]), properties=dict(
+            operator=dict(id=operator), evses=list(units)))
+        encode = lambda *places: json.dumps(dict(modifiedAt="2027-01-01T21:26:27Z", features=places)).encode()
+        snapshot, (site,) = fintraffic(encode(place("FI*TSL", unit(1), unit(2), unit(3, "AC_3_PHASE")), place("FI*VLN", unit(4))))
+        self.assertEqual((snapshot, site["at"], site["count"], site["kilowatts"]), ("2027-01-01", [62.5, 25.7], 2, [250.0]))
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            fintraffic(encode(place("FI*TSL", unit(1)), place("FI*TSL", unit(1))))
 
     def test_only_unmistakable_addresses_support_a_count(self):
         station = lambda lat, n, opened="2024-01-01": dict(at=(lat, 9.), stalls=n, opened=opened)

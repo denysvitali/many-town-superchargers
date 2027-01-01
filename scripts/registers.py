@@ -73,6 +73,25 @@ def ndw(raw):
     return newest[:10], sites
 
 
+def fintraffic(raw):
+    """Finnish AFIR locations as GeoJSON, in longitude, latitude order."""
+    document, sites, seen = json.loads(raw), [], set()
+    for place in document["features"]:
+        row = place["properties"]
+        if row["operator"]["id"] != "FI*TSL":
+            continue
+        evses = [e for e in row["evses"] if any(c["powerType"] == "DC" for c in e["connectors"])]
+        if not evses:
+            continue
+        for evse in evses:
+            if evse["id"] in seen:
+                raise ValueError("duplicate charging unit in register")
+            seen.add(evse["id"])
+        sites.append(dict(at=place["geometry"]["coordinates"][::-1], count=len(evses), kilowatts=sorted(
+            {c["maxElectricPower"] / 1000 for e in evses for c in e["connectors"] if c.get("maxElectricPower")})))
+    return document["modifiedAt"][:10], sites
+
+
 def france(raw):
     stations, _ = irve(raw, json.loads(Path("out/irve/metadata.json").read_bytes()))
     sites = [dict(at=s["at"], count=s["capacity"]) for s in stations.values()]
@@ -82,6 +101,7 @@ def france(raw):
 REGISTERS = {
     "Germany": (ROOT / "bnetza.csv", bundesnetzagentur, "Bundesnetzagentur.de, CC BY 4.0"),
     "Netherlands": (ROOT / "ndw.json.gz", ndw, "NDW Open Data"),
+    "Finland": (ROOT / "fintraffic.json", fintraffic, "Fintraffic / digitraffic.fi, CC BY 4.0"),
     "France": (Path("out/irve/tesla.csv"), france, "Tesla via data.gouv.fr"),
 }
 
