@@ -45,6 +45,15 @@ const point = (at, properties) => ({
 });
 
 function addLayers() {
+    map.addLayer({
+        id: 'area-buildings', type: 'fill-extrusion', source: 'openmaptiles',
+        'source-layer': 'building', minzoom: 14, layout: { visibility: 'none' },
+        paint: {
+            'fill-extrusion-color': '#c7c6c1', 'fill-extrusion-opacity': .82,
+            'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 5],
+            'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+        },
+    });
     map.addSource('sites', {
         type: 'geojson', data: collection([]), cluster: true, clusterRadius: 38, clusterMaxZoom: 9,
         attribution: localFeed ? 'Sites: Supercharge.info · private snapshot' : 'Sites © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="sites.json">ODbL data</a>',
@@ -167,6 +176,10 @@ function link(text, href) {
 }
 
 function show() {
+    if (map.getLayoutProperty('area-buildings','visibility') === 'visible') {
+        map.setLayoutProperty('area-buildings','visibility','none');
+        map.jumpTo({ pitch: 0, bearing: 0 });
+    }
     const site = byId.get(decodeURIComponent(location.hash.slice(1)));
     $('site').hidden = !site;
     document.body.classList.toggle('open', Boolean(site));
@@ -212,6 +225,15 @@ function show() {
         scene?.close();
         delete document.body.dataset.scene;
         showMap();
+        const area = el('button', '3D area', { type:'button' });
+        panel.querySelector('.links').prepend(area);
+        area.onclick = () => {
+            const tilt = map.getLayoutProperty('area-buildings','visibility') !== 'visible';
+            map.setLayoutProperty('area-buildings','visibility', tilt ? 'visible' : 'none');
+            map.easeTo({ center:[lon,lat], pitch:tilt ? 60 : 0, bearing:tilt ? -25 : 0,
+                zoom:tilt ? 17 : 16, duration:still ? 0 : 550 });
+            area.textContent = tilt ? 'Flat map' : '3D area';
+        };
         return;
     }
     const toggle = el('button', 'Show map', { type: 'button', hidden: true });
@@ -246,7 +268,10 @@ function surroundings([lat, lon]) {
         .flatMap(({ geometry: g, properties: p }) => (g.type === 'LineString' ? [g.coordinates] : g.coordinates)
             .filter(line => near(line) && fresh(line) && !/rail|transit|ferry|aerialway|construction/.test(p.class))
             .map(line => ({ line: flip(line), kind: p.class })));
-    return { buildings, roads };
+    const woods = features('landcover').filter(f=>f.properties.class === 'wood')
+        .flatMap(({geometry:g}) => (g.type==='MultiPolygon' ? g.coordinates : [g.coordinates])
+            .filter(p=>p.length===1 && near(p[0]) && fresh(p[0])).map(p=>flip(p[0])));
+    return { buildings, roads, woods };
 }
 
 let scene;
@@ -264,6 +289,14 @@ async function render(site, settled, toggle) {
         if (await scene.open(site, surroundings(site.at)) && current()) {
             document.body.dataset.scene = 'on';
             toggle.hidden = false;
+            const camera = el('button', 'Eye level', {type:'button'});
+            camera.onclick = () => {
+                const low = camera.textContent === 'Eye level';
+                if (document.body.dataset.scene !== 'on') toggle.click();
+                scene.viewpoint(low);
+                camera.textContent = low ? 'Overview' : 'Eye level';
+            };
+            toggle.after(camera);
         }
     } catch (error) {
         console.error(error);
