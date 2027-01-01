@@ -34,7 +34,7 @@ def fetch(kind, keys, cache, online):
             time.sleep(1)
             raw = subprocess.check_output([
                 "curl", "-fsS", "--max-time", "60", "--max-filesize", "8000000",
-                "-A", "many-town-superchargers/1.0 (local station history review)", url,
+                "-A", "local-map-review/1.0", url,
             ])
         else:
             raise ValueError(f"missing cached OSM history {path}")

@@ -1000,5 +1000,41 @@
     "coverage":"generic skies, asphalt, paving, grass and foliage",
     "frequency":"fixed captures",
     "use":"public site scenes, fetched at build time by studio/assets.mjs with pinned checksums"
+  },
+  {
+    "provider": "Bundesnetzagentur · Ladesäulenregister",
+    "url": "https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/start.html",
+    "license": "CC BY 4.0",
+    "attribution": "Bundesnetzagentur.de",
+    "redistribution": "blocked in survey workflow",
+    "derivatives": "private count comparison only",
+    "coverage": "Germany, operators with completed notifications",
+    "frequency": "monthly",
+    "use": "private stall counts and commissioning dates, never positions",
+    "terms": "https://www.bundesnetzagentur.de/ladesaeulenkarte"
+  },
+  {
+    "provider": "NDW · DOT-NL charging locations",
+    "url": "https://opendata.ndw.nu/charging_point_locations_ocpi.json.gz",
+    "license": "Open data, free of charge for anyone, named licence unverified",
+    "attribution": "NDW Open Data",
+    "redistribution": "blocked",
+    "derivatives": "private count comparison only",
+    "coverage": "Netherlands",
+    "frequency": "continuous",
+    "use": "private stall counts, never positions",
+    "terms": "https://docs.ndw.nu/en/faq/DOT-NL/"
+  },
+  {
+    "provider": "Lechner Tudásközpont · Ortofotó",
+    "url": "https://inspire.lechnerkozpont.hu/",
+    "license": "CC BY 4.0 at 2.5 m only, separate licence for sharper imagery",
+    "attribution": "Lechner Tudásközpont",
+    "redistribution": "blocked",
+    "derivatives": "none",
+    "coverage": "Hungary",
+    "frequency": "annual",
+    "use": "not used, free resolution cannot show parking bays. The WMS capabilities omit this limit",
+    "terms": "https://inspire.lechnerkozpont.hu/geonetwork/srv/eng/csw?service=CSW&request=GetRecordById&version=2.0.2&outputSchema=http://www.isotc211.org/2005/gmd&elementSetName=full&id=orto2025md-ce6d-4acc-8e50-95ae70bb0154"
   }
 ]

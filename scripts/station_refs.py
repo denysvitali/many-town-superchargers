@@ -48,9 +48,12 @@ def irve(payload, metadata):
                        or ports[r["id_pdc_itinerance"]] != 1 or r["nbre_pdc"] != "1" for r in rows)
                 or len({r["id_pdc_local"] for r in rows}) != len(rows)):
             continue
-        # In this operator's file the first coordinate is latitude. Never
+        # This operator mixes both axis orders in one file. The ranges cannot
+        # overlap in metropolitan France, so the order is unambiguous. Never
         # derive a local ID from the roaming code or use a port as geometry.
         point = json.loads(first["coordonneesXY"])
+        if len(point) == 2 and 41 <= point[1] <= 52 and -6 <= point[0] <= 10:
+            point.reverse()
         if len(point) != 2 or not (41 <= point[0] <= 52 and -6 <= point[1] <= 10):
             continue
         result[ref] = dict(local=local, capacity=len(rows), at=point,

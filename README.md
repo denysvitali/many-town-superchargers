@@ -56,6 +56,12 @@ python scripts/evidence.py import europe-14 out/evidence/europe-13.json
 
 The import checks the digest and refuses to overwrite different evidence. OSM reviews keep their fingerprints, so the next survey marks them stale if the map object or image changed. Import saved `frames` before fetching aerials. Inventory notes carry over to a new feed only if the station record is unchanged. Aerial notes also need the same image in the destination batch. The command lists anything to recheck.
 
+### Official charge-point registers
+
+`python scripts/registers.py` compares inventory counts with the German, Dutch and French registers fetched by `scripts/workspace.sh`. It writes `out/surveys/worldwide/registers.json`. The combined survey copies each count into `queue.json`. A register address belongs to a station only if the pin is within 150 m and no other station is a plausible candidate.
+
+A matching count supports the inventory figure on the register’s date. It cannot link an OSM object, place a post or complete a site. Editors may have used the same register, so agreement is not fully independent evidence. Registers can omit new stations, list stations twice and lag behind removals. Check every `differs` result by hand, including stations the hardware audit confirmed.
+
 ### Aerials for unmatched inventory records
 
 After building the private atlas, review European entries with no identifier candidate in the worldwide audit. Use the same map and feed snapshots. If the German and Italian boundary files are missing, add `--fetch` to the first two commands to cache them.

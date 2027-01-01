@@ -16,6 +16,7 @@ ROOT = Path("out/surveys")
 OSM = Path("out/site/sites.json")
 FEED = Path("out/world-feed.json")
 AUDIT = ROOT / "worldwide/hardware.json"
+REGISTERS = ROOT / "worldwide/registers.json"
 
 
 def active(feed):
@@ -123,6 +124,15 @@ def inventory_queue(records, audit, survey, reviews=None):
     return queue
 
 
+def register_counts(document, report):
+    """Index official counts by inventory ID. They never change a match."""
+    if any(document[k] != report[k] for k in ("feedSha256", "mapSha256")):
+        raise ValueError("rerun scripts/registers.py on these inputs")
+    return {row["id"]: dict(verdict=row["verdict"], count=row["register"], snapshot=source["snapshot"],
+                            attribution=source["attribution"])
+            for source in document["registers"] for row in source["sites"] if "register" in row}
+
+
 def copy_file(source, dest, name):
     path = source / name
     if not path.is_file():
@@ -196,6 +206,11 @@ def main():
     if survey["mapSha256"] != report["mapSha256"] or rows.keys() != selected:
         raise ValueError("survey does not cover the expected OSM snapshot")
     queue = inventory_queue(records, report, rows, reviews)
+    if REGISTERS.is_file():
+        counts = register_counts(json.loads(REGISTERS.read_bytes()), report)
+        for item in queue:
+            if item["id"] in counts:
+                item["register"] = counts[item["id"]]
     document = {k: report[k] for k in ("distribution", "mapSha256", "feedSha256", "attribution")}
     document.update(sites=queue, batches=args.sources, auditSha256=hashlib.sha256(audit).hexdigest())
     print(len(queue), "active European sites", dict(Counter(s["match"] for s in queue)))

@@ -262,7 +262,7 @@ impl View {
                         "--max-filesize",
                         "8000000",
                         "-A",
-                        "many-town-superchargers/1.0 (local orthophoto review)",
+                        "local-map-review/1.0",
                         url,
                     ])
                     .output()?;

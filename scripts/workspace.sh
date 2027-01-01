@@ -29,6 +29,15 @@ dataset=https://www.data.gouv.fr/api/1/datasets/62ea8cd6af9f2e745fa84023/
 get "$dataset" out/irve/metadata.json
 get "$(python -c 'import json; print(json.load(open("out/irve/metadata.json"))["resources"][0]["url"])')" out/irve/tesla.csv
 
+# Official German and Dutch registers, compared by scripts/registers.py.
+if [[ ! -s out/registers/bnetza.csv ]]; then
+    page=https://www.bundesnetzagentur.de/DE/Fachthemen/ElektrizitaetundGas/E-Mobilitaet/start.html
+    file=$(curl --fail --silent --show-error --location --max-time 60 "$page" |
+        grep -oE 'https://data\.bundesnetzagentur\.de/[^"]*/Ladesaeulenregister_BNetzA_[0-9-]+\.csv' | sort -u | tail -1)
+    get "$file" out/registers/bnetza.csv
+fi
+get https://opendata.ndw.nu/charging_point_locations_ocpi.json.gz out/registers/ndw.json.gz
+
 [[ -d studio/node_modules ]] || npm ci --prefix studio --ignore-scripts --no-audit --no-fund
 if [[ ! -s out/site/scene.js ]]; then
     python scripts/chargers.py
@@ -41,6 +50,7 @@ audit=out/surveys/worldwide/hardware.json
 target/release/survey out/site/sites.json worldwide all --hardware-only out/world-feed.json
 python scripts/conversions.py --fetch --station-refs --irve out/irve/tesla.csv --metadata out/irve/metadata.json
 python scripts/atlas.py --conversions out/surveys/worldwide/conversions.json
+python scripts/registers.py
 for country in Germany Italy; do
     python scripts/aerial_regions.py out/site/sites.json --country "$country" --fetch
     python scripts/aerial_regions.py --inventory out/world-feed.json --country "$country"

@@ -72,6 +72,20 @@ The separate [inventory review](README.md#aerials-for-unmatched-inventory-record
 
 The private files behind `europe-12` and `missing-12` are absent from the current workspace. The counts above describe that survey and cannot be reproduced here until its evidence is restored. `scripts/workspace.sh` rebuilt the same 1,869 active sites, 1,364 matches, 309 conflicts, 18 ambiguous links and 178 records with no candidate from public sources. Reviews, traces and sketches need either a copy from the earlier workspace or new work. Export them with `scripts/evidence.py` after every batch.
 
+### Official register comparison · 21:15 UTC
+
+[Official registers](README.md#official-charge-point-registers) give an outside check on inventory counts in three countries. They do not change the match totals or verify a layout.
+
+| Register | Snapshot | Active sites | Supports inventory | Supports map only | Differs or several addresses | No usable entry |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Germany | 2026-12-08 | 335 | 304 | 8 | 15 | 8 |
+| Netherlands | 2027-01-01 | 57 | 55 | 0 | 2 | 0 |
+| France | 2026-03-20 | 288 | 141 | 2 | 15 | 130 |
+
+The register backs the inventory at 70 sites in conflict review, four with ambiguous links and 23 with no identifier candidate. OSM is probably out of date at many of the 70. It differs at 20 sites whose OSM and inventory counts agree, so agreement between those two is not enough. The French file is nine months old and repeats stall labels at 92 of 260 stations. Those remain unusable. Half of its usable rows had reversed coordinates, which the parser now corrects.
+
+Hungary’s free orthophotos are limited to 2.5 m pixels and cannot support a review. Norway’s terms rule out tracing. The Polish and Slovak services could not be reached from this workspace.
+
 ## Next work
 
 1. Reconcile 505 active sites without a clean OSM match. Of these, 178 have no identifier candidate, 18 are ambiguous and 309 need conflict review. Check specific station references, historical moves and disagreements between the OSM and inventory counts.

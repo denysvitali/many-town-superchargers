@@ -144,7 +144,7 @@ pub fn add(site: &mut V, dir: &Path, budget: &mut usize, sources: &[V]) -> Resul
                 "--max-time",
                 "40",
                 "-A",
-                "many-town-superchargers/1 (github.com/denysvitali/many-town-superchargers)",
+                "local-map-review/1.0",
                 &url,
             ])
             .output()?;

@@ -76,7 +76,7 @@ def file(name, url, fetch, checksum=None):
             part = Path(tmp) / "download"
             subprocess.run(["curl", "-fsS", "--proto", "=https", "--max-time", "200",
                             "--max-filesize", "400000000" if checksum else "2000000",
-                            "-A", "many-town-superchargers/1.0 (local orthophoto review)",
+                            "-A", "local-map-review/1.0",
                             "-o", str(part), url], check=True)
             if checksum:
                 if digest(part) != checksum:

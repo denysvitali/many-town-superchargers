@@ -5,15 +5,24 @@ import unittest
 from station_refs import DATASET, irve, station_refs
 
 
-def release(extra=""):
+def release(extra="", point="[48,2]"):
     table = ("nom_operateur;nom_enseigne;id_station_itinerance;id_station_local;nom_station;"
              "coordonneesXY;date_maj;id_pdc_local;id_pdc_itinerance;nbre_pdc\r\n")
-    prefix = "TESLA France SARL;TESLA SUPERCHARGER;FRTSLP66;8;Café;[48,2];2026-01-01;"
+    prefix = "TESLA France SARL;TESLA SUPERCHARGER;FRTSLP66;8;Café;" + point + ";2026-01-01;"
     payload = (table + prefix + "1A;E1;1\r\n" + prefix + "1B;E2;1\r\n" + extra).encode("cp1252")
     stats = {"analysis:checksum": hashlib.sha1(payload, usedforsecurity=False).hexdigest(),
              "analysis:content-length": len(payload)}
     resource = dict(extras=stats, id="unit-test", url="https://static.data.gouv.fr/resources/sample.csv")
     return payload, dict(id=DATASET, resources=[resource])
+
+
+class Irve(unittest.TestCase):
+    def test_both_axis_orders_in_the_operator_file_give_one_position(self):
+        for point in ("[48,2]", "[2,48]"):
+            stations, _ = irve(*release(point=point))
+            self.assertEqual([s["at"] for s in stations.values()], [[48, 2]])
+        with self.assertRaises(ValueError):
+            irve(*release(point="[14,-61]"))
 
 
 class StationRefs(unittest.TestCase):
