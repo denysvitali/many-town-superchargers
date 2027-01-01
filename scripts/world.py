@@ -9,7 +9,7 @@ from pathlib import Path
 from shapely import Point, Polygon, STRtree
 from shapely.geometry import shape
 
-from explorer import distance, genuine, number, power, sites
+from explorer import distance, genuine, layout, number, power, sites
 from regional import bay_corners, destination_only, is_tesla, tesla_id, write
 
 API = "https://overpass-api.de/api/interpreter"
@@ -238,6 +238,68 @@ def replace_groups(regional, worldwide, data):
     return result
 
 
+def rejoin_posts(rows, elements):
+    """Some post groups still link to the original station after a Find Us rename."""
+    # A shared town or a nearby pin is insufficient. Every individual mapped
+    # point must still carry the old ID and be inside the new station outline.
+    posts = {}
+    stations = {}
+    owners = Counter((tesla_id({"website": s.get("web", "")}) or "").lower() for s in rows.values())
+    post_count = Counter()
+    for element in elements:
+        tags = element.get("tags", {})
+        ref = (tesla_id(tags) or "").lower()
+        if not ref or tags.get("ref:tesla", ref).lower() != ref:
+            continue
+        if (element["type"] == "node" and tags.get("man_made") == "charge_point"
+                and tags.get("amenity") != "charging_station" and genuine(tags)):
+            posts.setdefault((element["lat"], element["lon"]), []).append((element["id"], ref))
+            post_count[ref] += 1
+        elif (element["type"] == "way" and tags.get("amenity") == "charging_station"
+              and ref.endswith("-selfservedemodrive") and genuine(tags)):
+            key = f'way/{element["id"]}'
+            if (key in rows
+                    and (tesla_id({"website": rows[key].get("web", "")}) or "").lower() == ref):
+                old = ref.removesuffix("-selfservedemodrive") + "supercharger"
+                stations.setdefault(old, []).append((rows[key], number(tags.get("capacity"))))
+
+    for key, group in list(rows.items()):
+        points = [tuple(p[:2]) for p in group.get("posts", [])]
+        old = (tesla_id({"website": group.get("web", "")}) or "").lower()
+        choices = stations.get(old, [])
+        if (len(choices) != 1 or owners[old] != 1 or post_count[old] != len(points)
+                or len(points) < 2 or len(set(points)) != len(points)
+                or not key.startswith("node/") or group.get("outline") or group.get("pairs")
+                or any(group.get(k) for k in ("v4", "pavers", "blockPaving"))):
+            continue
+        area, count = choices[0]
+        ring = area.get("outline", [])
+        if (len(ring) < 4 or ring[0] != ring[-1] or area.get("posts")
+                or count != len(points) or area.get("stalls") != count or group.get("stalls") != count
+                or group.get("region") != area.get("region")):
+            continue
+        shape = Polygon(ring)
+        if not shape.is_valid or not all(shape.contains(Point(p)) for p in points):
+            continue
+        if any(len(posts.get(p, [])) != 1 or posts[p][0][1] != old for p in points):
+            continue
+        if key not in {f"node/{posts[p][0][0]}" for p in points}:
+            continue
+        bays = area.get("bays", []) + group.get("bays", [])
+        turns, spaces = layout(area["at"], points, bays, shape)
+        if len(spaces) != len(bays):
+            continue
+        joined = dict(area, posts=[[*p, h] for p, h in zip(points, turns, strict=True)])
+        joined.pop("axis", None)
+        if spaces:
+            joined["bays"] = spaces
+        for field in ("parkingSpaces", "parkingLots"):
+            if group.get(field):
+                joined[field] = area.get(field, []) + group[field]
+        rows[area["id"]] = joined
+        del rows[key]
+
+
 def merge(regional, data, index):
     if regional.get("license") != "ODbL-1.0" or "OpenStreetMap" not in regional["attribution"]:
         raise ValueError("expected OSM explorer data")
@@ -275,6 +337,7 @@ def merge(regional, data, index):
         if code:
             s["countryCode"] = code
         ids[s["id"]] = s
+    rejoin_posts(ids, data["elements"])
     stamp = data["osm3s"]["timestamp_osm_base"]
     return dict(regional, updated=min(regional["updated"], stamp), worldUpdated=stamp,
                 sites=sorted(ids.values(), key=lambda s: s["id"]))

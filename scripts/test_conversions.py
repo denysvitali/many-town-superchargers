@@ -17,6 +17,28 @@ class Conversions(unittest.TestCase):
     def proof(self):
         return conversion(self.site, self.old, self.node, self.way, self.way)
 
+    def test_renames_require_an_unbroken_station_history_and_no_other_claim(self):
+        self.site["web"] = self.site["web"].replace("Test", "Renamed")
+        renamed = dict(self.way, version=2, changeset=8, tags=dict(self.tags, **{"ref:tesla": "renamed"}))
+        current = dict(renamed, version=3, changeset=9)
+        data = {"node": {0: self.node, 5: self.old}, "way": {0: current, 1: self.way, 2: renamed}}
+
+        def run(*claimed):
+            def load(kind, keys):
+                return {(n, v): data[kind][v] for n, v in keys}
+            return resolve({2: 1}, {"way/2": self.site}, load, claimed)
+
+        self.assertIsNone(conversion(self.site, self.old, self.node, self.way, current))
+        proof = run()["way/2"]
+        self.assertEqual((proof["previousLocationId"], proof["renameVersion"]), ("test", 2))
+        self.assertEqual(run("test"), {})
+        for key, value in [("capacity", "6"), ("ref:tesla", "third"), ("amenity", "parking")]:
+            data["way"][2] = dict(renamed, tags=renamed["tags"] | {key: value})
+            self.assertEqual(run(), {})
+        for nodes in ([3, 4, 5, 6], [3, 6, 7, 3]):
+            data["way"][2] = dict(renamed, nodes=nodes)
+            self.assertEqual(run(), {})
+
     def test_single_point_correction_follows_a_documented_reduction(self):
         self.site["posts"] = [[1, 2, 90]]
         self.way["uid"] = 5

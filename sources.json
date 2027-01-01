@@ -467,6 +467,12 @@
     "coverage":"Arbedo-Castione","frequency":"unspecified","use":"capacity cross-check"
   },
   {
+    "provider":"YouTube Shorts","url":"https://www.youtube.com/shorts/","photoPrefix":"https://www.youtube.com/shorts/",
+    "license":"rights retained by the original contributors","attribution":"named videographers and publication dates in private survey notes",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"world","frequency":"per publication",
+    "use":"visual comparison with dated public footage on the original site only"
+  },
+  {
     "provider":"EV Association Northern Ireland","url":"https://evani.uk/","photoPrefix":"https://evani.uk/",
     "license":"individual photo rights unverified","attribution":"EVANI and credited contributors",
     "redistribution":"blocked","derivatives":"no assets","coverage":"Northern Ireland","frequency":"news reports",

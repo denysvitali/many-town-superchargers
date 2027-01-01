@@ -92,7 +92,37 @@ def reduced_station(previous, node, edit):
         return False
 
 
-def conversion(site, previous, node, edit, current, original=None):
+def rename(site, before, first, current, versions, claimed):
+    """Require a single, continuous change of ID on the same station way."""
+    old, new = references(before), references(current.get("tags", {}))
+    if (len(old) != 1 or len(new) != 1 or old == new or old.intersection(claimed)
+            or not re.fullmatch(r"[a-z0-9_-]+", next(iter(old)))
+            or first["version"] != 1 or not 2 <= current["version"] <= 20
+            or references(first.get("tags", {})) != old
+            or not site.get("stalls") or before.get("capacity") != str(site["stalls"])):
+        return None
+    changed = None
+    vertices = set(first.get("nodes", []))
+    for v in range(1, current["version"] + 1):
+        record = versions.get((first["id"], v), {})
+        tags = record.get("tags", {})
+        nodes = record.get("nodes", [])
+        if (record.get("id") != first["id"] or record.get("version") != v
+                or len(nodes) < 4 or nodes[0] != nodes[-1] or len(vertices.intersection(nodes)) < 2
+                or record.get("visible") is False or tags.get("amenity") != "charging_station"
+                or not genuine(tags) or tags.get("capacity") != before["capacity"]):
+            return None
+        ids = references(tags)
+        if ids == new and not changed:
+            changed = v
+        if ids != (new if changed else old):
+            return None
+    if changed:
+        return dict(previousLocationId=next(iter(old)), renameVersion=changed)
+    return None
+
+
+def conversion(site, previous, node, edit, current, original=None, *, versions=None, claimed=()):
     """Require a common edit, a nearby former Tesla station and an explicit link."""
     before = previous.get("tags", {})
     now = node.get("tags", {})
@@ -133,8 +163,10 @@ def conversion(site, previous, node, edit, current, original=None):
         and distance(site["at"], [previous["lat"], previous["lon"]]) <= 50
     ):
         return None
-    for tags in (before, now, edit.get("tags", {}), current.get("tags", {})):
-        if references(tags) - refs:
+    changed = rename(site, before, edit, current, versions or {}, claimed) if not split else None
+    then = {changed["previousLocationId"]} if changed else refs
+    for tags in (before, now, edit.get("tags", {})):
+        if references(tags) - then:
             return None
     for way in (edit, current):
         tags = way.get("tags", {})
@@ -145,7 +177,7 @@ def conversion(site, previous, node, edit, current, original=None):
     # Shared edits can cover several stations. Require a matching original ID
     # or a direct physical link to this way in the current OSM snapshot.
     if node.get("visible") is False:
-        if references(before) == refs:
+        if references(before) == then:
             link = "deleted"
         else:
             # The station POI was replaced by an enclosing station polygon
@@ -174,10 +206,12 @@ def conversion(site, previous, node, edit, current, original=None):
     if split:
         proof.update(stationVersion=original["version"], reductionVersion=previous["version"],
                      postChangeset=node["changeset"])
+    if changed:
+        proof.update(changed)
     return proof
 
 
-def resolve(pairs, sites, load):
+def resolve(pairs, sites, load, claimed=()):
     nodes = load("node", [(n, 0) for n in pairs.values()])
     ways = load("way", [(w, 0) for w in pairs])
     previous = load("node", [(n["id"], n["version"] - 1)
@@ -219,11 +253,27 @@ def resolve(pairs, sites, load):
         if change not in (first[w, 1]["changeset"], latest["changeset"]):
             more.extend((w, v) for v in range(2, min(latest["version"], 21)))
     versions = load("way", more)
+    # Fetch intervening revisions only for otherwise plausible ID changes.
+    extra = []
+    for w, n in pairs.items():
+        if n not in transitions:
+            continue
+        initial, latest = first[w, 1], ways[w, 0]
+        old, node = transitions[n]
+        refs = references(initial.get("tags", {}))
+        if (len(refs) == 1 and not refs.intersection(claimed)
+                and refs == references(old.get("tags", {})) != references(latest.get("tags", {}))
+                and initial["changeset"] == node["changeset"] and latest["version"] <= 20
+                and old.get("tags", {}).get("capacity") == str(sites[f"way/{w}"].get("stalls"))):
+            extra.extend((w, v) for v in range(2, latest["version"]) if (w, v) not in versions)
+    if extra:
+        versions.update(load("way", extra))
+    timeline = {**first, **versions, **{(w, s["version"]): s for (w, _), s in ways.items()}}
     reduced = [(n, transitions[n][0]["version"] - 1) for w, n in pairs.items()
                if n in transitions and reduced_station(*transitions[n], first[w, 1])]
     originals = load("node", reduced) if reduced else {}
     result = {}
-    for (w, _), edit in {**first, **versions, **ways}.items():
+    for (w, _), edit in timeline.items():
         n = pairs[w]
         if n not in transitions:
             continue
@@ -232,8 +282,9 @@ def resolve(pairs, sites, load):
         if edit["changeset"] != node["changeset"] and original is None:
             continue
         key = f"way/{w}"
-        proof = conversion(sites[key], old, node, edit, ways[w, 0], original)
-        if proof and not history[n] - {proof["locationId"]}:
+        proof = conversion(sites[key], old, node, edit, ways[w, 0], original,
+                           versions=timeline, claimed=claimed)
+        if proof and not history[n] - {proof["locationId"], proof.get("previousLocationId")}:
             result[key] = proof
     return result
 
@@ -265,7 +316,10 @@ def main():
             pairs[int(row["id"][4:])] = record["osmId"]
     cache = ROOT / "history" / report["mapSha256"]
     cache.mkdir(exist_ok=True, parents=True)
-    matches = resolve(pairs, sites, lambda kind, keys: fetch(kind, keys, cache, args.fetch))
+    claimed = {s["locationId"].lower() for s in feed if s.get("locationId")}
+    for site in sites.values():
+        claimed.update(references({"website": site.get("web", "")}))
+    matches = resolve(pairs, sites, lambda kind, keys: fetch(kind, keys, cache, args.fetch), claimed)
     doc = {k: report[k] for k in ("mapSha256", "feedSha256", "distribution", "attribution")}
     doc["ways"] = matches
     (ROOT / "conversions.json").write_text(json.dumps(doc, sort_keys=True, indent=2) + "\n")

@@ -1,6 +1,6 @@
 import unittest
 
-from world import add_parking, extract, merge, parking_query
+from world import add_parking, extract, merge, parking_query, rejoin_posts
 
 
 def snapshot(*elements):
@@ -14,6 +14,46 @@ def station(key, x, **extra):
 
 
 class WorldTest(unittest.TestCase):
+    def test_renamed_station_needs_all_old_posts_inside_one_area(self):
+        base = "https://www.tesla.com/findus/location/supercharger/"
+        old, new = base + "townsupercharger", base + "Town-SelfServeDemoDrive"
+        points = [[0, 0, 0], [0, .00003, 0]]
+        area = [[-.0001, -.00003], [-.0001, .00007], [.0001, .00007],
+                [.0001, -.00003], [-.0001, -.00003]]
+        group = dict(id="node/1", at=[0, .000015], region="A", stalls=2, posts=points, web=old)
+        target = dict(id="way/7", at=[0, .00002], region="A", stalls=2, axis=90, outline=area, web=new)
+        elements = [{"id": i+1, "type": "node", "lat": y, "lon": x,
+                     "tags": {"man_made": "charge_point", "brand": "Tesla", "website": old}}
+                    for i, (y, x, _) in enumerate(points)]
+        elements.append(dict(id=7, type="way", tags={"amenity": "charging_station",
+                             "brand": "Tesla", "capacity": "2", "website": new}))
+
+        def run(*extra):
+            rows = {s["id"]: s for s in (group, target, *extra)}
+            rejoin_posts(rows, elements)
+            return rows
+
+        joined = run()
+        self.assertEqual(set(joined), {"way/7"})
+        self.assertNotIn("axis", joined["way/7"])
+        self.assertEqual([p[:2] for p in joined["way/7"]["posts"]], [p[:2] for p in points])
+        for obj, key, value in [
+            (elements[0]["tags"], "website", base + "suburbsupercharger"),
+            (elements[1]["tags"], "man_made", "utility_pole"),
+            (target, "stalls", 3), (group, "posts", points[:1]), (target, "web", base + "other"),
+            (target, "outline", [[y, x + .00007] for y, x in area]),
+        ]:
+            before = obj[key]
+            obj[key] = value
+            self.assertEqual(set(run()), {"node/1", "way/7"})
+            obj[key] = before
+        self.assertEqual(len(run(dict(group, id="node/99"))), 3)
+        elements.insert(0, dict(elements[0], id=99, lon=.001))
+        self.assertEqual(len(run()), 2)
+        elements.pop(0)
+        elements.append(dict(elements[-1], id=8))
+        self.assertEqual(len(run(dict(target, id="way/8"))), 3)
+
     def test_destination_only_sockets_require_complete_ac_evidence(self):
         ac = {"description": "Tesla Destination Charger", "socket:type2": "2"}
         dc = {"capacity": "2", "socket:tesla_destination": "2",

@@ -38,4 +38,6 @@ Only a unique Tesla location match can use this evidence. The same changeset mus
 
 For a two-step post conversion, the way creation must also reduce the old station to one stall. The same mapper must retag that point at the same position within five minutes, in the very next node revision. The original capacity must match the new way, and all three node versions must carry the same Tesla ID as the way. Both changesets are recorded.
 
+A later Find Us rename requires the old station node and the first way revision to share a single ID. No current map marker or inventory record may claim that ID. Check every revision through the current way, up to 20 revisions. Require exactly one ID change, the same charging capacity and a closed station outline retaining at least two original vertices throughout. Record the former ID and the revision that first used the new one.
+
 Conflicting identifiers, reverse claims, capacity discrepancies and mixed hardware still block assignments. The search checks up to fifteen later edits of an unmoved post or untagged boundary node, plus the first twenty and latest way revisions. Missing evidence leaves the original conflict in review.
