@@ -166,11 +166,19 @@ France and the Netherlands have 13 more approximate traces covering 186 posts. S
 
 Italy, Spain and Switzerland have ten more shown sites covering 90 posts. They are Jaén, Antequera, Jerez, Fuenlabrada, Cúllar, Tarquinia, Vogogna, Conegliano, Busto Arsizio and Egerkingen, whose hold was lifted by dated photos. Antas has eight measured posts on hold because one row is not photographed. Sallent’s headings were corrected by 90 degrees. Every open record in these countries now has a review. Campi Bisenzio has 16 stalls in the inventory and eight in two other sources.
 
+### Austria and remaining Nordic sites · 2027-01-01
+
+All 75 open Austrian, Danish and Finnish sites with an aerial now have a trace or a note. Austria has four approximate traces covering 41 V4 posts: Völkermarkt, Niederndorf, Villach Ost and Stumm. The reader side at Villach Ost and Stumm could be reversed. Kalwang and St. Georgen have 16 measured posts each and stay on hold until photos show their rows.
+
+The Austrian service has tiles at 0.2 m per pixel, twice as sharp as the survey used before. All 65 Austrian frames were replaced, and the reviews had already been checked at that level. Even so, 18 Austrian frames probably predate their station and 14 hide some posts.
+
+The aerials support the inventory at Espoo West and Slagelse. They contradict it at Haverslev, Laßnitzhöhe and Liezen, which show 40, about 12 and eight posts against 24, eight and six. The ten-post site at Rødekro appears to belong to the separate Åbenrå record. Sixteen further count or identity conflicts are open.
+
 ### Derived headings
 
 Mapped posts have positions but no facing, so the map derives one that usually points at the aisle. In traced rows V4 posts face along the row at 215 of 252 posts, and older posts at 148 of 244. Some of those headings are inferred, and V4 panels also face along the row at several sites. No single default is safe, so the survey now flags each scene that has only a derived facing. There are 69 in the regional batches. They need a photo before their orientation counts as evidence.
 
-Across Europe 71 sites with 920 posts have an approximate trace, and 26 sites are on hold. No site is fully verified.
+After these batches 75 sites with 961 posts have a reviewed approximate trace, and 28 sites are on hold. No site is fully verified.
 
 ## Flight dates
 

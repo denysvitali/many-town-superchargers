@@ -257,7 +257,7 @@
     "provider":"basemap.at","url":"https://maps.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857",
     "license":"check regional terms before reuse","attribution":"basemap.at Orthofoto, österreichische Bundesländer",
     "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"basemap.at","frequency":"rolling","use":"local orthophoto comparison",
-    "survey":{"country":"Austria","bounds":[8.78,46.35,17.5,49.04],"kind":"wmts"}
+    "survey":{"country":"Austria","bounds":[8.78,46.35,17.5,49.04],"kind":"wmts","zoom":19}
   },
   {
     "provider":"Federal Office of Topography swisstopo","url":"https://wms.geo.admin.ch/",

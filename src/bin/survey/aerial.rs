@@ -118,11 +118,12 @@ impl View {
             }
             "wmts" => {
                 let suffix = s["tileSuffix"].as_str().unwrap_or(".jpeg");
-                let (u, v, scale) = self.tile();
+                let zoom = zoom(p);
+                let (u, v, scale) = self.tile(zoom);
                 let mut urls = vec![];
                 for j in v.floor() as i32..=(v + scale * SIZE as f64).floor() as i32 {
                     for i in u.floor() as i32..=(u + scale * SIZE as f64).floor() as i32 {
-                        urls.push((format!("{base}/18/{j}/{i}{suffix}"), Some((i, j))));
+                        urls.push((format!("{base}/{zoom}/{j}/{i}{suffix}"), Some((i, j))));
                     }
                 }
                 return urls;
@@ -156,8 +157,8 @@ impl View {
         }
         image
     }
-    fn tile(&self) -> (f64, f64, f64) {
-        let f = (1 << 18) as f64 / WORLD;
+    fn tile(&self, zoom: u32) -> (f64, f64, f64) {
+        let f = f64::from(1 << zoom) / WORLD;
         (
             (self.left + WORLD / 2.) * f,
             (WORLD / 2. - self.top) * f,
@@ -250,7 +251,7 @@ impl View {
                 return Err("aerial not cached".into());
             }
             *budget -= 1;
-            let (u, v, k) = self.tile();
+            let (u, v, k) = self.tile(zoom(p));
             let mut raster = RgbImage::new(SIZE, SIZE);
             for (url, tile) in &requests {
                 let body = download(url, budget)?;
@@ -346,6 +347,12 @@ impl View {
             .replace("{lat}", &format!("{lat:.7}"))
             .replace("{bbox}", &bbox))
     }
+}
+/// Tile level of a WMTS source. Most stop at 18, about 0.4 m in Europe.
+fn zoom(p: &V) -> u32 {
+    let level = p["survey"]["zoom"].as_u64().unwrap_or(18);
+    assert!((18..=20).contains(&level), "unsupported tile level");
+    level as u32
 }
 /// A year, month or day in ISO form. Descriptions such as "rolling" fail.
 fn period(date: &V) -> Option<&str> {
@@ -638,6 +645,10 @@ mod tests {
         assert_eq!(plain.len(), 4);
         assert_eq!(plain[0].0, "https://example.org/18/131071/131071");
         assert_eq!(plain[3].1, Some((131072, 131072)));
+        p["survey"]["zoom"] = json!(19);
+        let sharp = view.requests(&p);
+        assert_eq!(sharp.len(), 4);
+        assert_eq!(sharp[0].0, "https://example.org/19/262143/262143");
     }
 
     #[test]
