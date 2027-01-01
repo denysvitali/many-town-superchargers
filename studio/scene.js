@@ -473,9 +473,9 @@ export class SiteScene {
             const depth = Math.max(1, Math.min(2, 1 / this.camera.aspect));
             const ray = new T.Raycaster();
             for (const offset of offsets.length ? [-4.5, -3, 0, 3] : [2.4, -2.4, 0]) {
-                const center = p.at.clone().addScaledVector(along, offset < -2.5 ? 3 * depth : 0);
+                const center = p.at.clone().addScaledVector(along, offset < -2.5 ? 2 + depth : 0);
                 const aim = new T.Vector3(center.x, 1.05, center.y);
-                const from = p.at.clone().addScaledVector(f, 3.2).addScaledVector(along, offset * depth);
+                const from = p.at.clone().addScaledVector(f, 3.2).addScaledVector(along, offset * (1 + 1.5 * (depth - 1)));
                 const eye = new T.Vector3(from.x, 1.6, from.y);
                 ray.far = eye.distanceTo(aim);
                 ray.set(aim,eye.clone().sub(aim).normalize());
