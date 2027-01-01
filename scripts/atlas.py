@@ -1,0 +1,126 @@
+"""Build a private inventory map with matched OSM scenery and hardware in one pass."""
+
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+
+def join(inventory, osm, report):
+    if (
+        inventory.get("distribution") != "local only"
+        or report.get("distribution") != "local only"
+        or osm.get("license") != "ODbL-1.0"
+    ):
+        raise ValueError("expected private inventory, reconciliation and OSM map")
+    index = {s["id"]: s for s in osm["sites"]}
+    pins = {s["id"]: s for s in inventory["sites"]}
+    matched = set()
+    for row in report["sites"]:
+        if row["result"] not in ("confirmed", "mixed", "inventoryOnly"):
+            continue
+        if len(row["candidates"]) != 1 or row.get("issues"):
+            raise ValueError("ambiguous hardware evidence")
+        key = f"site/{row['candidates'][0]}"
+        if key in matched:
+            raise ValueError("multiple OSM claims")
+        matched.add(key)
+        pin = pins[key]
+        source = index[row["id"]]
+        types = row["hardware"]
+        model = (
+            next(iter(types))
+            if row["result"] == "confirmed" and len(types) == 1
+            else None
+        )
+        label = " / ".join(f"{v} × {k.upper()}" for k, v in types.items())
+        pin["status"] += " · " + label
+        if row["result"] == "inventoryOnly":
+            pin["status"] += " (inventory only)"
+        if row["result"] != "confirmed" or model not in ("v2", "v3", "v4"):
+            continue
+        if source.get("posts") and len(source["posts"]) != pin["stalls"]:
+            raise ValueError("post count changed during hardware match")
+        # Keep the marker from the inventory. Only the OSM geometry enters the scene.
+        for field in (
+            "posts",
+            "outline",
+            "bays",
+            "parkingLots",
+            "parkingSpaces",
+            "pairs",
+            "pavers",
+            "blockPaving",
+            "scenery",
+        ):
+            if field in source:
+                pin[field] = source[field]
+        if pin.get("posts"):
+            pin["v4"] = model == "v4"
+        if pin.get("scenery") or pin.get("posts"):
+            pin["status"] += " · OSM geometry"
+    return inventory
+
+
+def main():
+    root = Path("out")
+    public = root / "site"
+    dest = root / "world" / "atlas"
+    if dest.resolve().is_relative_to(public.resolve()):
+        raise ValueError("keep the atlas outside Pages")
+    feed = root / "world-feed.json"
+    sites = public / "sites.json"
+    cargo = ["cargo", "run", "--locked", "--bin"]
+    subprocess.run(
+        [*cargo, "survey", "--", sites, "worldwide", "all", "--hardware-only", feed],
+        check=True,
+    )
+    subprocess.run([*cargo, "world", "--", feed], check=True)
+    report = json.loads((root / "surveys/worldwide/hardware.json").read_bytes())
+    for path, key in [(sites, "mapSha256"), (feed, "feedSha256")]:
+        if hashlib.sha256(path.read_bytes()).hexdigest() != report[key]:
+            raise ValueError("input changed during reconciliation")
+    atlas = join(
+        json.loads((root / "world/inventory.json").read_bytes()),
+        json.loads(sites.read_bytes()),
+        report,
+    )
+    dest.mkdir(parents=True, exist_ok=True)
+    for name in ("models", "scans", "maplibre"):
+        shutil.copytree(public / name, dest / name, dirs_exist_ok=True)
+    for name in ("explorer.js", "scene.js"):
+        shutil.copyfile(public / name, dest / name)
+    (dest / "scenery").mkdir(exist_ok=True)
+    for pin in atlas["sites"]:
+        if path := pin.get("scenery"):
+            if not re.fullmatch(r"scenery/(way|relation|node)-[0-9]+\.json", path):
+                raise ValueError("invalid OSM scenery reference")
+            shutil.copyfile(public / path, dest / path)
+    html = (public / "index.html").read_text()
+    html = re.sub(r"<nav .*?</nav>", "<b>Private atlas</b>", html)
+    marker = '<script type="module" src="explorer.js">'
+    if html.count(marker) != 1:
+        raise ValueError("unexpected map template")
+    payload = json.dumps(atlas, separators=(",", ":")).replace("<", r"\u003c")
+    (dest / "index.html").write_text(
+        html.replace(
+            marker,
+            '<script type="application/json" id="inventory">'
+            + payload
+            + "</script>\n"
+            + marker,
+        )
+    )
+    print(
+        dest,
+        len(atlas["sites"]),
+        "active sites",
+        sum(bool(s.get("posts")) for s in atlas["sites"]),
+        "model-matched layouts",
+    )
+
+
+if __name__ == "__main__":
+    main()

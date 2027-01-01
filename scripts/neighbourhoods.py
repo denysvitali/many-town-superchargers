@@ -1,40 +1,28 @@
-"""Per-site OSM scenery for Europe. Fetch in small groups, keep raw data outside Pages."""
+"""Per-site OSM scenery worldwide. Fetch in small groups, keep raw data outside Pages."""
 
+import gzip
+import hashlib
 import json
 import re
+import time
 from pathlib import Path
 
 from world import API, download
 
-EUROPE = set(
-    json.loads(
-        (Path(__file__).resolve().parents[1] / "countries.json").read_text()
-    ).values()
-) | {
-    "Ireland & Northern Ireland",
-    "Serbia",
-    "Monaco",
-    "Montenegro",
-    "North Macedonia",
-    "Andorra",
-    "Bosnia and Herzegovina",
-    "Kosovo",
-    "Albania",
-    "Ukraine",
-    "Moldova",
-    "San Marino",
-    "United Kingdom",
-    "Belarus",
-    "Gibraltar",
-    "Faroe Islands",
-}
 
-
-def european(site):
-    return site["region"] in EUROPE or (
-        site["region"] in ("Russian Federation", "Turkey")
-        and site["at"][1] < (60 if site["region"] == "Russian Federation" else 29.2)
-    )
+def batches(sites):
+    """Stable shards keep an insertion or deletion from invalidating every batch."""
+    groups = [[] for _ in range(32)]
+    for site in sites:
+        if not re.fullmatch(r"(way|node|relation)/[0-9]+", site["id"]):
+            raise ValueError("invalid OSM feature id")
+        groups[hashlib.sha256(site["id"].encode()).digest()[0] % len(groups)].append(
+            site
+        )
+    for group in groups:
+        group.sort(key=lambda s: s["id"])
+        for offset in range(0, len(group), 260):
+            yield group[offset : offset + 260]
 
 
 def query(sites):
@@ -52,7 +40,10 @@ def query(sites):
         + "".join(groups)
         + """)->.s;
 (
+ way.s["amenity"="charging_station"];
+ rel.s["amenity"="charging_station"];
  way(around.s:95)["building"];
+ way(around.s:95)["amenity"="charging_station"];
  way(around.s:60)["man_made"="street_cabinet"]["street_cabinet"="power"];
  way(around.s:100)["natural"="wood"];
  way(around.s:100)["landuse"="forest"];
@@ -115,11 +106,147 @@ def architecture(tags, poly, ring, height, base):
     return result
 
 
+def station_ring(site, element):
+    """Resolve the station's own outline, never a neighbour or a bounding box."""
+    from shapely import LineString, Polygon
+    from shapely.ops import linemerge
+    from regional import xy
+
+    if element.get("tags", {}).get("amenity") != "charging_station":
+        return None
+    if site["id"] != f"{element['type']}/{element.get('id')}":
+        return None
+    if element["type"] == "relation":
+        if element["tags"].get("type") != "multipolygon":
+            return None
+        lines = []
+        for member in element.get("members", []):
+            if member.get("type") != "way":
+                continue
+            geom = member.get("geometry", [])
+            if (
+                member.get("role", "") not in ("outer", "")
+                or len(geom) < 2
+                or not all(geom)
+            ):
+                return None
+            lines.append([(p["lat"], p["lon"]) for p in geom])
+        merged = linemerge(lines)
+        if not isinstance(merged, LineString):
+            return None
+        line = list(map(list, merged.coords))
+    else:
+        geom = element.get("geometry", [])
+        if not all(geom):
+            return None
+        line = [[p["lat"], p["lon"]] for p in geom]
+    if len(line) < 4 or line[0] != line[-1]:
+        return None
+    poly = Polygon([xy(site["at"], p) for p in line])
+    if poly.is_valid and 3 < poly.area < 30000:
+        return line
+    return None
+
+
+def charging_layout(site, nodes, bays, station_tags):
+    """Improve only with physical evidence, keeping regional matches and reviews."""
+    from shapely import Point, Polygon
+    from explorer import appearance, distance, genuine, layout
+    from regional import is_tesla, tesla_id
+    from hardware import apply_hardware, explicit_v4
+
+    area = Polygon(site["outline"]) if site.get("outline") else None
+    ref = tesla_id({"website": site.get("web", "")})
+    candidates = []
+    evidence = {}
+    for node in nodes:
+        t = node["tags"]
+        p = [node["lat"], node["lon"]]
+        evidence.setdefault(tuple(p), []).append(t)
+        if (
+            t.get("level", "0") != "0"
+            or t.get("capacity", "1") != "1"
+            or site["id"] == f"node/{node['id']}"
+        ):
+            continue
+        if area is not None and not area.covers(Point(p)):
+            continue
+        if ref and tesla_id(t) and ref != tesla_id(t):
+            continue
+        branded = genuine(t) and (is_tesla(t) or area is not None)
+        anonymous = not any(
+            k in t
+            for k in (
+                "name",
+                "brand",
+                "network",
+                "operator",
+                "brand:wikidata",
+                "network:wikidata",
+                "operator:wikidata",
+                "ref:tesla",
+            )
+        )
+        if branded or (anonymous and area is not None):
+            candidates.append(p)
+
+    current = site.get("posts", [])
+    points = [p[:2] for p in current]
+    old = set(map(tuple, points))
+    new = set(map(tuple, candidates))
+    complete = len(candidates) == site.get("stalls") and len(candidates) >= 2
+    if (
+        old < new
+        and len(new) == len(candidates)
+        and complete
+        and all(
+            distance(p, q) > 0.5
+            for i, p in enumerate(candidates)
+            for q in candidates[:i]
+        )
+    ):
+        points = candidates
+
+    if not points and area is None:
+        return
+    # Never transfer a model tag from the nearest charger. Only exact, unique
+    # coordinates can supply evidence for posts in the selected layout.
+    tags = []
+    for p in points:
+        hit = evidence.get(tuple(p), [])
+        tags.append(hit[0] if len(hit) == 1 else {})
+    if not site.get("bays") or len(points) > len(current):
+        levels = {t.get("level", "0") for t in tags}
+        headings, spaces = layout(
+            site["at"],
+            points,
+            bays,
+            area,
+            allow_pairs=len(levels) == 1
+            and len(points) == site.get("stalls", len(points)),
+        )
+        if spaces and not site.get("bays"):
+            site["bays"] = spaces
+        if points and (
+            len(points) > len(current) or (spaces and not site.get("pairs"))
+        ):
+            site["posts"] = [p + [angle] for p, angle in zip(points, headings)]
+    if points:
+        # A 250 kW socket on its own cannot overturn a reviewed or explicitly
+        # tagged V4 station in the upstream regional data.
+        previous = site.get("v4")
+        apply_hardware(site, station_tags, tags)
+        if previous and all(explicit_v4(t) is None for t in station_tags + tags):
+            site["v4"] = True
+        if ref:
+            appearance(site, ref)
+
+
 def assemble(site, items):
     """Pick a real mapped feature for the area camera. Never use a marker as geometry."""
     from shapely import LineString, Point, Polygon
-    from explorer import layout, xy
-    from regional import bay_corners, is_tesla
+    from explorer import xy
+    from regional import bay_corners
 
     origin = site["at"]
     center = Point(0, 0)
@@ -133,7 +260,7 @@ def assemble(site, items):
         parking=[],
         parkingSpaces=[],
     )
-    choices, bays, posts = [], [], []
+    choices, bays, posts, station_tags = [], [], [], []
     for e in items:
         tags = e.get("tags", {})
         if (
@@ -141,19 +268,22 @@ def assemble(site, items):
             or tags.get("tunnel") == "yes"
         ):
             continue
+        if tags.get("amenity") == "charging_station":
+            if site["id"] == f"{e['type']}/{e.get('id')}":
+                station_tags.append(tags)
+            if not site.get("outline"):
+                outline = station_ring(site, e)
+                if outline:
+                    site["outline"] = outline
+            continue
         if e["type"] == "node":
             p = [e["lat"], e["lon"]]
             if tags.get("natural") == "tree":
                 ctx["trees"].append(p)
             elif tags.get("highway") == "street_lamp":
                 ctx["lights"].append(p)
-            elif (
-                tags.get("man_made") == "charge_point"
-                and is_tesla(tags)
-                and tags.get("capacity", "1") == "1"
-                and site["id"] != f"node/{e['id']}"
-            ):
-                posts.append(p)
+            elif tags.get("man_made") == "charge_point":
+                posts.append(e)
             continue
         if not e.get("geometry") or not all(e["geometry"]):
             continue
@@ -258,17 +388,7 @@ def assemble(site, items):
                 ):
                     ctx["parkingSpaces"].append(corners)
                 choices.append((gap + 5, corners))
-    # Only add a complete, distinct set of individually branded points.
-    if (
-        not site.get("posts")
-        and len(posts) == site.get("stalls")
-        and len(posts) >= 2
-        and len(set(map(tuple, posts))) == len(posts)
-    ):
-        headings, spaces = layout(origin, posts, bays, None)
-        site["posts"] = [p + [angle] for p, angle in zip(posts, headings)]
-        if spaces:
-            site["bays"] = spaces
+    charging_layout(site, posts, bays, station_tags)
     if not site.get("posts"):
         outline = site.get("outline")
         if not choices and not outline:
@@ -278,33 +398,55 @@ def assemble(site, items):
 
 
 def process(sites, data, dest, all_sites=None):
-    from shapely import STRtree, Point, points
-    from explorer import distance
+    from shapely import STRtree, Point, LineString, Polygon
+    from explorer import distance, xy
 
-    if data.get("remark") or "openstreetmap.org" not in data["osm3s"]["copyright"]:
-        raise ValueError("incomplete neighbourhood response")
+    check_response(data)
     index = STRtree([Point(s["at"]) for s in sites])
+    all_sites = all_sites or sites
+    stations = STRtree([Point(s["at"]) for s in all_sites])
     groups = [[] for _ in sites]
+    by_id = {s["id"]: i for i, s in enumerate(sites)}
     for e in data["elements"]:
+        tags = e.get("tags", {})
+        if tags.get("amenity") == "charging_station":
+            idx = by_id.get(f"{e['type']}/{e['id']}")
+            if idx is not None:
+                groups[idx].append(e)
+            continue
         geom = e.get("geometry", [e])
-        vertices = [[p["lat"], p["lon"]] for p in geom if p and "lat" in p]
+        if not geom or not all(geom):
+            continue
+        vertices = [[p["lat"], p["lon"]] for p in geom if "lat" in p]
         if not vertices:
             continue
-        ids = set()
-        hits = index.query(points(vertices), predicate="dwithin", distance=0.005)
-        for j, i in zip(*hits):
-            if i in ids or distance(sites[i]["at"], vertices[j]) > 155:
-                continue
-            if e.get("tags", {}).get("man_made") == "charge_point":
+        if len(vertices) == 1:
+            at = vertices[0]
+            if tags.get("man_made") == "charge_point":
                 # Reject ambiguous assignments even across batch boundaries.
-                if distance(sites[i]["at"], vertices[j]) > 90 or any(
-                    other["id"] != sites[i]["id"]
-                    and distance(other["at"], vertices[j]) <= 90
-                    for other in (all_sites or sites)
-                ):
-                    continue
-            groups[i].append(e)
-            ids.add(i)
+                nearby = stations.query(Point(at), predicate="dwithin", distance=0.01)
+                matches = [
+                    all_sites[i]["id"]
+                    for i in nearby
+                    if distance(all_sites[i]["at"], at) <= 90
+                ]
+                if len(matches) == 1 and matches[0] in by_id:
+                    groups[by_id[matches[0]]].append(e)
+                continue
+            for i in index.query(Point(at), predicate="dwithin", distance=0.01):
+                if distance(sites[i]["at"], at) <= 155:
+                    groups[i].append(e)
+            continue
+        # Long aisle segments and large lots may have no vertex near the site.
+        closed = len(vertices) >= 4 and vertices[0] == vertices[-1]
+        shape = Polygon if closed else LineString
+        for i in index.query(shape(vertices), predicate="dwithin", distance=0.01):
+            origin = sites[i]["at"]
+            if (
+                any(distance(origin, p) <= 155 for p in vertices)
+                or shape([xy(origin, p) for p in vertices]).distance(Point(0, 0)) <= 155
+            ):
+                groups[i].append(e)
     for site, group in zip(sites, groups):
         ctx = assemble(site, group)
         if not ctx or not group:
@@ -316,53 +458,81 @@ def process(sites, data, dest, all_sites=None):
         (dest / name).write_text(json.dumps(ctx, separators=(",", ":")))
 
 
+class Snapshots:
+    """Cache exact OSM requests outside the published directory. Replay without network."""
+
+    def __init__(self, directory, offline=False):
+        self.directory = directory
+        self.offline = offline
+        self.requested = False
+
+    def read(self, q):
+        path = self.directory / (hashlib.sha256(q.encode()).hexdigest() + ".json.gz")
+        if self.offline or (
+            path.exists() and time.time() - path.stat().st_mtime < 7 * 86400
+        ):
+            return json.loads(gzip.decompress(path.read_bytes()))
+        if self.requested:
+            time.sleep(6)
+        self.requested = True
+        data = download(API, "--http1.1", "-G", "--data-urlencode", "data=" + q)
+        check_response(data)
+        self.directory.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_bytes(
+            gzip.compress(
+                json.dumps(data, separators=(",", ":")).encode(), compresslevel=2
+            )
+        )
+        tmp.replace(path)
+        return data
+
+
+def check_response(data):
+    if (
+        data.get("remark")
+        or "openstreetmap.org" not in data["osm3s"]["copyright"]
+        or not isinstance(data.get("elements"), list)
+    ):
+        raise ValueError("incomplete neighbourhood response")
+
+
 def main():
     import argparse
-    import time
     from regional import write
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--index", type=Path, default=Path("out/site/sites.json"))
-    parser.add_argument(
-        "--offline", type=Path, help="Directory containing numbered Overpass responses"
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--offline", type=Path, help="Replay exact compressed Overpass responses"
     )
+    mode.add_argument("--cache", type=Path, default=Path("out/cache/neighbourhoods"))
     args = parser.parse_args()
     doc = json.loads(args.index.read_text())
     if doc["license"] != "ODbL-1.0" or "OpenStreetMap" not in doc["attribution"]:
         raise ValueError("expected public OSM index")
-    sites = sorted(filter(european, doc["sites"]), key=lambda s: s["id"])
+    snapshots = Snapshots(args.offline or args.cache, args.offline is not None)
+    if snapshots.directory.resolve().is_relative_to(args.index.parent.resolve()):
+        raise ValueError("keep raw OSM batches outside the public directory")
+    sites = sorted(doc["sites"], key=lambda s: s["id"])
     dest = args.index.parent / "scenery"
     dest.mkdir(exist_ok=True)
     for site in sites:
         site.pop("scenery", None)
-    for i in range(0, len(sites), 260):
-        batch = sites[i : i + 260]
-        if args.offline:
-            data = json.loads((args.offline / f"eu-ctx{i}.json").read_text())
-        else:
-            if i:
-                time.sleep(3)
-            data = download(API, "-G", "--data-urlencode", "data=" + query(batch))
+    for i, batch in enumerate(batches(sites)):
+        data = snapshots.read(query(batch))
         process(batch, data, dest, sites)
         print(i, len(batch), len(data["elements"]), flush=True)
     # A stale regional OSM id may no longer resolve in the newer world snapshot.
     missing = [s for s in sites if not s.get("scenery")]
     for i in range(0, len(missing), 20):
         batch = missing[i : i + 20]
-        if args.offline:
-            data = json.loads((args.offline / f"eu-missing{i}.json").read_text())
-        else:
-            time.sleep(3)
-            areas = "".join(
-                f'way(around:160,{s["at"][0]},{s["at"][1]})[~"^(building|highway|amenity)$"~"."];'
-                for s in batch
-            )
-            data = download(
-                API,
-                "-G",
-                "--data-urlencode",
-                f"data=[out:json][timeout:50];({areas});out geom;",
-            )
+        areas = "".join(
+            f'way(around:160,{s["at"][0]},{s["at"][1]})[~"^(building|highway|amenity)$"~"."];'
+            for s in batch
+        )
+        data = snapshots.read(f"[out:json][timeout:50];({areas});out geom;")
         process(batch, data, dest, sites)
     write(args.index, doc)
     print(
@@ -370,6 +540,10 @@ def main():
         "sites",
         sum("scenery" in s for s in sites),
         "areas",
+        sum(bool(s.get("outline")) for s in sites),
+        "outlines",
+        sum(bool(s.get("bays")) for s in sites),
+        "bay layouts",
         sum(bool(s.get("posts")) for s in sites),
         "post layouts",
     )

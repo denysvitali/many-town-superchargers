@@ -28,6 +28,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: out/cache/neighbourhoods
+          key: scenery-v1-${{ github.run_id }}
+          restore-keys: scenery-v1-
       # The latest OSM extracts. The Supercharge.info inventory never enters this job.
       - env:
           GH_TOKEN: ${{ github.token }}
@@ -39,6 +44,7 @@ jobs:
           python scripts/explorer.py out/points/*.json --output out/regions.json
           python scripts/world.py out/regions.json
           python scripts/neighbourhoods.py
+          find out/cache/neighbourhoods -name "*.json.gz" -mtime +7 -delete
           python scripts/chargers.py
           python scripts/vehicles.py
           npm ci --prefix studio --ignore-scripts --no-audit --no-fund
