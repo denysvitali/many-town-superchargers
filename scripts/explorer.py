@@ -37,6 +37,12 @@ def number(text):
     return int(text) if text and text.isdecimal() else None
 
 
+def count(text):
+    """A station size. Mappers sometimes enter the charging power in kW instead."""
+    n = number(text)
+    return None if n in (150, 250, 325, 350, 500) else n
+
+
 def power(tags):
     """Highest DC output in kW among the tagged sockets."""
     return max(outputs(tags), default=None)
@@ -419,8 +425,8 @@ def appearance(site, ref):
 
 def describe(site):
     tags = site["tags"]
-    sockets = [number(v) for k, v in tags.items() if re.fullmatch(r"socket:[a-z0-9_]+", k)]
-    stalls = (number(tags.get("capacity")) or number(tags.get("capacity:motorcar"))
+    sockets = [count(v) for k, v in tags.items() if re.fullmatch(r"socket:[a-z0-9_]+", k)]
+    stalls = (count(tags.get("capacity")) or count(tags.get("capacity:motorcar"))
               or max(filter(None, sockets), default=None))
     outline = site.get("outline")
     area = Polygon(outline) if outline and len(outline) >= 4 and outline[0] == outline[-1] else None

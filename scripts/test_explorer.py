@@ -123,6 +123,14 @@ class ExplorerTest(unittest.TestCase):
         self.assertEqual((loose["id"], loose["stalls"]), ("node/7", 2))
         self.assertNotIn("name", loose)
 
+    def test_power_entered_as_capacity_is_not_a_station_size(self):
+        def stalls(**tags):
+            return sites([extract("x", [station("way/1", 0, name="Supercharger", **tags)])])[0].get("stalls")
+
+        self.assertIsNone(stalls(capacity="250"))
+        self.assertEqual(stalls(capacity="250", **{"socket:type2_combo": "8"}), 8)
+        self.assertEqual(stalls(capacity="164"), 164)
+
     def test_other_networks(self):
         self.assertFalse(genuine({"operator": "GOFAST", "socket:tesla_supercharger": "1"}))
         self.assertFalse(genuine({"name": "Tesla Destination Charger"}))

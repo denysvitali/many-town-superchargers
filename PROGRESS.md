@@ -129,6 +129,14 @@ All 19 mapped layouts now have notes. Eight are withheld because the aerial cont
 
 The official services of Hamburg, Schleswig-Holstein, Bremen and Saxony-Anhalt publish open orthophotos, but all four servers time out from this workspace. They are not registered until their capabilities can be read.
 
+#### Third round
+
+All 220 German sites that had an aerial but no review have now been checked. Ten have a new approximate trace: Solingen, Krefeld, Windischeschenbach, Eichenzell, `node/13243014121`, Langenhagen, Panketal, Leer Ems Park, Linstow and Montabaur. Alsfeld, Hattersheim and Wörrstadt were released from hold. Together these 13 sites add 151 posts. Their ground photos are undated PlugShare pictures, which are public and allowed by the site’s crawling rules.
+
+Seven more sites have measured posts on hold. Viernheim and Friedrichsdorf have end posts that no source shows. Soltau, Öhringen, Bergkamen, Heede and Illertissen lack a photo or a post. Another 203 sites have notes: 116 aerials show no posts and may predate the station, 72 show posts or bays without enough evidence, 13 are hidden and two have a bad OSM entry. Newer imagery is the main limit in Germany.
+
+OSM and the inventory disagree on the count at 34 of the checked sites. The notes name both values.
+
 ### Nordics and Baltics · 2027-01-01
 
 Nine sites have new approximate traces covering 144 posts. They are Næstved, Korsør, Struer, Vejle South, Högsbo, Kuopio South, Espoo East, Hartola and Kempele. Struer and Vejle South replace OSM layouts that disagree with the aerial. Headings at Korsør and Hartola could be reversed. Kolding has 40 measured posts but stays on hold because no photo shows which way 20 of them face.
@@ -178,7 +186,7 @@ The aerials support the inventory at Espoo West and Slagelse. They contradict it
 
 Mapped posts have positions but no facing, so the map derives one that usually points at the aisle. In traced rows V4 posts face along the row at 215 of 252 posts, and older posts at 148 of 244. Some of those headings are inferred, and V4 panels also face along the row at several sites. No single default is safe, so the survey now flags each scene that has only a derived facing. There are 69 in the regional batches. They need a photo before their orientation counts as evidence.
 
-After these batches 75 sites with 961 posts have a reviewed approximate trace, and 28 sites are on hold. No site is fully verified.
+With the third German round, 88 sites with 1,112 posts have a reviewed approximate trace, and 32 sites are on hold. No site is fully verified.
 
 ## Flight dates
 
@@ -189,7 +197,7 @@ On 2027-01-01 all 166 Spanish, Swiss and Czech aerials received a flight date fr
 The country batches `eu13-*` hold all traces and notes made after `europe-14`. Combine them after the second regional round.
 
 1. Reconcile 505 active sites without a clean OSM match. Of these, 178 have no identifier candidate, 18 are ambiguous and 309 need conflict review. Check specific station references, historical moves and disagreements between the OSM and inventory counts.
-2. Find newer imagery for the 43 mapped sites and 18 missing stations [flown before they opened](#flight-dates). Trace the stations that combine V4 with older posts, now that rows and posts can name their own model. There are 51 with an aerial, and the survey checks each trace against the inventory split. Flag implausible OSM capacities and keep the eye-level camera clear of cabinets. Inspect the 45 probable OSM objects and the 20 sites where a register contradicts matching counts. Check the Icelandic entries against the flight index. Seek current street photos and as-built layouts for unresolved banks and new sites. Keep the underground garage at Luxembourg and the replacements at Vierumäki in the queue. The Italian aerial gaps are Parma North and two sites each in Basilicata and Calabria.
+2. Find newer imagery for the 43 mapped sites and 18 missing stations [flown before they opened](#flight-dates). Trace the stations that combine V4 with older posts, now that rows and posts can name their own model. There are 51 with an aerial, and the survey checks each trace against the inventory split. Keep the eye-level camera clear of cabinets. Inspect the 45 probable OSM objects and the 20 sites where a register contradicts matching counts. Check the Icelandic entries against the flight index. Seek current street photos and as-built layouts for unresolved banks and new sites. Keep the underground garage at Luxembourg and the replacements at Vierumäki in the queue. The Italian aerial gaps are Parma North and two sites each in Basilicata and Calabria.
 3. Verify each site’s equipment, mounting, full parking layout and surroundings from overhead and eye level. Apply each reusable fix across Europe and rerun affected sites.
 4. Start the worldwide reconstruction campaign once Europe meets the completion criteria.
 
