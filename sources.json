@@ -699,6 +699,12 @@
     "use":"private ground photo comparison only"
   },
   {
+    "provider":"electric WOW","url":"https://www.electric-wow.ch/","photoPrefix":"https://www.electric-wow.ch/news/",
+    "license":"individual photo rights unverified","attribution":"electric WOW and credited photographers",
+    "redistribution":"blocked","derivatives":"no assets","coverage":"Switzerland","frequency":"news reports",
+    "use":"private visual comparison of dated photographs only"
+  },
+  {
     "provider":"Autotoday","url":"https://autotoday.fi/","photoPrefix":"https://autotoday.fi/",
     "license":"individual photo rights unverified","attribution":"Autotoday and credited photographers",
     "redistribution":"blocked","derivatives":"no assets","coverage":"Finland","frequency":"news reports",
