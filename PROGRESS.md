@@ -220,7 +220,13 @@ Poitiers has eight measured posts on hold, because its north end post stands at 
 
 Eight more German sites have an approximate trace covering 73 posts: Essen, Offenburg, Nürburgring, Mönchengladbach, Bad Rappenau, Wiesbaden, Bruchsal and Kerpen. At Kerpen the photo shows two of nine posts in the east row and six of ten in the west row. Single posts at Mönchengladbach, Bad Rappenau, Essen and Bruchsal are placed by spacing, and photos show that they exist. Hockenheim is on hold at eight posts against seven in OSM. Schwarzheide is on hold because two of its three blocks have no photo. Siegen, Reiskirchen and Frechen have clear posts and need only a photo.
 
-Many German notes of the first round were written from thumbnails. Most of the new traces stand at sites whose note said that the aerial shows no posts. 142 such notes remain and need a second look at full size.
+Many German notes of the first round were written from thumbnails. Most of the new traces stand at sites whose note said that the aerial shows no posts. The [recheck](#recheck-of-the-german-thumbnail-notes--2027-01-02) covers the rest.
+
+### Recheck of the German thumbnail notes · 2027-01-02
+
+All 142 notes written from thumbnails were checked again at five times the size. Posts or bays are visible at 64 sites. Another 39 show no finished station, mostly because the aerial is too old, and 39 are hidden or unclear. Five more sites have an approximate trace covering 68 posts: Brinkum, Paderborn, Bonn, Erharting and Vaterstetten. At Brinkum and Vaterstetten the photo shows about five posts of the single row.
+
+Ten more sites have measured posts on hold. Leipzig-Flughafen, Lohfelden, Northeim Nord, Bersteland, Wildau, Baden-Baden Cité, Münster and Zusmarshausen need a photo of the row. Oberhausen has 20 in OSM against 12 in the inventory. Herne has photos of all eight posts, but no OSM count and no inventory link. The aerial supports the inventory at Dettelbach, Bersteland and Rüsselsheim. Five OSM objects look like mapping errors: `node/9495203886`, `node/7908789926`, `node/11442899629`, `node/7926875973` and `node/3262401224`.
 
 ### Second photo search in the Alps, the south and the Nordics · 2027-01-02
 
@@ -244,7 +250,7 @@ Counting posts seen in a photo or assumed to match those seen, the derived V4 he
 
 Over 635 reviewed V4 posts, photographed or traced, a quarter turn to the left of the bay direction fits 331, the old default 95, a quarter turn to the right 112 and a reversal 97. The survey now uses the left turn for V4 scenes with neither a photo nor a trace, and still flags them. This changed 21 scenes. Mealhada is on hold instead, because a photo supports its old heading and cannot be entered yet.
 
-As of 2027-01-02, 174 sites with 2,139 posts have a reviewed approximate trace, and 77 sites are on hold. No site is fully verified.
+As of 2027-01-02, 179 sites with 2,207 posts have a reviewed approximate trace, and 87 sites are on hold. No site is fully verified.
 
 ## Flight dates
 
