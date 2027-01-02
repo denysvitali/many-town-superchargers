@@ -76,14 +76,15 @@ fn assess(
         if id == number {
             evidence.push("osmId")
         } else if conversion["node"] == id
-            && site["id"].as_str().is_some_and(|s| s.starts_with("way/"))
+            && (conversion["link"] == "retired"
+                || site["id"].as_str().is_some_and(|s| s.starts_with("way/")))
             && (web.is_some_and(|w| conversion["locationId"] == w)
                 || (reference["kind"] == "ref:EU:EVSE"
                     && reference["locationId"] == conversion["locationId"]))
             && conversion["changeset"].as_u64().is_some_and(|n| n > 0)
             && matches!(
                 conversion["link"].as_str(),
-                Some("post" | "boundary" | "deleted" | "enclosed")
+                Some("post" | "boundary" | "deleted" | "enclosed" | "retired")
             )
         {
             evidence.push("osmConversion");
@@ -358,7 +359,7 @@ fn reconcile(doc: &V, feed: &V, history: &V) -> Result<V> {
                     .filter(|n| by_number[n].len() == 1)
                     .map(|_| {
                         if reference.is_null() {
-                            &history["ways"][site["id"].as_str().unwrap()]
+                            &history["stations"][site["id"].as_str().unwrap()]
                         } else {
                             &reference["conversion"]
                         }
@@ -424,7 +425,7 @@ pub(super) fn run(map: &Path, feed: &Path, dir: &Path, history: Option<&Path>) -
         if data["mapSha256"] != map_hash
             || data["feedSha256"] != feed_hash
             || data["distribution"] != "local only"
-            || !data["ways"].is_object()
+            || !data["stations"].is_object()
         {
             return Err("conversion evidence does not match audit inputs".into());
         }
@@ -1173,7 +1174,7 @@ mod tests {
         map["sites"][0]["web"] = V::Null;
         let proof = json!({"kind":"ref:supercharge_info","ref":"10","inventoryId":10,
                     "version":2,"locationId":"test-1"});
-        let mut history = json!({"references":{"way/7":proof}, "ways":{}});
+        let mut history = json!({"references":{"way/7":proof}, "stations":{}});
         let result = |map: &V, feed: &V, history: &V| {
             super::reconcile(map, feed, history).unwrap()["sites"][0].clone()
         };
@@ -1205,7 +1206,7 @@ mod tests {
         map["sites"][0]["id"] = json!("node/7");
         map["sites"][0]["region"] = json!("Spain");
         map["sites"][0]["web"] = V::Null;
-        let mut history = json!({"ways":{}, "references":{"node/7":{"kind":"described",
+        let mut history = json!({"stations":{}, "references":{"node/7":{"kind":"described",
             "facts":["town"],"inventoryId":10,"version":1,"locationId":"test-1"}}});
         let row = super::reconcile(&map, &feed, &history).unwrap()["sites"][0].clone();
         assert_eq!(row["result"], "confirmed");
@@ -1241,7 +1242,7 @@ mod tests {
                     "version":2,"locationId":"test-1","updated":"2026-01-01",
                     "conversion":{"node":8,"nodeVersion":2,"wayVersion":1,"locationId":"test-1",
                         "changeset":9,"link":"deleted"}});
-        let mut history = json!({"references":{"way/7":proof}, "ways":{}});
+        let mut history = json!({"references":{"way/7":proof}, "stations":{}});
         assert!(super::reconcile(&map, &feed, &history).is_err());
         history["operator"] = json!({"dataset":"62ea8cd6af9f2e745fa84023","resource":"sample",
                                    "sha256":"a".repeat(64)});
@@ -1266,11 +1267,19 @@ mod tests {
         let history =
             json!({"way/7":{"node":8,"locationId":"test-1","changeset":1,"link":"boundary"}});
         let audit = |feed: &V, history: &V| {
-            super::reconcile(&map, feed, &json!({"ways":history})).unwrap()["sites"][0].clone()
+            super::reconcile(&map, feed, &json!({"stations":history})).unwrap()["sites"][0].clone()
         };
         let row = audit(&feed, &history);
         assert_eq!(row["result"], "confirmed");
         assert_eq!(row["matchedBy"], json!(["osmConversion", "locationId"]));
+        let mut pin = map.clone();
+        pin["sites"][0]["id"] = json!("relation/7");
+        for (link, result) in [("retired", "confirmed"), ("deleted", "review")] {
+            let proof = json!({"node":8,"locationId":"test-1","changeset":1,"link":link});
+            let history = json!({"stations":{"relation/7":proof}});
+            let row = super::reconcile(&pin, &feed, &history).unwrap()["sites"][0].clone();
+            assert_eq!(row["result"], result);
+        }
         let mut bad = history.clone();
         bad["way/7"]["locationId"] = json!("other");
         assert_eq!(audit(&feed, &bad)["result"], "review");

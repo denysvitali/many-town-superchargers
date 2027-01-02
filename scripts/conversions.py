@@ -195,6 +195,53 @@ def conversion(site, previous, node, edit, current, original=None, *, versions=N
     return proof
 
 
+def retired(site, versions, rivals=(), claimed=()):
+    """Accept an old station pin that no longer maps any charging station.
+
+    The audit has already matched the Tesla ID. This only explains the stale
+    second number, so the full history must never name another known station.
+    """
+    refs = references({"website": site.get("web", "")})
+    now = versions[-1]
+    tags = now.get("tags", {})
+    stations = [v for v in versions if v.get("visible") is not False
+                and v.get("tags", {}).get("amenity") == "charging_station"]
+    if (len(refs) != 1 or not stations or [v["version"] for v in versions] != list(range(1, len(versions) + 1))
+            or (now.get("visible") is not False and tags.get("amenity") == "charging_station")):
+        return None
+    last = stations[-1]
+    former = set().union(*(references(v.get("tags", {})) for v in versions)) - refs
+    if (former.intersection(claimed) or distance(site["at"], [last["lat"], last["lon"]]) > 50):
+        return None
+    # A missing or former Tesla ID could belong to a neighbour.
+    if (former or references(last["tags"]) != refs) and (not genuine(last["tags"]) or any(
+            r["id"] != site["id"] and distance(r["at"], [last["lat"], last["lon"]]) <= 1000
+            for r in rivals)):
+        return None
+    after = versions[last["version"]]
+    ref, = refs
+    proof = dict(node=now["id"], nodeVersion=after["version"], changeset=after["changeset"],
+                 locationId=ref, link="retired")
+    if former:
+        proof["formerIds"] = sorted(former)
+    return proof
+
+
+def resolve_retired(pairs, sites, load, claimed=()):
+    """Check the complete history of each number that no shared edit explains."""
+    nodes = load("node", [(n, 0) for n in pairs.values()])
+    keys = [(n, v) for (n, _), o in nodes.items() if o["version"] <= 50 for v in range(1, o["version"])]
+    earlier = load("node", keys)
+    result = {}
+    for key, n in pairs.items():
+        latest = nodes[n, 0]
+        if latest["version"] <= 50:
+            versions = [earlier[n, v] for v in range(1, latest["version"])] + [latest]
+            if proof := retired(sites[key], versions, sites.values(), claimed):
+                result[key] = proof
+    return result
+
+
 def resolve(pairs, sites, load, claimed=()):
     nodes = load("node", [(n, 0) for n in pairs.values()])
     ways = load("way", [(w, 0) for w in pairs])
@@ -296,21 +343,27 @@ def main():
     records = {r["id"]: r for r in feed}
     pairs = {}
     for row in report["sites"]:
-        if not row["id"].startswith("way/") or "different OSM number" not in row.get("issues", []):
+        if "different OSM number" not in row.get("issues", []):
             continue
         record = records[row["candidates"][0]]
         address = record["address"]
         if (address["region"] == "Europe" and address["country"] != "Morocco"
                 and record["status"] in ("OPEN", "EXPANDING")):
-            pairs[int(row["id"][4:])] = record["osmId"]
+            pairs[row["id"]] = record["osmId"]
     cache = ROOT / "history" / report["mapSha256"]
     cache.mkdir(exist_ok=True, parents=True)
     claimed = {s["locationId"].lower() for s in feed if s.get("locationId")}
     for site in sites.values():
         claimed.update(references({"website": site.get("web", "")}))
-    matches = resolve(pairs, sites, lambda kind, keys: fetch(kind, keys, cache, args.fetch), claimed)
+    def load(kind, keys):
+        return fetch(kind, keys, cache, args.fetch)
+
+    ways = {int(k[4:]): n for k, n in pairs.items() if k.startswith("way/")}
+    matches = resolve(ways, sites, load, claimed)
+    matches.update(resolve_retired({k: n for k, n in pairs.items() if k not in matches},
+                                   sites, load, claimed))
     doc = {k: report[k] for k in ("mapSha256", "feedSha256", "distribution", "attribution")}
-    doc["ways"] = matches
+    doc["stations"] = matches
     if args.station_refs or args.irve:
         register = {}
         if args.irve:
@@ -321,7 +374,7 @@ def main():
             lambda kind, keys: fetch(kind, keys, directory, args.fetch), register)
         print(len(doc["references"]), "explicit station references")
     (ROOT / "conversions.json").write_text(json.dumps(doc, sort_keys=True, indent=2) + "\n")
-    print(len(matches), "documented conversions of", len(pairs), "candidate ways")
+    print(len(matches), "documented conversions of", len(pairs), "candidates")
 
 
 if __name__ == "__main__":

@@ -40,6 +40,8 @@ For a two-step post conversion, the way creation must also reduce the old statio
 
 A later Find Us rename requires the old station node and the first way revision to share a single ID. No current map marker or inventory record may claim that ID. Check every revision through the current way, up to 20 revisions. Require exactly one ID change, the same charging capacity and a closed station outline retaining at least two original vertices throughout. Record the former ID and the revision that first used the new one.
 
+When no shared edit explains a stale number, the old pin can still be retired. Its complete history, up to 50 revisions, must show that it once mapped a charging station within 50 m and no longer does. It must carry the same Tesla ID as the current station. A pin with no ID or with a former one needs Tesla branding and no other mapped Tesla station within 1 km. No map marker or inventory record may claim the former ID. The station can be a node, way or relation. This link explains the number only.
+
 Conflicting identifiers, reverse claims, capacity discrepancies and mixed hardware still block assignments. The search checks up to fifteen later edits of an unmoved post or untagged boundary node, plus the first twenty and latest way revisions. Missing evidence leaves the original conflict in review.
 
 ## Matching explicit station references

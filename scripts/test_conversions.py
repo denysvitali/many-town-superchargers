@@ -1,6 +1,6 @@
 import unittest
 
-from conversions import conversion, resolve
+from conversions import conversion, resolve, resolve_retired, retired
 
 
 class Conversions(unittest.TestCase):
@@ -147,3 +147,29 @@ class Conversions(unittest.TestCase):
         self.assertEqual(run()["way/2"]["link"], "post")
         latest["lat"] = 1.00001
         self.assertEqual(run(), {})
+
+    def test_retired_pin_needs_a_clean_history_at_the_same_station(self):
+        first = dict(self.old, version=1, tags=dict(self.tags))
+        gone = dict(id=1, version=2, changeset=8, visible=False)
+        proof = retired(self.site, [first, gone])
+        self.assertEqual((proof["link"], proof["nodeVersion"], proof["changeset"]), ("retired", 2, 8))
+        self.assertIsNone(retired(self.site, [first]))
+        self.assertIsNone(retired(self.site, [first, dict(gone, version=3)]))
+        self.assertIsNone(retired(self.site, [dict(first, lat=1.001), gone]))
+        other = [dict(first, tags=self.tags | {"ref:tesla": "other"}),
+                 dict(first, version=2), dict(gone, version=3)]
+        self.assertEqual(retired(self.site, other)["formerIds"], ["other"])
+        self.assertIsNone(retired(self.site, other, claimed={"other"}))
+        self.assertIsNone(retired(self.site, other, [{"id": "way/9", "at": [1.005, 2]}]))
+        bare = dict(first, tags={k: v for k, v in self.tags.items() if k != "ref:tesla"})
+        rival = {"id": "way/9", "at": [1.005, 2]}
+        self.assertIsNotNone(retired(self.site, [bare, gone], [self.site]))
+        self.assertIsNone(retired(self.site, [bare, gone], [self.site, rival]))
+        self.assertIsNotNone(retired(self.site, [first, gone], [self.site, rival]))
+        unnamed = dict(bare, tags={"amenity": "charging_station"})
+        self.assertIsNone(retired(self.site, [unnamed, gone]))
+
+        data = {0: gone, 1: first}
+        found = resolve_retired({"way/2": 1}, {"way/2": self.site},
+                                lambda kind, keys: {(n, v): data[v] for n, v in keys})
+        self.assertEqual(found, {"way/2": proof})
