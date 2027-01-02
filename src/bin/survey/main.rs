@@ -104,7 +104,12 @@ fn apply_review(
         return true;
     }
     row["note"] = note["note"].clone();
-    for key in ["photoHardware", "photoFacing", "aisleReversals"] {
+    for key in [
+        "photoHardware",
+        "photoFacing",
+        "aisleReversals",
+        "replaceCount",
+    ] {
         if let Some(photo) = note.get(key) {
             row[key] = photo.clone();
         }
@@ -182,7 +187,7 @@ fn inspect(
     let country = site["region"].as_str().ok_or("missing region")?;
     let posts = list(&site["posts"]);
     let bays = list(&site["bays"]);
-    let count = site["stalls"]
+    let mut count = site["stalls"]
         .as_u64()
         .or_else(|| hardware::listed(audit?))
         .unwrap_or(0) as usize;
@@ -274,6 +279,14 @@ fn inspect(
         .collect();
     let note_path = dir.join("reviews").join(format!("{key}.json"));
     let note = note_path.exists().then(|| read(&note_path)).transpose()?;
+    let recount = (posts.is_empty() && bays.is_empty())
+        .then(|| hardware::recount(audit?, note.as_ref()?, &fingerprint))
+        .flatten();
+    if let Some((n, reason)) = &recount {
+        flags.push(format!("OSM count of {count} replaced by {n} · {reason}"));
+        count = *n;
+        result["count"] = json!(n);
+    }
     let conflict = apply_review(&mut result, note.as_ref(), &mut flags, &mut links);
     result["links"] = json!(links);
     let mut mixed = None;
@@ -321,7 +334,7 @@ fn inspect(
     } else if let Some(row) = audit {
         if hardware::conflict(row) {
             flags.push(format!("inventory review: {}", row["issues"]));
-            hold |= !replace_partial;
+            hold |= !replace_partial && recount.is_none();
         } else if count == posts.len()
             && let Some((name, mesh)) = hardware::model(row, count)
         {
@@ -396,6 +409,9 @@ fn inspect(
                     posts.len()
                 ));
                 evidence["incompleteOsmPosts"] = json!(posts.len());
+            }
+            if let Some((_, reason)) = &recount {
+                evidence["osmCountDispute"] = json!(reason);
             }
             result["trace"] = t.clone();
             flags.push("Approximate aerial trace · local only".into());

@@ -560,6 +560,23 @@ pub(super) fn listed(row: &V) -> Option<u64> {
         .flatten()
 }
 
+/// An outdated OSM capacity must not withhold a separate trace forever. The
+/// reviewer's own total and the inventory have to agree against it, and it has
+/// to be the only thing in dispute. The inventory link stays in review.
+pub(super) fn recount(row: &V, review: &V, fingerprint: &str) -> Option<(usize, String)> {
+    let reason = review["replaceCount"].as_str()?.trim();
+    let n = review["reported"].as_u64().filter(|n| *n > 0)?;
+    (review["fingerprint"] == fingerprint
+        && review["trace"].is_object()
+        && !reason.is_empty()
+        && row["result"] == "review"
+        && row["status"] == "OPEN"
+        && row["issues"] == json!(["capacity disagreement"])
+        && list(&row["candidates"]).len() == 1
+        && row["inventoryCapacity"] == n)
+        .then(|| (n as usize, reason.to_owned()))
+}
+
 /// The traced V4 posts must match the inventory wherever its generations add
 /// up to the whole station. Other records have no split to compare.
 pub(super) fn split_agrees(row: &V, slabs: usize, count: usize) -> bool {
@@ -845,6 +862,35 @@ mod tests {
             let mut bad = row.clone();
             bad[key] = json!(value);
             assert_eq!(listed(&bad), None);
+        }
+    }
+
+    #[test]
+    fn recount_needs_two_sources_and_no_other_dispute() {
+        let row = json!({"result":"review","status":"OPEN","candidates":[10],
+            "issues":["capacity disagreement"],"inventoryCapacity":8});
+        let review = json!({"fingerprint":"a","reported":8,"trace":{},
+            "replaceCount":"OSM says 9, photo and aerial show 8"});
+        assert_eq!(recount(&row, &review, "a").unwrap().0, 8);
+        assert!(recount(&row, &review, "b").is_none());
+        for (key, value) in [
+            ("issues", json!(["capacity disagreement", "not open"])),
+            ("inventoryCapacity", json!(9)),
+            ("candidates", json!([10, 11])),
+            ("status", json!("EXPANDING")),
+        ] {
+            let mut bad = row.clone();
+            bad[key] = value;
+            assert!(recount(&bad, &review, "a").is_none(), "{key}");
+        }
+        for (key, value) in [
+            ("reported", json!(9)),
+            ("replaceCount", json!(" ")),
+            ("trace", V::Null),
+        ] {
+            let mut bad = review.clone();
+            bad[key] = value;
+            assert!(recount(&row, &bad, "a").is_none(), "{key}");
         }
     }
 
