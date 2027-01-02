@@ -182,6 +182,14 @@ Ten sites have measured posts on hold. At Liège, Gouda and Chambéry no source 
 
 Saint-Julien and La Roche-sur-Yon are shown again after a closer look at their photos. Weert is now on hold because a photo contradicts its heading. Twenty-nine sites disagree on the count. Two OSM entries link to stations more than 200 km away, at Coignières and Saint-Raphaël, and the audit rejects both.
 
+### Northern France · 2027-01-02
+
+All 108 open sites with an aerial in France north of 47° N, left over from the earlier rounds, now have an outcome. Nineteen have a new approximate trace covering 260 posts: Angers, Neuville-en-Ferrain, Tinqueux, Rungis, Boulogne-sur-Mer, Bourg-Achard, Caen, Baie de Somme, Loudéac, Le Touquet, Buchelay, Champfleury, Vannes, Laxou, Lesquin, Saint-Brieuc, Carpiquet and both Eurotunnel sites. Saint-Brieuc combines V4 with older posts. Three posts at Champfleury and one at Laxou are hidden by cars and placed within their rows. The facing of the north post at Buchelay is inferred.
+
+Calais, Orgeval, Villabé and Noyelles-Godault have measured posts on hold. At Noyelles-Godault no source shows one end post. Another 85 sites have notes. Saint-Louis is shown again after its photos settled the facing.
+
+The survey now compares the V4 posts in every trace with the inventory. Before, it skipped stations listed with a single generation. No existing trace was withheld by the change.
+
 ### Austria and remaining Nordic sites · 2027-01-01
 
 All 75 open Austrian, Danish and Finnish sites with an aerial now have a trace or a note. Austria has four approximate traces covering 41 V4 posts: Völkermarkt, Niederndorf, Villach Ost and Stumm. The reader side at Villach Ost and Stumm could be reversed. Kalwang and St. Georgen have 16 measured posts each and stay on hold until photos show their rows.
@@ -194,7 +202,7 @@ The aerials support the inventory at Espoo West and Slagelse. They contradict it
 
 Mapped posts have positions but no facing, so the map derives one that usually points at the aisle. In traced rows V4 posts face along the row at 215 of 252 posts, and older posts at 148 of 244. Some of those headings are inferred, and V4 panels also face along the row at several sites. No single default is safe, so the survey now flags each scene that has only a derived facing. There are 69 in the regional batches. They need a photo before their orientation counts as evidence.
 
-After these batches 109 sites with 1,358 posts have a reviewed approximate trace, and 41 sites are on hold. No site is fully verified.
+As of 2027-01-02, 128 sites with 1,618 posts have a reviewed approximate trace, and 44 sites are on hold. No site is fully verified.
 
 ## Flight dates
 

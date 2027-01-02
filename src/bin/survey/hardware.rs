@@ -523,11 +523,11 @@ pub(super) fn partial_mesh(row: &V, posts: usize, count: usize) -> Option<&'stat
     }
 }
 
-/// At a clean station of V4 and older posts, the traced V4 posts must match
-/// the inventory. Other records have no split to compare.
+/// The traced V4 posts must match the inventory wherever its generations add
+/// up to the whole station. Other records have no split to compare.
 pub(super) fn split_agrees(row: &V, slabs: usize, count: usize) -> bool {
     let of = |key: &str| row["breakdown"][key].as_u64().unwrap_or(0) as usize;
-    row["result"] != "mixed" || of("v2") + of("v3") + of("v4") != count || of("v4") == slabs
+    of("v2") + of("v3") + of("v4") != count || of("v4") == slabs
 }
 
 /// Dated, site-wide observations may identify existing OSM posts. They never
@@ -780,16 +780,15 @@ mod tests {
     }
 
     #[test]
-    fn traced_models_follow_the_split_at_mixed_stations() {
+    fn traced_models_follow_the_inventory_split() {
         let row = json!({"result":"mixed","breakdown":{"v3":16,"v4":14,"accessible":1}});
         assert!(split_agrees(&row, 14, 30));
         assert!(!split_agrees(&row, 0, 30));
         assert!(!split_agrees(&row, 30, 30));
-        assert!(split_agrees(
-            &json!({"result":"confirmed","breakdown":{"v3":30}}),
-            30,
-            30
-        ));
+        let single = json!({"result":"confirmed","breakdown":{"v3":30}});
+        assert!(split_agrees(&single, 0, 30));
+        assert!(!split_agrees(&single, 30, 30));
+        assert!(split_agrees(&json!({"result":"unmatched"}), 30, 30));
     }
 
     #[test]
