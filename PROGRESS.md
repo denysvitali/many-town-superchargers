@@ -216,6 +216,16 @@ Nine more sites have an approximate trace covering 104 posts: Aire de Cambarette
 
 Poitiers has eight measured posts on hold, because its north end post stands at its own angle with no photo. The inventory and OSM disagree at Limoges, Wavre, Zaventem, Remouchamps, Namur and Aire du Granier, and the aerial shows 17 posts at Manosque against 16 listed. Nivelles, Dardilly, Béziers and Beaune have good photos and need a clearer aerial. The Panoramax licences are now recorded in the French and Benelux reviews. Of 154 candidates, 118 brought no new finding, and not all of them were studied one by one. Another 130 sites were skipped because their aerial is too old or hides the posts.
 
+### Second photo search in Germany · 2027-01-02
+
+Eight more German sites have an approximate trace covering 73 posts: Essen, Offenburg, Nürburgring, Mönchengladbach, Bad Rappenau, Wiesbaden, Bruchsal and Kerpen. At Kerpen the photo shows two of nine posts in the east row and six of ten in the west row. Single posts at Mönchengladbach, Bad Rappenau, Essen and Bruchsal are placed by spacing, and photos show that they exist. Hockenheim is on hold at eight posts against seven in OSM. Schwarzheide is on hold because two of its three blocks have no photo. Siegen, Reiskirchen and Frechen have clear posts and need only a photo.
+
+Many German notes of the first round were written from thumbnails. Most of the new traces stand at sites whose note said that the aerial shows no posts. 142 such notes remain and need a second look at full size.
+
+### Panoramax sources
+
+The robots file of `panoramax.openstreetmap.fr` bars AI agents, which the earlier reviews had missed. It hosts 92 of the 158 cited pictures, and 25 shown scenes use at least one of them. No image was stored, and automated reviews no longer fetch from that host. The observations stay on record until the owner decides otherwise.
+
 ### Derived headings
 
 Mapped posts have positions but no facing, so the map derives one that usually points at the aisle. In traced rows V4 posts face along the row at 215 of 252 posts, and older posts at 148 of 244. Some of those headings are inferred, and V4 panels also face along the row at several sites. The survey flags each scene that has only a derived facing. There were 69 in the regional batches before the facing review below. They need a photo before their orientation counts as evidence.
@@ -226,7 +236,7 @@ Counting posts seen in a photo or assumed to match those seen, the derived V4 he
 
 Over 635 reviewed V4 posts, photographed or traced, a quarter turn to the left of the bay direction fits 331, the old default 95, a quarter turn to the right 112 and a reversal 97. The survey now uses the left turn for V4 scenes with neither a photo nor a trace, and still flags them. This changed 21 scenes. Mealhada is on hold instead, because a photo supports its old heading and cannot be entered yet.
 
-As of 2027-01-02, 156 sites with 1,994 posts have a reviewed approximate trace, and 68 sites are on hold. No site is fully verified.
+As of 2027-01-02, 164 sites with 2,067 posts have a reviewed approximate trace, and 70 sites are on hold. No site is fully verified.
 
 ## Flight dates
 
