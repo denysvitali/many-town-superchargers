@@ -523,6 +523,14 @@ pub(super) fn partial_mesh(row: &V, posts: usize, count: usize) -> Option<&'stat
     }
 }
 
+/// A clean link to an open station gives the expected count where OSM has none.
+/// It never supplies positions, so a layout still needs its own trace.
+pub(super) fn listed(row: &V) -> Option<u64> {
+    (row["result"] == "inventoryOnly" && row["status"] == "OPEN")
+        .then(|| row["inventoryCapacity"].as_u64())
+        .flatten()
+}
+
 /// The traced V4 posts must match the inventory wherever its generations add
 /// up to the whole station. Other records have no split to compare.
 pub(super) fn split_agrees(row: &V, slabs: usize, count: usize) -> bool {
@@ -798,6 +806,17 @@ mod tests {
         unmatched["result"] = json!("unmatched");
         unmatched["candidates"] = json!([]);
         assert_eq!(check(&review, Some(&unmatched)), None);
+    }
+
+    #[test]
+    fn listed_count_needs_a_clean_open_link() {
+        let row = json!({"result":"inventoryOnly","status":"OPEN","inventoryCapacity":8});
+        assert_eq!(listed(&row), Some(8));
+        for (key, value) in [("result", "review"), ("status", "EXPANDING")] {
+            let mut bad = row.clone();
+            bad[key] = json!(value);
+            assert_eq!(listed(&bad), None);
+        }
     }
 
     #[test]

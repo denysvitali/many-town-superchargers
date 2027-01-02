@@ -222,6 +222,14 @@ Eight more German sites have an approximate trace covering 73 posts: Essen, Offe
 
 Many German notes of the first round were written from thumbnails. Most of the new traces stand at sites whose note said that the aerial shows no posts. 142 such notes remain and need a second look at full size.
 
+### Second photo search in the Alps, the south and the Nordics · 2027-01-02
+
+Ten more sites have an approximate trace covering 72 posts: Granada, Torrent Southbound, Estepona, Mondovì, Oristano, Dorno Ovest, Sondrio, Chivasso, Cadenazzo and Kuopio North. The forum photos at Granada, Chivasso and Cadenazzo are dated, the others are not. At Kuopio North one post is hidden and the spacing comes from a camera fit. Three posts at Chivasso and single posts at Estepona and Mondovì are placed by spacing, and photos show that they exist. The aerials at Oristano and Mondovì are coarse.
+
+Seven more sites have measured posts on hold. Torino Grugliasco, Moncalieri, Aarhus, Paimio and Sodankylä lack a photo of some posts. Totana has eight posts and the inventory lists 12. Valdepeñas has eight V3, while the inventory adds four V4. Counts also conflict at Nyborg, Ondara and Hartberg. Of 305 sites with only a note, 210 had no update in this pass.
+
+Chivasso has no capacity in OSM. The survey now takes the count from the inventory when the link is clean and the station is open.
+
 ### Panoramax sources
 
 The robots file of `panoramax.openstreetmap.fr` bars AI agents, which the earlier reviews had missed. It hosts 92 of the 158 cited pictures, and 25 shown scenes use at least one of them. No image was stored, and automated reviews no longer fetch from that host. The observations stay on record until the owner decides otherwise.
@@ -236,7 +244,7 @@ Counting posts seen in a photo or assumed to match those seen, the derived V4 he
 
 Over 635 reviewed V4 posts, photographed or traced, a quarter turn to the left of the bay direction fits 331, the old default 95, a quarter turn to the right 112 and a reversal 97. The survey now uses the left turn for V4 scenes with neither a photo nor a trace, and still flags them. This changed 21 scenes. Mealhada is on hold instead, because a photo supports its old heading and cannot be entered yet.
 
-As of 2027-01-02, 164 sites with 2,067 posts have a reviewed approximate trace, and 70 sites are on hold. No site is fully verified.
+As of 2027-01-02, 174 sites with 2,139 posts have a reviewed approximate trace, and 77 sites are on hold. No site is fully verified.
 
 ## Flight dates
 

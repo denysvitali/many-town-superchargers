@@ -182,7 +182,10 @@ fn inspect(
     let country = site["region"].as_str().ok_or("missing region")?;
     let posts = list(&site["posts"]);
     let bays = list(&site["bays"]);
-    let count = site["stalls"].as_u64().unwrap_or(0) as usize;
+    let count = site["stalls"]
+        .as_u64()
+        .or_else(|| hardware::listed(audit?))
+        .unwrap_or(0) as usize;
     let view = View::fit(
         at,
         posts
