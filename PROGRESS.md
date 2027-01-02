@@ -208,7 +208,13 @@ Ten more sites have measured posts on hold: Engen, Plauen, Ljubljana, Rhüden, T
 
 Eleven more sites have an approximate trace covering 176 posts. France has Châtellerault, Cherbourg, Parly 2, Chasse-sur-Rhône, Biganos and Noyelles-Godault. The Netherlands has Hengelo, Emmen, Breda, Deventer and Houten. At Biganos only some hoops were seen, in both lines of the bank. Two posts at Houten are hidden by a tree and interpolated. Panoramas at Chasse-sur-Rhône settle the count at 24.
 
-Schiedam and Mont-Saint-Michel have measured posts on hold, because photos show too few hoops to settle the facing. Pontarlier is also on hold, since photos show V4 posts facing along the row where the scene drew hoops. Uden needs only its count settled, 12 in OSM against 24 in the inventory and aerial. OSM counts that look wrong also block Villabé and Orgeval. Calais and Bayonne need a newer aerial. Counts conflict at Atlantis, Maastricht and Saint-Dizier. Nine sites on hold were not searched again in this pass, and most other noted sites still need a photo search. The licence of each cited Panoramax picture is still unchecked.
+Schiedam and Mont-Saint-Michel have measured posts on hold, because photos show too few hoops to settle the facing. Pontarlier is also on hold, since photos show V4 posts facing along the row where the scene drew hoops. Uden needs only its count settled, 12 in OSM against 24 in the inventory and aerial. OSM counts that look wrong also block Villabé and Orgeval. Calais and Bayonne need a newer aerial. Counts conflict at Atlantis, Maastricht and Saint-Dizier. Nine sites on hold were not searched again in this pass, and most other noted sites still need a photo search.
+
+### Second photo search in France and Benelux · 2027-01-02
+
+Nine more sites have an approximate trace covering 104 posts: Aire de Cambarette, Blois, Fontainebleau, Besançon, Vesoul, Falaise, Paris Bercy, Kortrijk and Liège. Inventory and OSM agree with each count. Four posts at Falaise stand behind the cabinets and were placed from their shadows. The reader side at Paris Bercy is inferred for most posts. At Liège the three western posts are visible only in the aerial.
+
+Poitiers has eight measured posts on hold, because its north end post stands at its own angle with no photo. The inventory and OSM disagree at Limoges, Wavre, Zaventem, Remouchamps, Namur and Aire du Granier, and the aerial shows 17 posts at Manosque against 16 listed. Nivelles, Dardilly, Béziers and Beaune have good photos and need a clearer aerial. The Panoramax licences are now recorded in the French and Benelux reviews. Of 154 candidates, 118 brought no new finding, and not all of them were studied one by one. Another 130 sites were skipped because their aerial is too old or hides the posts.
 
 ### Derived headings
 
@@ -220,7 +226,7 @@ Counting posts seen in a photo or assumed to match those seen, the derived V4 he
 
 Over 635 reviewed V4 posts, photographed or traced, a quarter turn to the left of the bay direction fits 331, the old default 95, a quarter turn to the right 112 and a reversal 97. The survey now uses the left turn for V4 scenes with neither a photo nor a trace, and still flags them. This changed 21 scenes. Mealhada is on hold instead, because a photo supports its old heading and cannot be entered yet.
 
-As of 2027-01-02, 147 sites with 1,890 posts have a reviewed approximate trace, and 69 sites are on hold. No site is fully verified.
+As of 2027-01-02, 156 sites with 1,994 posts have a reviewed approximate trace, and 69 sites are on hold. No site is fully verified.
 
 ## Flight dates
 
