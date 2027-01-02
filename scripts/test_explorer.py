@@ -7,7 +7,7 @@ from unittest.mock import patch
 from shapely import Polygon
 
 from chargers import hoop, slab
-from explorer import build, genuine, layout, sites
+from explorer import build, genuine, layout, sites, station_name
 from regional import bay_corners
 from vehicles import Model
 
@@ -122,6 +122,22 @@ class ExplorerTest(unittest.TestCase):
         self.assertNotIn("stalls", bar)
         self.assertEqual((loose["id"], loose["stalls"]), ("node/7", 2))
         self.assertNotIn("name", loose)
+
+    def test_description_is_a_name_only_when_it_names_a_station(self):
+        def name(**tags):
+            (site,) = sites([extract("x", [station("node/1", 0, **tags)])])
+            return site.get("name")
+
+        self.assertEqual(name(name="Named", description="Other"), "Named")
+        self.assertEqual(name(**{"addr:city": "Town", "description": "Place Supercharger"}), "Town")
+        self.assertEqual(name(description="Spittal an der Drau Supercharger"),
+                         "Spittal an der Drau Supercharger")
+        self.assertEqual(name(description="Tesla Supercharger Kungälv"), "Tesla Supercharger Kungälv")
+        self.assertIsNone(name(description="Tesla Supercharger"))
+        self.assertIsNone(name(description="Supercharger"))
+        self.assertIsNone(name(description="8 Charging stations. Installed but not active."))
+        self.assertEqual(station_name({"description": "  Spittal\n Supercharger  "}),
+                         "Spittal Supercharger")
 
     def test_power_entered_as_capacity_is_not_a_station_size(self):
         def stalls(**tags):

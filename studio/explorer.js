@@ -354,7 +354,7 @@ async function render(site, settled, toggle) {
         }
         if (await scene.open(site, context) && current()) {
             toggle.textContent = 'Show map';
-            if (!site.posts?.length) $('note').textContent += ' The 3D view shows nearby mapped features with approximate finishes.';
+            if (!site.posts?.length) $('note').textContent += ' The red pin marks the station; nearby mapped features have approximate finishes.';
             if (scene.carCount) $('note').textContent += ' Parked cars are illustrative.';
             document.body.dataset.scene = 'on';
             toggle.hidden = false;

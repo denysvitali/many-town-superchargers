@@ -46,6 +46,16 @@ class WorldTest(unittest.TestCase):
         data = snapshot(station(1, 1, **pair), station(2, 2, **pair))
         self.assertEqual(merge(doc, data, {"features": []})["sites"], [pins[1]])
 
+    def test_compact_regional_site_recovers_station_name_from_description(self):
+        pin = dict(id="node/1", at=[-1, 0], region="A", stalls=12)
+        doc = dict(license="ODbL-1.0", attribution="OpenStreetMap contributors",
+                   updated="2026-12-31", sites=[pin])
+        data = snapshot(station(1, 0, description="Spittal an der Drau Supercharger"))
+        self.assertEqual(merge(doc, data, {"features": []})["sites"],
+                         [dict(pin, name="Spittal an der Drau Supercharger")])
+        data = snapshot(station(1, 0, description="Tesla Supercharger"))
+        self.assertEqual(merge(doc, data, {"features": []})["sites"], [pin])
+
     def test_retain_omitted_contact_on_the_same_regional_station_only(self):
         url = "https://www.tesla.com/findus/location/supercharger/town"
         pin = dict(id="node/1", at=[-1, 0], region="A", stalls=8)

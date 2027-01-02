@@ -47,6 +47,7 @@ PLACE = (
     "addr:city",
     "addr:postcode",
     "addr:country",
+    "description",
     "opening_hours",
 )
 ACTIVE = {"OPEN", "EXPANDING", "CLOSED_TEMP"}

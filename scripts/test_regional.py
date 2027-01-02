@@ -40,6 +40,30 @@ class RegionalTest(unittest.TestCase):
         for group in [doc["stations"], doc["posts"], doc["nearby"]["points"]]:
             self.assertTrue(tags.items() <= group[0]["tags"].items())
 
+    def test_extract_keeps_station_description_without_widening_post_tags(self):
+        with TemporaryDirectory() as tmp:
+            source = Path(tmp) / "sample.osm"
+            dest = Path(tmp) / "sample.json"
+            source.write_text(
+                '<osm version="0.6">'
+                '<node id="1" lat="0" lon="0">'
+                '<tag k="amenity" v="charging_station"/>'
+                '<tag k="brand" v="Tesla Supercharger"/>'
+                '<tag k="description" v="Spittal an der Drau Supercharger"/>'
+                '</node>'
+                '<node id="2" lat="0" lon="0.0001">'
+                '<tag k="man_made" v="charge_point"/>'
+                '<tag k="brand" v="Tesla Supercharger"/>'
+                '<tag k="description" v="Post description"/>'
+                '</node>'
+                '</osm>'
+            )
+            extract(source, dest)
+            doc = json.loads(dest.read_text())
+        self.assertEqual(doc["stations"][0]["tags"]["description"],
+                         "Spittal an der Drau Supercharger")
+        self.assertNotIn("description", doc["posts"][0]["tags"])
+
     def test_no_station_centroids_or_ac(self):
         self.assertFalse(
             is_post({"amenity": "charging_station", "name": "Tesla Supercharger"})

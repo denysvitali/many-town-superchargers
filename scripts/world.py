@@ -10,7 +10,7 @@ from pathlib import Path
 from shapely import Point, Polygon, STRtree
 from shapely.geometry import shape
 
-from explorer import distance, genuine, layout, number, power, sites
+from explorer import distance, genuine, layout, number, power, sites, station_name
 from regional import bay_corners, destination_only, is_tesla, tesla_contact, tesla_id, tesla_website, write
 
 API = "https://overpass-api.de/api/interpreter"
@@ -374,6 +374,8 @@ def merge(regional, data, index):
         if not s.get("stalls") and not raw.get("capacity"):
             if count := number(raw.get("capacity:motorcar")):
                 s = dict(s, stalls=count)
+        if not s.get("name") and (name := station_name(raw)):
+            s = dict(s, name=name)
         # Earlier regional extracts did not retain contact:website.
         if (not s.get("web") and (contact := tesla_contact(raw))
                 and genuine(raw) and tesla_website(raw) == contact

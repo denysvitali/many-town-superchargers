@@ -423,6 +423,20 @@ def appearance(site, ref):
             site["blockPaving"] = True
 
 
+def station_name(tags):
+    if name := tags.get("name"):
+        return name
+    if city := tags.get("addr:city"):
+        return city
+    # Some mappers put the station name in description instead of name.
+    # Ignore generic brand labels and free-text status notes there.
+    description = " ".join((tags.get("description") or "").split())
+    words = set(re.findall(r"[a-z]+", description.casefold()))
+    if "supercharger" in words and words - {"tesla", "supercharger"}:
+        return description
+    return None
+
+
 def describe(site):
     tags = site["tags"]
     sockets = [count(v) for k, v in tags.items() if re.fullmatch(r"socket:[a-z0-9_]+", k)]
@@ -454,7 +468,7 @@ def describe(site):
     item = {
         "id": site["id"],
         "at": [round(v, 6) for v in site["lat_lon"]],
-        "name": tags.get("name") or tags.get("addr:city"),
+        "name": station_name(tags),
         "region": site["region"],
         "address": address(tags),
         "stalls": stalls or len(places) or None,

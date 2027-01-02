@@ -96,6 +96,37 @@ function canvas(w, h, draw) {
     return t;
 }
 
+// A billboard pin marks a station node whose post positions are not mapped.
+function stationPin() {
+    const texture = canvas(256, 360, g => {
+        g.scale(2, 2);
+        g.beginPath();
+        g.moveTo(64, 168);
+        g.bezierCurveTo(56, 146, 12, 102, 12, 60);
+        g.arc(64, 60, 52, Math.PI, 2 * Math.PI);
+        g.bezierCurveTo(116, 102, 72, 146, 64, 168);
+        g.closePath();
+        g.lineJoin = g.lineCap = 'round';
+        g.lineWidth = 10;
+        g.strokeStyle = '#ffffff';
+        g.stroke();
+        g.fillStyle = '#d3222c';
+        g.fill();
+        g.beginPath();
+        g.arc(64, 60, 17, 0, 2 * Math.PI);
+        g.fillStyle = '#ffffff';
+        g.fill();
+    });
+    texture.wrapS = texture.wrapT = T.ClampToEdgeWrapping;
+    texture.colorSpace = T.SRGBColorSpace;
+    texture.generateMipmaps = false;
+    texture.minFilter = T.LinearFilter;
+    return new T.SpriteMaterial({
+        map: texture, transparent: true, depthTest: false, depthWrite: false,
+        fog: false, toneMapped: false,
+    });
+}
+
 // ShapeGeometry has metre UVs. Periodic waves keep the pool normals
 // continuous across repeated two-metre squares in a traced water surface.
 function poolWater() {
@@ -295,6 +326,7 @@ export class SiteScene {
         });
         this.controls.addEventListener('change', () => this.paint());
         this.skies = {};
+        this.marker = null;
         this.time = 'day';
         this.inset = { left: 0, bottom: 0 };
         addEventListener('resize', () => this.site && this.resize());
@@ -318,6 +350,11 @@ export class SiteScene {
         if (this.camera.near !== near) {
             this.camera.near = near;
             this.camera.updateProjectionMatrix();
+        }
+        if (this.marker) {
+            const height = 2 * this.camera.position.distanceTo(this.marker.position)
+                * Math.tan(radians(this.camera.fov / 2)) * .08;
+            this.marker.scale.set(height * 128 / 180, height, 1);
         }
         this.renderer.render(this.scene, this.camera);
     }
@@ -552,6 +589,7 @@ export class SiteScene {
     }
 
     clear() {
+        this.marker = null;
         if (!this.group) return;
         this.group.traverse(o => {
             if (o.isInstancedMesh) o.dispose();
@@ -593,6 +631,15 @@ export class SiteScene {
         });
         const bays = (site.bays ?? []).map(b => b.map(local));
         this.posts = posts;
+        if (!posts.length && site.at) {
+            const at = local(site.at);
+            const marker = new T.Sprite(this.pinMaterial ??= stationPin());
+            marker.center.set(.5, 0);
+            marker.position.set(at.x, .02, at.y);
+            marker.renderOrder = 10;
+            this.group.add(marker);
+            this.marker = marker;
+        }
         this.area = (surroundings.frame ?? []).map(local);
         this.facing = ahead(site.posts?.[0]?.[2] ?? 0);
         // Frame paired slabs from the open part of the bays. The cable face
