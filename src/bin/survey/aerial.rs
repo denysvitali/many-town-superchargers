@@ -323,17 +323,23 @@ impl View {
         }
         *budget -= 1;
         let url = self.date_request(query)?;
-        let answer: V = serde_json::from_slice(&download(&url, budget)?)?;
-        let date = query["pointer"]
-            .as_str()
-            .and_then(|path| answer.pointer(path))
-            .and_then(period)
-            .ok_or("no date in the answer")?;
+        let answer = download(&url, budget)?;
+        let date = if let Some(field) = query["field"].as_str() {
+            listed(&String::from_utf8_lossy(&answer), field)
+        } else {
+            let answer: V = serde_json::from_slice(&answer)?;
+            query["pointer"]
+                .as_str()
+                .and_then(|path| answer.pointer(path))
+                .and_then(period)
+                .map(String::from)
+        };
+        let date = date.ok_or("no date in the answer")?;
         fs::write(
             record,
             serde_json::json!({"date":date,"sha256":sha,"url":url}).to_string(),
         )?;
-        Ok(Some(date.into()))
+        Ok(Some(date))
     }
     fn date_request(&self, query: &V) -> Result<String> {
         let [lon, lat] = self.lon_lat([SIZE as f64 / 2.; 2]);
@@ -354,14 +360,18 @@ pub fn edition<'a>(p: &'a V, wanted: Option<&V>) -> Result<Cow<'a, V>> {
     let Some(wanted) = wanted else {
         return Ok(Cow::Borrowed(p));
     };
-    let layer = wanted
+    let edition = wanted
         .as_str()
         .and_then(|name| p["survey"]["editions"].get(name))
         .ok_or("unregistered aerial edition")?;
     let mut dated = p.clone();
-    dated["survey"]["layer"] = layer.clone();
-    dated["survey"]["captured"] = V::Null;
-    dated["frequency"] = wanted.clone();
+    dated["survey"]["layer"] = edition["layer"].clone();
+    dated["survey"]["captured"] = edition["captured"].clone();
+    for (key, value) in [("url", &edition["url"]), ("frequency", &edition["date"])] {
+        if value.is_string() {
+            dated[key] = value.clone();
+        }
+    }
     Ok(Cow::Owned(dated))
 }
 /// Tile level of a WMTS source. Most stop at 18, about 0.4 m in Europe.
@@ -378,6 +388,24 @@ fn period(date: &V) -> Option<&str> {
         _ => b.is_ascii_digit(),
     });
     (digits && matches!(date.len(), 4 | 7 | 10)).then_some(date)
+}
+/// Read `field = 'value'` from a MapServer text answer. Two flights under one
+/// point leave the frame undated, and German dates are turned around.
+fn listed(answer: &str, field: &str) -> Option<String> {
+    let mut values = answer.lines().filter_map(|line| {
+        let (name, value) = line.split_once('=')?;
+        (name.trim() == field).then(|| value.trim().trim_matches('\''))
+    });
+    let value = values.next()?;
+    if values.any(|other| other != value) {
+        return None;
+    }
+    let parts: Vec<_> = value.split('.').collect();
+    let date = match parts[..] {
+        [day, month, year] => format!("{year}-{month:0>2}-{day:0>2}"),
+        _ => value.into(),
+    };
+    period(&V::String(date)).map(String::from)
 }
 /// Flag a frame flown before the station opened. A flight in the opening
 /// month or year is undecided, and construction can precede the opening.
@@ -670,16 +698,33 @@ mod tests {
     #[test]
     fn dated_edition_is_opt_in_and_registered() {
         let p = json!({"url":"https://example.org","frequency":"rolling",
-            "survey":{"kind":"wms","layer":"mosaic","captured":{},"editions":{"2026":"new"}}});
+            "survey":{"kind":"wms","layer":"mosaic","captured":{},"editions":{
+                "2026":{"layer":"new","date":"2026"},
+                "sharp":{"url":"https://b.example","layer":"fine","captured":{"field":"ua"}}}}});
         let view = View::new([0., 0.], 120.);
         assert_eq!(*edition(&p, None).unwrap(), p);
         let dated = edition(&p, Some(&json!("2026"))).unwrap();
         assert!(view.requests(&dated)[0].0.contains("LAYERS=new&"));
         assert_eq!(dated["frequency"], "2026");
         assert!(dated["survey"]["captured"].is_null());
+        let sharp = edition(&p, Some(&json!("sharp"))).unwrap();
+        assert!(view.requests(&sharp)[0].0.starts_with("https://b.example?"));
+        assert_eq!(sharp["survey"]["captured"]["field"], "ua");
+        assert_eq!(sharp["frequency"], "rolling");
         for wrong in [json!("2025"), json!(2026), json!("")] {
             assert!(edition(&p, Some(&wrong)).is_err());
         }
+    }
+
+    #[test]
+    fn flight_dates_from_text_answers() {
+        let text = "Feature 50:\n  nummer = '125015'\n  ua = '11.08.2025'\n";
+        assert_eq!(listed(text, "ua").as_deref(), Some("2025-08-11"));
+        assert_eq!(listed("YEAR = '2026'", "YEAR").as_deref(), Some("2026"));
+        assert!(listed(text, "date").is_none());
+        assert!(listed("ua = 'unknown'", "ua").is_none());
+        let seam = format!("{text}Feature 51:\n  ua = '12.08.2025'\n");
+        assert!(listed(&seam, "ua").is_none());
     }
 
     #[test]
