@@ -11,6 +11,10 @@ const dir = resolve(process.argv[2]);
 const publicDir = resolve(root, '../out/site');
 assert(relative(publicDir, dir).startsWith('..' + sep), 'Choose a private survey directory');
 const read = path => JSON.parse(readFileSync(resolve(dir, path), 'utf8'));
+const inside = ([x,y], ring) => ring.reduce((hit, [ax,ay], i) => {
+    const [bx,by] = ring.at(i-1);
+    return ay > y !== by > y && x < (bx-ax)*(y-ay)/(by-ay)+ax ? !hit : hit;
+}, false);
 const sites = [];
 const index = read('index.json');
 assert.equal(index.source, 'OSM survey');
@@ -120,8 +124,12 @@ for (const s of index.sites) {
             for (const colour of [wallColour,roofColour]) {
                 if (colour !== undefined) assert.match(colour,/^#[0-9a-f]{6}$/i);
             }
+            const footprint = ring.map(local);
+            // The scene leaves out a cabinet that covers a post.
+            if (kind === 'power_cabinet' && posts.some(p => inside(p, footprint)))
+                console.warn(`${s.name ?? s.id}: a sketched cabinet covers a post and is not drawn`);
             if (id) context.buildings = context.buildings.filter(b => b.id !== id);
-            context.buildings.push({ring:ring.map(local),height,kind,wallColour,roofColour,base:0});
+            context.buildings.push({ring:footprint,height,kind,wallColour,roofColour,base:0});
         }
         if (sketch.retainMappedParking !== undefined) {
             assert.equal(typeof sketch.retainMappedParking,'boolean');
@@ -163,7 +171,7 @@ for (const s of index.sites) {
         for (const {line,color='white',width=.105} of sketch.markings ?? []) {
             assert.equal(line.length,2);
             assert([...paint,'greyPavers','redPavers','darkPavers'].includes(color));
-            assert(Number.isFinite(width) && width > 0 && width <= .6);
+            assert(Number.isFinite(width) && width > 0 && width <= .6, `marking width ${width} m, use at most 0.6`);
             context.markings.push({line:line.map(local),color,width});
         }
         for (const ring of sketch.islands ?? []) context.islands.push(ring.map(local));

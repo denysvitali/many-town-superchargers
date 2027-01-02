@@ -563,8 +563,14 @@ pub(super) fn listed(row: &V) -> Option<u64> {
 
 /// An outdated OSM capacity must not withhold a separate trace forever. The
 /// reviewer's own total and the inventory have to agree against it, and it has
-/// to be the only thing in dispute. The inventory link stays in review.
-pub(super) fn recount(row: &V, review: &V, fingerprint: &str) -> Option<(usize, String)> {
+/// to be the only thing in dispute. Posts mapped to the same outdated total may
+/// be replaced with it. The inventory link stays in review.
+pub(super) fn recount(
+    row: &V,
+    review: &V,
+    fingerprint: &str,
+    posts: usize,
+) -> Option<(usize, String)> {
     let reason = review["replaceCount"].as_str()?.trim();
     let n = review["reported"].as_u64().filter(|n| *n > 0)?;
     (review["fingerprint"] == fingerprint
@@ -572,7 +578,12 @@ pub(super) fn recount(row: &V, review: &V, fingerprint: &str) -> Option<(usize, 
         && !reason.is_empty()
         && row["result"] == "review"
         && row["status"] == "OPEN"
-        && row["issues"] == json!(["capacity disagreement"])
+        && row["posts"].as_u64().unwrap_or(0) == posts as u64
+        && row["issues"]
+            == match posts {
+                0 => json!(["capacity disagreement"]),
+                _ => json!(["capacity disagreement", "post count disagreement"]),
+            }
         && list(&row["candidates"]).len() == 1
         && row["inventoryCapacity"] == n)
         .then(|| (n as usize, reason.to_owned()))
@@ -888,8 +899,8 @@ mod tests {
             "issues":["capacity disagreement"],"inventoryCapacity":8});
         let review = json!({"fingerprint":"a","reported":8,"trace":{},
             "replaceCount":"OSM says 9, photo and aerial show 8"});
-        assert_eq!(recount(&row, &review, "a").unwrap().0, 8);
-        assert!(recount(&row, &review, "b").is_none());
+        assert_eq!(recount(&row, &review, "a", 0).unwrap().0, 8);
+        assert!(recount(&row, &review, "b", 0).is_none());
         for (key, value) in [
             ("issues", json!(["capacity disagreement", "not open"])),
             ("inventoryCapacity", json!(9)),
@@ -898,7 +909,7 @@ mod tests {
         ] {
             let mut bad = row.clone();
             bad[key] = value;
-            assert!(recount(&bad, &review, "a").is_none(), "{key}");
+            assert!(recount(&bad, &review, "a", 0).is_none(), "{key}");
         }
         for (key, value) in [
             ("reported", json!(9)),
@@ -907,8 +918,14 @@ mod tests {
         ] {
             let mut bad = review.clone();
             bad[key] = value;
-            assert!(recount(&row, &bad, "a").is_none(), "{key}");
+            assert!(recount(&row, &bad, "a", 0).is_none(), "{key}");
         }
+        let mut mapped = row.clone();
+        mapped["posts"] = json!(9);
+        assert!(recount(&mapped, &review, "a", 9).is_none());
+        mapped["issues"] = json!(["capacity disagreement", "post count disagreement"]);
+        assert!(recount(&mapped, &review, "a", 9).is_some());
+        assert!(recount(&mapped, &review, "a", 0).is_none());
     }
 
     #[test]

@@ -290,11 +290,9 @@ fn inspect(
         .collect();
     let note_path = dir.join("reviews").join(format!("{key}.json"));
     let note = note_path.exists().then(|| read(&note_path)).transpose()?;
-    // Mapped bays carry the old count too, so only a full trace may replace them.
-    let traced = note.as_ref().is_some_and(|n| n["trace"].is_object());
-    let recount = (posts.is_empty() && (bays.is_empty() || traced))
-        .then(|| hardware::recount(audit?, note.as_ref()?, &fingerprint))
-        .flatten();
+    let recount = audit
+        .zip(note.as_ref())
+        .and_then(|(row, note)| hardware::recount(row, note, &fingerprint, posts.len()));
     if let Some((n, reason)) = &recount {
         flags.push(format!("OSM count of {count} replaced by {n} · {reason}"));
         count = *n;
@@ -319,6 +317,7 @@ fn inspect(
                 .is_some_and(|s| !s.trim().is_empty())
             && trace.is_some_and(|t| t["replaceIncomplete"] == true && t["model"] == mesh)
     });
+    let separate = replace_partial || recount.is_some();
     let mut hold = conflict;
     let today = time::OffsetDateTime::now_utc().date();
     let retrace = hardware::retrace_model(site, &result, audit, sources, today);
@@ -326,7 +325,7 @@ fn inspect(
         result["canReplaceMapped"] = json!(mesh);
     }
     let dispute = trace.and_then(|t| t.get("replaceMapped"));
-    if trace.is_some() && !posts.is_empty() && !replace_partial && dispute.is_none() {
+    if trace.is_some() && !posts.is_empty() && !separate && dispute.is_none() {
         // Never fall back to the disputed mapped layout when an attempted
         // replacement lacks its confirmation or supporting evidence.
         flags.push("confirm the separate trace before replacing mapped posts".into());
@@ -347,7 +346,7 @@ fn inspect(
     } else if let Some(row) = audit {
         if hardware::conflict(row) {
             flags.push(format!("inventory review: {}", row["issues"]));
-            hold |= !replace_partial && recount.is_none();
+            hold |= !separate;
         } else if count == posts.len()
             && let Some((name, mesh)) = hardware::model(row, count)
         {
@@ -405,7 +404,7 @@ fn inspect(
     let poses = if hold {
         flags.push("scene withheld pending review".into());
         None
-    } else if !posts.is_empty() && !replace_partial && dispute.is_none() {
+    } else if !posts.is_empty() && !separate && dispute.is_none() {
         mapped(posts, count)
             .map_err(|_| flags.push("post count or position conflict".into()))
             .ok()
@@ -422,7 +421,7 @@ fn inspect(
             if let Some(reason) = dispute {
                 flags.push(format!("Separate trace · {}", reason.as_str().unwrap()));
                 evidence["osmLayoutDispute"] = reason.clone();
-            } else if replace_partial {
+            } else if separate && !posts.is_empty() {
                 flags.push(format!(
                     "Separate trace of all {count} posts · {} mapped in OSM",
                     posts.len()
