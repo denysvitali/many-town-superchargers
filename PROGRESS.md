@@ -204,6 +204,12 @@ A search for ground photos in ten countries gave eight sites an approximate trac
 
 Ten more sites have measured posts on hold: Engen, Plauen, Ljubljana, Rhüden, Torri di Quartesolo, Mogliano Veneto, Verona, Poysdorf, Liezen and Espoo West. Ljubljana needs only one photo, of the separate post beside the accessible bays. Forums, host pages and local news were only sampled. New count conflicts are open at Landquart, Bergkamen, Dettelbach, Bispingen and Rüsselsheim. OSM gives Oberhausen Bero 250 chargers where the aerial shows eight. OSM `way/1414693215` at Rødekro is matched to the wrong inventory record.
 
+### Photo pass in France and Benelux · 2027-01-02
+
+Eleven more sites have an approximate trace covering 176 posts. France has Châtellerault, Cherbourg, Parly 2, Chasse-sur-Rhône, Biganos and Noyelles-Godault. The Netherlands has Hengelo, Emmen, Breda, Deventer and Houten. At Biganos only some hoops were seen, in both lines of the bank. Two posts at Houten are hidden by a tree and interpolated. Panoramas at Chasse-sur-Rhône settle the count at 24.
+
+Schiedam and Mont-Saint-Michel have measured posts on hold, because photos show too few hoops to settle the facing. Pontarlier is also on hold, since photos show V4 posts facing along the row where the scene drew hoops. Uden needs only its count settled, 12 in OSM against 24 in the inventory and aerial. OSM counts that look wrong also block Villabé and Orgeval. Calais and Bayonne need a newer aerial. Counts conflict at Atlantis, Maastricht and Saint-Dizier. Nine sites on hold were not searched again in this pass, and most other noted sites still need a photo search. The licence of each cited Panoramax picture is still unchecked.
+
 ### Derived headings
 
 Mapped posts have positions but no facing, so the map derives one that usually points at the aisle. In traced rows V4 posts face along the row at 215 of 252 posts, and older posts at 148 of 244. Some of those headings are inferred, and V4 panels also face along the row at several sites. The survey flags each scene that has only a derived facing. There were 69 in the regional batches before the facing review below. They need a photo before their orientation counts as evidence.
@@ -212,7 +218,7 @@ On 2027-01-02 all 92 mapped layouts outside France that needed a facing check re
 
 Counting posts seen in a photo or assumed to match those seen, the derived V4 heading was right on 42, off by 90 degrees on 167 and reversed on 16. Older posts were right on 237 and off by 90 degrees on 239. The wide V4 panel therefore usually faces the bays, as it does in the traced rows. Hoops look the same from both sides, and several V4 photos do not show which edge has the reader, so those headings could be reversed.
 
-As of 2027-01-02, 136 sites with 1,714 posts have a reviewed approximate trace, and 68 sites are on hold. No site is fully verified.
+As of 2027-01-02, 147 sites with 1,890 posts have a reviewed approximate trace, and 68 sites are on hold. No site is fully verified.
 
 ## Flight dates
 
