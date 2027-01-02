@@ -264,11 +264,15 @@ Where the aerial shows the cap or the open ring shadow of every V2 or V3 post on
 
 ### Cap check of every drawn heading · 2027-01-02
 
-`scripts/caps.py` measures the post tops in the cached aerials and compares them with the headings in the built scenes. Of about 2,100 readable V2 and V3 posts, more than nine in ten agree. The V2 and V3 outliers were viewed one by one. Six V4 sites with a few deviating posts still need a look: Hjørring, Neuchâtel, Nootdorp, Langenhagen, Morbio Inferiore and Bad Rappenau. Bissendorf had all 16 posts turned by 90 degrees, and in Lille seven posts face the lane, which its dated photo confirms. Both are corrected. Sassenheim, Maribo, Weert and parts of Randers South and Seedamm were corrected from caps and shadows just before.
+`scripts/caps.py` measures the post tops in the cached aerials and compares them with the headings in the built scenes. Of about 2,100 readable V2 and V3 posts, more than nine in ten agree. The V2 and V3 outliers were viewed one by one. Six V4 sites with a few deviating posts show no provable error. Their aerials are shaded or older than the current posts, and at Hjørring they still show hoops where the inventory lists V4. Bissendorf had all 16 posts turned by 90 degrees, and in Lille seven posts face the lane, which its dated photo confirms. Both are corrected. Sassenheim, Maribo, Weert and parts of Randers South and Seedamm were corrected from caps and shadows just before.
 
 Ten held layouts with 208 posts are released: Zwolle, Dordrecht, Drachten, Duiven, Maastricht, Bunnik, Kemptthal, Heede, Leipzig-Flughafen and Kolding. Schiedam follows with 16 on the single-photo rule. Each of the ten shows open ring shadows or caps on two different axes in the same aerial. At Kolding the rings narrow to bars as the posts turn around the curve. Leipzig's rings settle the disagreement between the two Shorts viewings. The side each hoop faces can still be reversed. Seven of the ten had no surroundings. Those were added, as were the ones at Mondovì, Oristano and Torrent.
 
 Caps alone are not enough. At Kortrijk they point across the strip, while two dated photos show openings along it, probably because the aerial leans. For that reason Öhringen and Aalst stay on hold, and the Berlin EUREF heading, where photo and caps disagree, needs a second photo. Odense is on hold because its shadows contradict the derived headings. Schaan is on hold because its two end posts look wrong and the terms of the Liechtenstein aerial allow comparison only.
+
+### Search for overlooked rows · 2027-01-02
+
+All 755 cached aerials without a scene or trace were searched for evenly spaced bright tops. The 200 best of 362 hits were viewed. About 40 show real charger rows, the rest are road paint, crossings and solar roofs. The earlier reviews had already seen nearly all of the 40. They stay untraced because the aerial predates an extension or a V4 rebuild, or because the V4 posts need a photo. Only Leiderdorp could be settled. Its 24 hoops match the inventory, while OSM maps 22. Newer imagery or dated photos will therefore help more than another look at the same frames. Its trace comes after `europe-19` and is not in the counts above.
 
 ### Panoramax sources
 
