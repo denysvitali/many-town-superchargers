@@ -582,14 +582,19 @@ export class SiteScene {
         this.detail = new Detail();
         this.rng = random(site.id);
         const buildings = surroundings.buildings.map(b => ({ ...b, ring: b.ring.map(local) })).filter(b => b.ring.length > 2);
-        const posts = (site.posts ?? []).map(([lat, lon, turn],i) => ({
-            at: local([lat, lon]), turn, footing:surroundings.footings?.[i],
-            slab:site.slabs ? site.slabs[i] : site.v4,
-        }));
+        // Map headings point at the bay. Ground photos mostly show a V4 with its
+        // wide panel to the bay and the reader a quarter turn to the left.
+        // Reviewed pairs and survey scenes already carry the model heading.
+        const derived = !site.metric && !site.pairs;
+        const posts = (site.posts ?? []).map(([lat, lon, turn],i) => {
+            const slab = Boolean(site.slabs ? site.slabs[i] : site.v4);
+            return {at:local([lat, lon]), turn:derived && slab ? turn-90 : turn, slab,
+                footing:surroundings.footings?.[i]};
+        });
         const bays = (site.bays ?? []).map(b => b.map(local));
         this.posts = posts;
         this.area = (surroundings.frame ?? []).map(local);
-        this.facing = ahead(posts[0]?.turn ?? 0);
+        this.facing = ahead(site.posts?.[0]?.[2] ?? 0);
         // Frame paired slabs from the open part of the bays. The cable face
         // determines the model rotation independently of the camera.
         if (site.pairs && bays.length) {
