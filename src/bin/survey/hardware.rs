@@ -528,7 +528,7 @@ pub(super) fn conflict(row: &V) -> bool {
 /// replacement is a short OSM post list. Never merge it with the trace.
 pub(super) fn partial_mesh(row: &V, posts: usize, count: usize) -> Option<&'static str> {
     if posts == 0
-        || posts >= count
+        || posts == count
         || row["posts"] != posts
         || row["capacity"] != count
         || row["inventoryCapacity"] != count
@@ -930,6 +930,9 @@ mod tests {
             assert_eq!(partial_mesh(&changed, 1, 3), None);
         }
         assert_eq!(partial_mesh(row, 3, 3), None);
+        let mut surplus = row.clone();
+        surplus["posts"] = json!(4);
+        assert_eq!(partial_mesh(&surplus, 4, 3), Some("slab"));
     }
 
     #[test]
