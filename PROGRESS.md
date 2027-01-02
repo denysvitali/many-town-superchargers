@@ -220,13 +220,13 @@ Poitiers has eight measured posts on hold, because its north end post stands at 
 
 Mapped posts have positions but no facing, so the map derives one that usually points at the aisle. In traced rows V4 posts face along the row at 215 of 252 posts, and older posts at 148 of 244. Some of those headings are inferred, and V4 panels also face along the row at several sites. The survey flags each scene that has only a derived facing. There were 69 in the regional batches before the facing review below. They need a photo before their orientation counts as evidence.
 
-On 2027-01-02 all 92 mapped layouts outside France that needed a facing check received a review. Photos settle some or all headings at 54 shown sites. Another 15 are on hold and 23 have no usable photo. At Mons, Dietikon, Obfelden, Maribo, Alcácer, Guarda and Fátima a photo disproves the derived heading, but the audit cannot accept the correction. At Billund, Randers and Seedamm some headings are known only from the aerial. Freesen has a second row that no photo shows. Loulé mixes eight V3 with 16 V4 where the inventory lists 24 V4.
+On 2027-01-02 all 92 mapped layouts outside France that needed a facing check received a review. Photos settle some or all headings at 54 shown sites. Another 15 are on hold and 23 have no usable photo. At Mons, Dietikon, Obfelden, Maribo, Alcácer, Guarda and Fátima a photo disproves the derived heading, but the audit cannot accept the correction. Since then a dated photo can settle the hardware where only the OSM number differs and Tesla's location ID, the count and the generation agree. Pontarlier was the first site corrected this way. Undated photos still do not qualify. At Billund, Randers and Seedamm some headings are known only from the aerial. Freesen has a second row that no photo shows. Loulé mixes eight V3 with 16 V4 where the inventory lists 24 V4.
 
 Counting posts seen in a photo or assumed to match those seen, the derived V4 heading was right on 42, off by 90 degrees on 167 and reversed on 16. Older posts were right on 237 and off by 90 degrees on 239. The wide V4 panel therefore usually faces the bays, as it does in the traced rows. Hoops look the same from both sides, and several V4 photos do not show which edge has the reader, so those headings could be reversed.
 
 Over 635 reviewed V4 posts, photographed or traced, a quarter turn to the left of the bay direction fits 331, the old default 95, a quarter turn to the right 112 and a reversal 97. The survey now uses the left turn for V4 scenes with neither a photo nor a trace, and still flags them. This changed 21 scenes. Mealhada is on hold instead, because a photo supports its old heading and cannot be entered yet.
 
-As of 2027-01-02, 156 sites with 1,994 posts have a reviewed approximate trace, and 69 sites are on hold. No site is fully verified.
+As of 2027-01-02, 156 sites with 1,994 posts have a reviewed approximate trace, and 68 sites are on hold. No site is fully verified.
 
 ## Flight dates
 

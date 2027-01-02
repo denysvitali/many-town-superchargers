@@ -530,6 +530,25 @@ pub(super) fn split_agrees(row: &V, slabs: usize, count: usize) -> bool {
     of("v2") + of("v3") + of("v4") != count || of("v4") == slabs
 }
 
+/// The inventory can keep the number of an OSM object that was replaced. When
+/// Tesla's own location ID, count and single generation agree, a dated photo
+/// may still settle the hardware. The inventory link itself stays in review.
+fn renumbered(row: &V, count: usize, kind: &str) -> bool {
+    row["result"] == "review"
+        && row["status"] == "OPEN"
+        && row["issues"] == json!(["different OSM number"])
+        && list(&row["candidates"]).len() == 1
+        && list(&row["matchedBy"]).contains(&json!("locationId"))
+        && row["inventoryCapacity"] == count
+        && row["breakdown"].as_object().is_some_and(|all| {
+            all.iter().all(|(key, n)| {
+                matches!(key.as_str(), "accessible" | "trailerFriendly")
+                    || *n == if key == kind { count } else { 0 }
+            })
+        })
+        && row["breakdown"][kind] == count
+}
+
 /// Dated, site-wide observations may identify existing OSM posts. They never
 /// establish an inventory link or overrule a mixed or disputed assignment.
 pub(super) fn photo_mesh(
@@ -554,9 +573,11 @@ pub(super) fn photo_mesh(
         || review["note"].as_str()?.trim().is_empty()
         || row["posts"] != count
         || row["capacity"] != count
-        || !list(&row["issues"]).is_empty()
-        || !(row["result"] == "unmatched" && list(&row["candidates"]).is_empty()
-            || model(row, count) == Some((kind, mesh)))
+        || !(row["result"] == "unmatched"
+            && list(&row["candidates"]).is_empty()
+            && list(&row["issues"]).is_empty()
+            || model(row, count) == Some((kind, mesh))
+            || renumbered(row, count, kind))
     {
         return None;
     }
@@ -686,8 +707,11 @@ pub(super) fn photo_bearings(
         || review["note"].as_str()?.trim().is_empty()
         || angles.len() != count
         || angles.iter().all(V::is_null)
-        || !list(&row["issues"]).is_empty()
     {
+        return None;
+    }
+    let photographed = photo_mesh(site, review, audit, sources, today).is_some();
+    if !list(&row["issues"]).is_empty() && !photographed {
         return None;
     }
     // V2 and V3 share the hoop convention. Never rotate an unidentified
@@ -702,10 +726,7 @@ pub(super) fn photo_bearings(
             .as_u64()
             .and_then(|n| n.checked_add(breakdown["v3"].as_u64()?))
             == Some(count as u64);
-    if !hoops
-        && model(row, count).is_none()
-        && photo_mesh(site, review, audit, sources, today).is_none()
-    {
+    if !hoops && model(row, count).is_none() && !photographed {
         return None;
     }
     angles
@@ -880,6 +901,27 @@ mod tests {
             let mut changed = row.clone();
             changed["result"] = json!(result);
             assert_eq!(check(&obs, Some(&changed)), None);
+        }
+
+        let mut other = feed.clone();
+        other[0]["osmId"] = json!(55);
+        let renumbered = reconcile(&map, &other).unwrap();
+        let row = &renumbered["sites"][0];
+        assert_eq!(row["issues"], json!(["different OSM number"]));
+        assert_eq!(check(&obs, Some(row)), Some(1));
+        let mut bad = obs.clone();
+        bad["photoHardware"]["type"] = json!("v3");
+        assert_eq!(check(&bad, Some(row)), None);
+        for (key, value) in [
+            ("issues", json!(["different OSM number", "not open"])),
+            ("matchedBy", json!(["website"])),
+            ("inventoryCapacity", json!(2)),
+            ("breakdown", json!({"v3":1,"v4":2})),
+            ("candidates", json!([1, 2])),
+        ] {
+            let mut changed = row.clone();
+            changed[key] = value;
+            assert_eq!(check(&obs, Some(&changed)), None, "{key}");
         }
     }
 
