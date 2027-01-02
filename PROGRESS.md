@@ -174,6 +174,14 @@ France and the Netherlands have 13 more approximate traces covering 186 posts. S
 
 Italy, Spain and Switzerland have ten more shown sites covering 90 posts. They are Jaén, Antequera, Jerez, Fuenlabrada, Cúllar, Tarquinia, Vogogna, Conegliano, Busto Arsizio and Egerkingen, whose hold was lifted by dated photos. Antas has eight measured posts on hold because one row is not photographed. Sallent’s headings were corrected by 90 degrees. Every open record in these countries now has a review. Campi Bisenzio has 16 stalls in the inventory and eight in two other sources.
 
+### Third round in Benelux and southern France · 2027-01-01
+
+All 178 open sites with an aerial in Benelux and France south of 47° N now have an outcome. Twenty-one have a new approximate trace covering 246 posts. Benelux has Heerlen, Vuren, Apeldoorn, Apeldoorn Oost, Emmeloord, 's-Hertogenbosch, Leusden, Zaltbommel and Charleroi. France has Tournus, Agen, Cagnes-sur-Mer, Vidauban Sud, Nice, La Léchère, Labouheyre, Montluçon, Caylar, Jura, Vienne-Chasse and Saint-Priest. Most photos are undated, and most hoop headings could be reversed.
+
+Ten sites have measured posts on hold. At Liège, Gouda and Chambéry no source shows some end posts. The others lack a photo of a row. Nieuwerkerk, Megève and Saint-Jean-de-Maurienne have traces that the inventory check withholds. Another 144 sites have notes: 46 have unclear posts, 37 aerials predate the station, 20 sites were rebuilt, 17 are covered, 13 are closed or unconfirmed and 11 cannot be assigned.
+
+Saint-Julien and La Roche-sur-Yon are shown again after a closer look at their photos. Weert is now on hold because a photo contradicts its heading. Twenty-nine sites disagree on the count. Two OSM entries link to stations more than 200 km away, at Coignières and Saint-Raphaël, and the audit rejects both.
+
 ### Austria and remaining Nordic sites · 2027-01-01
 
 All 75 open Austrian, Danish and Finnish sites with an aerial now have a trace or a note. Austria has four approximate traces covering 41 V4 posts: Völkermarkt, Niederndorf, Villach Ost and Stumm. The reader side at Villach Ost and Stumm could be reversed. Kalwang and St. Georgen have 16 measured posts each and stay on hold until photos show their rows.
@@ -186,7 +194,7 @@ The aerials support the inventory at Espoo West and Slagelse. They contradict it
 
 Mapped posts have positions but no facing, so the map derives one that usually points at the aisle. In traced rows V4 posts face along the row at 215 of 252 posts, and older posts at 148 of 244. Some of those headings are inferred, and V4 panels also face along the row at several sites. No single default is safe, so the survey now flags each scene that has only a derived facing. There are 69 in the regional batches. They need a photo before their orientation counts as evidence.
 
-With the third German round, 88 sites with 1,112 posts have a reviewed approximate trace, and 32 sites are on hold. No site is fully verified.
+After these batches 109 sites with 1,358 posts have a reviewed approximate trace, and 41 sites are on hold. No site is fully verified.
 
 ## Flight dates
 

@@ -669,7 +669,12 @@ pub(super) fn photo_bearings(
     today: Date,
 ) -> Option<Vec<Option<f64>>> {
     let photo = &review["photoFacing"];
-    check_photo(photo, sources, today)?;
+    // An undated picture can show an axis but never the current generation.
+    let mut dated = photo.clone();
+    if photo["published"].is_null() {
+        dated["published"] = photo["viewed"].clone();
+    }
+    check_photo(&dated, sources, today)?;
     let row = audit?;
     let count = list(&site["posts"]).len();
     let angles = photo["bearings"].as_array()?;
@@ -919,6 +924,13 @@ mod tests {
             invalid["photoFacing"][key] = json!(bad);
             assert_eq!(check(&invalid, row), None);
         }
+        let mut undated = obs.clone();
+        undated["photoFacing"]["published"] = V::Null;
+        assert_eq!(check(&undated, row), None);
+        undated["photoFacing"]["viewed"] = json!("2026-01-02");
+        assert!(check(&undated, row).is_some());
+        undated["photoFacing"]["viewed"] = json!("2026-01-03");
+        assert_eq!(check(&undated, row), None);
         let mut mixed = row.clone();
         mixed["result"] = json!("mixed");
         mixed["breakdown"] = json!({"v2":2,"v4":1});
