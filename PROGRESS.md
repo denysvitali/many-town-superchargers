@@ -8,22 +8,22 @@ The 2027-01-01 snapshot covers 1,857 open and 12 expanding sites. It uses the Su
 
 | Scope | Active | Matched to OSM | Single type and count | Count-matched OSM layout | Approximate trace | Fully verified |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Europe | 1,869 | 1,364 | 1,261 | 100 | 130 | 0 |
-| Austria | 56 | 39 | 39 | 5 | 4 | 0 |
-| Belgium | 27 | 18 | 13 | 1 | 1 | 0 |
+| Europe | 1,869 | 1,391 | 1,288 | 105 | 168 | 0 |
+| Austria | 56 | 41 | 41 | 5 | 4 | 0 |
+| Belgium | 27 | 19 | 14 | 1 | 3 | 0 |
 | Bulgaria | 3 | 3 | 3 | 0 | 0 | 0 |
 | Croatia | 17 | 11 | 11 | 0 | 0 | 0 |
 | Czech Republic | 12 | 12 | 12 | 2 | 1 | 0 |
-| Denmark | 45 | 28 | 26 | 16 | 4 | 0 |
+| Denmark | 45 | 33 | 31 | 17 | 5 | 0 |
 | Estonia | 3 | 2 | 2 | 0 | 0 | 0 |
-| Finland | 54 | 43 | 36 | 1 | 5 | 0 |
-| France | 288 | 234 | 211 | 5 | 49 | 0 |
-| Germany | 335 | 258 | 242 | 11 | 30 | 0 |
+| Finland | 54 | 43 | 36 | 1 | 6 | 0 |
+| France | 288 | 235 | 212 | 5 | 60 | 0 |
+| Germany | 335 | 259 | 243 | 11 | 43 | 0 |
 | Greece | 8 | 8 | 8 | 0 | 0 | 0 |
-| Hungary | 21 | 15 | 13 | 1 | 0 | 0 |
+| Hungary | 21 | 19 | 17 | 1 | 0 | 0 |
 | Iceland | 20 | 8 | 8 | 0 | 0 | 0 |
 | Ireland | 15 | 11 | 10 | 7 | 0 | 0 |
-| Italy | 113 | 72 | 62 | 1 | 5 | 0 |
+| Italy | 113 | 73 | 63 | 1 | 10 | 0 |
 | Latvia | 3 | 3 | 3 | 0 | 0 | 0 |
 | Liechtenstein | 1 | 1 | 1 | 1 | 0 | 0 |
 | Lithuania | 1 | 0 | 0 | 0 | 0 | 0 |
@@ -31,18 +31,18 @@ The 2027-01-01 snapshot covers 1,857 open and 12 expanding sites. It uses the Su
 | Netherlands | 57 | 43 | 38 | 6 | 17 | 0 |
 | Norway | 182 | 116 | 109 | 4 | 0 | 0 |
 | Poland | 29 | 18 | 17 | 1 | 0 | 0 |
-| Portugal | 12 | 4 | 4 | 3 | 0 | 0 |
+| Portugal | 12 | 7 | 7 | 6 | 0 | 0 |
 | Romania | 16 | 15 | 14 | 0 | 0 | 0 |
 | Serbia | 2 | 2 | 2 | 0 | 0 | 0 |
 | Slovakia | 6 | 6 | 6 | 2 | 0 | 0 |
-| Slovenia | 8 | 7 | 7 | 1 | 3 | 0 |
-| Spain | 109 | 90 | 80 | 0 | 10 | 0 |
-| Sweden | 105 | 65 | 60 | 1 | 1 | 0 |
-| Switzerland | 40 | 34 | 33 | 21 | 0 | 0 |
+| Slovenia | 8 | 8 | 8 | 1 | 3 | 0 |
+| Spain | 109 | 95 | 85 | 0 | 14 | 0 |
+| Sweden | 105 | 66 | 61 | 1 | 1 | 0 |
+| Switzerland | 40 | 34 | 33 | 21 | 1 | 0 |
 | Turkey | 39 | 30 | 28 | 0 | 0 | 0 |
-| United Kingdom | 241 | 167 | 162 | 10 | 0 | 0 |
+| United Kingdom | 241 | 169 | 164 | 11 | 0 | 0 |
 
-A match requires a unique inventory link with no audit issues. Hardware counts come from inventory records. The OSM layout column requires a single type, matching counts and a scene accepted by the Rust survey. The trace column counts separate approximate aerial reconstructions with a clean link, including 4 mixed stations. Both columns come from `europe-15` of 2027-01-02. Neither column establishes photographic accuracy.
+A match requires a unique inventory link with no audit issues. Hardware counts come from inventory records. The OSM layout column requires a single type, matching counts and a scene accepted by the Rust survey. The trace column counts separate approximate aerial reconstructions with a clean link, including 5 mixed stations. Both columns come from `europe-16` of 2027-01-02. Neither column establishes photographic accuracy.
 
 ## 2027-01-01 survey
 
@@ -236,6 +236,18 @@ Seven more sites have measured posts on hold. Torino Grugliasco, Moncalieri, Aar
 
 Chivasso has no capacity in OSM. The survey now takes the count from the inventory when the link is clean and the station is open.
 
+### Recheck of blurred notes · 2027-01-02
+
+The 81 notes in France, Italy and Spain that called posts unclear were read again at five times or more. Seventeen sites could be traced after all. Seven are shown: Nîmes Nimotel, Châteauroux, Épinal, Limoges, Avignon Le Pontet, Affi and Lugo, with 106 posts. Ten are on hold because a post or its facing has no ground evidence. The other notes now name the real obstacle, mostly solar roofs, trees or an aerial older than the station. This completes the recheck that began in Germany.
+
+### Count conflicts · 2027-01-02
+
+A review can now correct an outdated OSM count with [`replaceCount`](README.md#layout-survey) when its own dated count and the inventory agree and nothing else is disputed. Nieuwerkerk, Uden, Espoo West, Megève, Villabé and Orgeval were released first. Then 84 disputed sites with an aerial were counted in the Benelux, Germany, Austria, France, Italy, Spain and the Nordics. The aerial supports the inventory at 16 sites, and 15 of them are traced. Eemnes and Barbastro are shown. Thirteen wait for ground photos, including Grandate, where one post stands apart. The other sites have aerials that fit the older OSM count, hidden posts or no clear count.
+
+### Identity by shared details · 2027-01-02
+
+The audit now links an isolated station when OSM and the inventory publish the same town, opening date or Tesla ID. This raised the European matches from 1,364 to 1,391. Most of the 27 stations opened after their aerial. Mons gained a link but stays on hold, as its photo shows two of 16 posts.
+
 ### Panoramax sources
 
 The robots file of `panoramax.openstreetmap.fr` bars AI agents, which the earlier reviews had missed. It hosts 92 of the 158 cited pictures, and 25 shown scenes use at least one of them. No image was stored, and automated reviews no longer fetch from that host. The observations stay on record until the owner decides otherwise.
@@ -258,9 +270,9 @@ On 2027-01-01 all 166 Spanish, Swiss and Czech aerials received a flight date fr
 
 ## Next work
 
-The country batches `eu13-*` hold all traces and notes. `europe-15` combines them on 2027-01-02, with 1,142 current reviews and 147 traces, of which 130 belong to an inventory entry with a unique link. It replaces the lost `europe-12`. Rebuild it after the next regional round.
+The country batches `eu13-*` hold all traces and notes. `europe-16` combines them on 2027-01-02, with 1,142 current reviews and 194 traces, of which 168 belong to an inventory entry with a unique link and no audit issue. The others have a renumbered OSM object or a disputed OSM count. Rebuild it after the next regional round.
 
-1. Reconcile 505 active sites without a clean OSM match. A trial of the [shared-detail link](validation/hardware.md#matching-explicit-station-references) identifies 27 of the 178 stations that had no candidate. Apply it with the next combined survey. Most of the rest need a mapper to add the station to OSM. Of these, 178 have no identifier candidate, 18 are ambiguous and 309 need conflict review. Check specific station references, historical moves and disagreements between the OSM and inventory counts.
+1. Reconcile 478 active sites without a clean OSM match. Of these, 151 have no identifier candidate, 18 are ambiguous and 309 need conflict review. Most of the 151 need a mapper to add the station to OSM. Of the count conflicts, 84 with a usable aerial are [reviewed](#count-conflicts--2027-01-02). The rest need newer aerials or dated reports. Find ground photos for the 78 traces on hold, starting with Zaragoza, Nyborg, Bunnik, Rüsselsheim, Arese and Ondara. Public PlugShare galleries often hold dated photos that earlier notes missed.
 2. Find newer imagery for the 43 mapped sites and 18 missing stations [flown before they opened](#flight-dates). Trace the stations that combine V4 with older posts, now that rows and posts can name their own model. There are 51 with an aerial, and the survey checks each trace against the inventory split. Apply the survey's V4 default to the public explorer after comparing its reference renders. Keep the eye-level camera clear of cabinets. Inspect the 45 probable OSM objects and the 20 sites where a register contradicts matching counts. Check the Icelandic entries against the flight index. Seek current street photos and as-built layouts for unresolved banks and new sites. Keep the underground garage at Luxembourg and the replacements at Vierumäki in the queue. The Italian aerial gaps are Parma North and two sites each in Basilicata and Calabria.
 3. Verify each site’s equipment, mounting, full parking layout and surroundings from overhead and eye level. Apply each reusable fix across Europe and rerun affected sites.
 4. Start the worldwide reconstruction campaign once Europe meets the completion criteria.
