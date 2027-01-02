@@ -8,8 +8,8 @@ The 2027-01-01 snapshot covers 1,857 open and 12 expanding sites. It uses the Su
 
 | Scope | Active | Matched to OSM | Single type and count | Count-matched OSM layout | Approximate trace | Fully verified |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Europe | 1,869 | 1,412 | 1,305 | 115 | 225 | 0 |
-| Austria | 56 | 41 | 41 | 5 | 4 | 0 |
+| Europe | 1,869 | 1,412 | 1,305 | 115 | 227 | 0 |
+| Austria | 56 | 41 | 41 | 5 | 6 | 0 |
 | Belgium | 27 | 19 | 14 | 1 | 5 | 0 |
 | Bulgaria | 3 | 3 | 3 | 0 | 0 | 0 |
 | Croatia | 17 | 11 | 11 | 0 | 0 | 0 |
@@ -42,7 +42,7 @@ The 2027-01-01 snapshot covers 1,857 open and 12 expanding sites. It uses the Su
 | Turkey | 39 | 30 | 28 | 0 | 0 | 0 |
 | United Kingdom | 241 | 171 | 166 | 11 | 0 | 0 |
 
-A match requires a unique inventory link with no audit issues. Hardware counts come from inventory records. The OSM layout column requires a single type, matching counts and a scene accepted by the Rust survey. The trace column counts separate approximate aerial reconstructions with a clean link, including 16 mixed stations. Both columns come from `europe-22` of 2027-01-02. Neither column establishes photographic accuracy.
+A match requires a unique inventory link with no audit issues. Hardware counts come from inventory records. The OSM layout column requires a single type, matching counts and a scene accepted by the Rust survey. The trace column counts separate approximate aerial reconstructions with a clean link, including 16 mixed stations. Both columns come from `europe-23` of 2027-01-02. Neither column establishes photographic accuracy.
 
 ## 2027-01-01 survey
 
@@ -321,9 +321,13 @@ The 222 of those sites without a roof were then reviewed one by one. Eight could
 
 Another 14 layouts went on hold, nearly all for lack of a photo that shows the V4 reader edge. The remaining 200 stay open. Trees, cars or shade hide posts at about half of them. Others were flown before an extension or conversion was finished, or show no station at the OSM marker. The flight date alone therefore does not prove that a frame shows the present layout.
 
+### Elevated photos over older aerials · 2027-01-02
+
+An aerial older than the station can still place the posts when a newer elevated photo shares fixed ground points with it. `scripts/rectify.py` fits the photo to the aerial and reports the error. Two Austrian sites were traced this way from the installer's project pages. At Asten the fit leaves 0.15 m rms on 20 posts and shows all 32 V4, including the 12 that replaced the first hoops and the repainted bays. At Amstetten all 12 V4 stand on the foundations seen in the aerial, with 0.20 m rms. Both photos are undated. At Liezen the same installer shows six V4 since October 2026, so the held trace of eight hoops is outdated. Next, look for such photos at the 110 German and French sites and the 43 Spanish, Swiss and Czech ones flown before their opening.
+
 ## Next work
 
-The country batches `eu13-*` hold all traces and notes. `europe-22` combines them on 2027-01-02, with 1,145 current reviews and 256 traces covering 3,361 posts, of which 225 belong to an inventory entry with a unique link and no audit issue. The others have a renumbered OSM object or a disputed OSM count. Rebuild it after the next regional round.
+The country batches `eu13-*` hold all traces and notes. `europe-23` combines them on 2027-01-02, with 1,145 current reviews and 258 traces covering 3,405 posts, of which 227 belong to an inventory entry with a unique link and no audit issue. The others have a renumbered OSM object or a disputed OSM count. Rebuild it after the next regional round.
 
 1. Reconcile 457 active sites without a clean OSM match. Of these, 151 have no identifier candidate, 18 are ambiguous and 288 need conflict review. Most of the 151 need a mapper to add the station to OSM. Of the count conflicts, 84 with a usable aerial are [reviewed](#count-conflicts--2027-01-02). The rest need newer aerials or dated reports. Another 117 layouts are on hold, 99 with a stored trace. Most need a dated photo of the whole row. Start with Schwandorf, Pfaffenhofen, Dreux and Dardilly Nord, where one photo would settle the layout. Public PlugShare galleries often hold dated photos that earlier notes missed.
 2. Recheck the French and German sites [flown after they opened](#flight-dates) whose notes found no posts, searching the whole frame. Register newer editions for Italy, Austria, Finland and the Czech Republic. Find newer imagery for the 43 mapped sites and 18 missing stations [flown before they opened](#flight-dates). Trace the stations that combine V4 with older posts, now that rows and posts can name their own model. There are 51 with an aerial, and the survey checks each trace against the inventory split. Keep the eye-level camera clear of cabinets. Inspect the 45 probable OSM objects and the 20 sites where a register contradicts matching counts. Check the Icelandic entries against the flight index. Seek current street photos and as-built layouts for unresolved banks and new sites. Keep the underground garage at Luxembourg and the replacements at Vierumäki in the queue. The Italian aerial gaps are Parma North and two sites each in Basilicata and Calabria.
