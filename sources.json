@@ -293,7 +293,8 @@
     "use":"local orthophoto comparison, verify département and acquisition year",
     "terms":"https://cartes.gouv.fr/cgu",
     "dates":"https://data.geopf.fr/annexes/ressources/fiches/photographies-aeriennes-RVB/geoportail_dates_des_prises_de_vues_aeriennes-RVB.pdf",
-    "survey":{"country":"France","bounds":[-5.15,41.31,9.57,51.1],"kind":"wms","version":"1.3.0","layer":"ORTHOIMAGERY.ORTHOPHOTOS"}
+    "survey":{"country":"France","bounds":[-5.15,41.31,9.57,51.1],"kind":"wms","version":"1.3.0","layer":"ORTHOIMAGERY.ORTHOPHOTOS",
+      "editions":{"2026":"ORTHOIMAGERY.ORTHOPHOTOS.RVB-EXPRESS.2026"}}
   },
   {
     "provider":"ČÚZK – Ortofoto ČR","url":"https://ags.cuzk.gov.cz/arcgis1/services/ORTOFOTO/MapServer/WMSServer",

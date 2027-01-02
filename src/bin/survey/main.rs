@@ -146,15 +146,22 @@ fn apply_review(
     note.get("layoutHold").is_some()
 }
 /// A station marker may lie on an access road. Keep it for identity and
-/// choose a separate aerial window only after reviewing the parcel.
+/// choose a separate aerial window only after reviewing the parcel. A frame
+/// that only names a newer edition of the aerial stays on the marker.
 fn frame_centre(site: &V, frame: &V) -> Result<[f64; 2]> {
     let [lat, lon] = coord(&site["at"])?;
     if frame["id"] != site["id"]
         || frame["osmAt"] != site["at"]
         || frame["source"].as_str().is_none_or(|s| s.trim().is_empty())
-        || !["posts", "bays", "outline"]
-            .iter()
-            .all(|k| list(&site[*k]).is_empty())
+    {
+        return Err("review the aerial frame against this OSM marker".into());
+    }
+    if frame.get("centre").is_none() && frame["edition"].is_string() {
+        return Ok([lat, lon]);
+    }
+    if !["posts", "bays", "outline"]
+        .iter()
+        .all(|k| list(&site[*k]).is_empty())
         || list(&frame["centre"]).len() != 2
     {
         return Err("review the aerial frame against this OSM marker".into());
@@ -230,7 +237,8 @@ fn inspect(
         if record.try_exists()? {
             image = view.downloaded(p, dir, site["id"].as_str().unwrap(), &read(&record)?)?;
         } else {
-            match view.obtain(p, dir, budget) {
+            let wanted = frame.as_ref().and_then(|f| f.get("edition"));
+            match aerial::edition(p, wanted).and_then(|p| view.obtain(&p, dir, budget)) {
                 Ok(v) => image = v,
                 Err(e) => flags.push(format!("{}: {e}", p["provider"])),
             }
@@ -267,9 +275,11 @@ fn inspect(
         "count":count,"slug":key,"image":image,"metres":view.metres,"size":SIZE,
         "parkingEvidence":parking,"matches":matches,"lines":lines,"posts":dots,"bays":spaces,"outline":outline,"fingerprint":fingerprint,"at":site["at"]});
     if let Some(frame) = frame {
-        let [lat, lon] = coord(&site["at"])?;
-        let distance = precision::cm([lon, lat], [at[1], at[0]]) / 100.;
-        flags.push(format!("Aerial centred {distance:.0} m from OSM marker"));
+        if frame.get("centre").is_some() {
+            let [lat, lon] = coord(&site["at"])?;
+            let distance = precision::cm([lon, lat], [at[1], at[0]]) / 100.;
+            flags.push(format!("Aerial centred {distance:.0} m from OSM marker"));
+        }
         result["frame"] = frame;
     }
     let id = site["id"].as_str().unwrap();
@@ -706,6 +716,14 @@ mod tests {
         }
         site["posts"] = json!([[45., 5., 90]]);
         assert!(frame_centre(&site, &frame).is_err());
+        // A newer edition keeps the view on the marker, mapped posts included.
+        let mut newer = frame.clone();
+        newer.as_object_mut().unwrap().remove("centre");
+        assert!(frame_centre(&site, &newer).is_err());
+        newer["edition"] = json!("2026");
+        assert_eq!(frame_centre(&site, &newer).unwrap(), [45., 5.]);
+        site["frame"] = newer;
+        assert_eq!(View::centre(&site).unwrap(), [45., 5.]);
     }
 
     #[test]

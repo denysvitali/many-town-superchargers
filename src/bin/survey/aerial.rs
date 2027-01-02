@@ -1,7 +1,7 @@
 //! Square Web Mercator views. All pixel coordinates use the upper left edge as zero.
 use super::{Result, V, hash};
 use image::{ImageFormat, RgbImage, codecs::jpeg::JpegEncoder};
-use std::{f64::consts::PI, fs, path::Path, process::Command, time::Duration};
+use std::{borrow::Cow, f64::consts::PI, fs, path::Path, process::Command, time::Duration};
 
 pub const SIZE: u32 = 960;
 const FRESH: Duration = Duration::from_secs(7 * 86400);
@@ -30,8 +30,8 @@ pub struct View {
 }
 impl View {
     pub fn centre(row: &V) -> Result<[f64; 2]> {
-        match row.get("frame") {
-            Some(frame) => coord(&frame["centre"]),
+        match row.get("frame").and_then(|frame| frame.get("centre")) {
+            Some(centre) => coord(centre),
             None => coord(&row["at"]),
         }
     }
@@ -348,6 +348,22 @@ impl View {
             .replace("{bbox}", &bbox))
     }
 }
+/// Swap the rolling mosaic for a dated edition when a frame asks for one.
+/// Partial editions stay opt-in, so a new one never invalidates old reviews.
+pub fn edition<'a>(p: &'a V, wanted: Option<&V>) -> Result<Cow<'a, V>> {
+    let Some(wanted) = wanted else {
+        return Ok(Cow::Borrowed(p));
+    };
+    let layer = wanted
+        .as_str()
+        .and_then(|name| p["survey"]["editions"].get(name))
+        .ok_or("unregistered aerial edition")?;
+    let mut dated = p.clone();
+    dated["survey"]["layer"] = layer.clone();
+    dated["survey"]["captured"] = V::Null;
+    dated["frequency"] = wanted.clone();
+    Ok(Cow::Owned(dated))
+}
 /// Tile level of a WMTS source. Most stop at 18, about 0.4 m in Europe.
 fn zoom(p: &V) -> u32 {
     let level = p["survey"]["zoom"].as_u64().unwrap_or(18);
@@ -649,6 +665,21 @@ mod tests {
         let sharp = view.requests(&p);
         assert_eq!(sharp.len(), 4);
         assert_eq!(sharp[0].0, "https://example.org/19/262143/262143");
+    }
+
+    #[test]
+    fn dated_edition_is_opt_in_and_registered() {
+        let p = json!({"url":"https://example.org","frequency":"rolling",
+            "survey":{"kind":"wms","layer":"mosaic","captured":{},"editions":{"2026":"new"}}});
+        let view = View::new([0., 0.], 120.);
+        assert_eq!(*edition(&p, None).unwrap(), p);
+        let dated = edition(&p, Some(&json!("2026"))).unwrap();
+        assert!(view.requests(&dated)[0].0.contains("LAYERS=new&"));
+        assert_eq!(dated["frequency"], "2026");
+        assert!(dated["survey"]["captured"].is_null());
+        for wrong in [json!("2025"), json!(2026), json!("")] {
+            assert!(edition(&p, Some(&wrong)).is_err());
+        }
     }
 
     #[test]
