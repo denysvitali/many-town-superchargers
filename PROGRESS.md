@@ -276,7 +276,7 @@ All 755 cached aerials without a scene or trace were searched for evenly spaced 
 
 ### Panoramax sources
 
-The robots file of `panoramax.openstreetmap.fr` bars AI agents, which the earlier reviews had missed. It hosts 92 of the 158 cited pictures, and 25 shown scenes use at least one of them. No image was stored, and automated reviews no longer fetch from that host. The observations stay on record until the owner decides otherwise.
+The robots file of `panoramax.openstreetmap.fr` bars AI agents, which the earlier reviews had missed. It hosts 92 of the 158 cited pictures, and 25 shown scenes use at least one of them. No image was stored, and automated reviews no longer fetch from that host. The owner decided on 2027-01-02 to keep these scenes and their observations.
 
 ### Derived headings
 
