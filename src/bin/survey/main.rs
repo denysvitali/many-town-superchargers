@@ -11,7 +11,7 @@ use aerial::{SIZE, View, coord};
 use serde_json::{Value as V, json};
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeSet, env, fs, path::Path, process::Command};
-use superchargers::scene::{Template, mapped};
+use superchargers::scene::{Pose, Template, mapped};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 fn hash(bytes: impl AsRef<[u8]>) -> String {
@@ -80,6 +80,14 @@ fn list(v: &V) -> &[V] {
 // until the evidence has been checked against the new map and image.
 const DERIVED: &str = "OSM posts, derived headings";
 const MESHES: [&str; 2] = ["hoop", "slab"];
+
+/// The map turns every post toward its bay. A V4 reader usually points along
+/// the row instead, a quarter turn to the left, with the wide panel to the bay.
+fn face_bays(poses: &mut [Pose]) {
+    for pose in poses {
+        pose.2 = (pose.2 + 270.) % 360.;
+    }
+}
 
 fn apply_review(
     row: &mut V,
@@ -417,6 +425,9 @@ fn inspect(
             }
         }
         if evidence["positions"] == DERIVED {
+            if MESHES[model] == "slab" && site["pairs"].is_null() {
+                face_bays(&mut poses);
+            }
             flags.push("facing derived from the map · no photo".into());
         }
         evidence["model"] = json!(MESHES[model]);
@@ -633,6 +644,17 @@ fn main() -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unreviewed_v4_panels_face_the_bay() {
+        let mut poses = [Pose(1., 2., 30.), Pose(0., 0., 90.)];
+        face_bays(&mut poses);
+        assert_eq!(
+            poses.map(|p| (p.0, p.1, p.2)),
+            [(1., 2., 300.), (0., 0., 0.)]
+        );
+    }
+
     #[test]
     fn aerial_frame_keeps_marker_and_reprojects_measurements() {
         let mut site = json!({"id":"node/1","at":[45., 5.]});

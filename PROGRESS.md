@@ -8,41 +8,41 @@ The 2027-01-01 snapshot covers 1,857 open and 12 expanding sites. It uses the Su
 
 | Scope | Active | Matched to OSM | Single type and count | Count-matched OSM layout | Approximate trace | Fully verified |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Europe | 1,869 | 1,364 | 1,261 | 113 | 146 | 0 |
-| Austria | 56 | 39 | 39 | 5 | 3 | 0 |
-| Belgium | 27 | 18 | 13 | 1 | 5 | 0 |
+| Europe | 1,869 | 1,364 | 1,261 | 100 | 130 | 0 |
+| Austria | 56 | 39 | 39 | 5 | 4 | 0 |
+| Belgium | 27 | 18 | 13 | 1 | 1 | 0 |
 | Bulgaria | 3 | 3 | 3 | 0 | 0 | 0 |
 | Croatia | 17 | 11 | 11 | 0 | 0 | 0 |
-| Czech Republic | 12 | 12 | 12 | 2 | 0 | 0 |
-| Denmark | 45 | 28 | 26 | 18 | 4 | 0 |
+| Czech Republic | 12 | 12 | 12 | 2 | 1 | 0 |
+| Denmark | 45 | 28 | 26 | 16 | 4 | 0 |
 | Estonia | 3 | 2 | 2 | 0 | 0 | 0 |
-| Finland | 54 | 43 | 36 | 1 | 3 | 0 |
-| France | 288 | 234 | 211 | 7 | 30 | 0 |
-| Germany | 335 | 258 | 242 | 19 | 49 | 0 |
+| Finland | 54 | 43 | 36 | 1 | 5 | 0 |
+| France | 288 | 234 | 211 | 5 | 49 | 0 |
+| Germany | 335 | 258 | 242 | 11 | 30 | 0 |
 | Greece | 8 | 8 | 8 | 0 | 0 | 0 |
 | Hungary | 21 | 15 | 13 | 1 | 0 | 0 |
 | Iceland | 20 | 8 | 8 | 0 | 0 | 0 |
 | Ireland | 15 | 11 | 10 | 7 | 0 | 0 |
-| Italy | 113 | 72 | 62 | 1 | 13 | 0 |
+| Italy | 113 | 72 | 62 | 1 | 5 | 0 |
 | Latvia | 3 | 3 | 3 | 0 | 0 | 0 |
 | Liechtenstein | 1 | 1 | 1 | 1 | 0 | 0 |
 | Lithuania | 1 | 0 | 0 | 0 | 0 | 0 |
 | Luxembourg | 1 | 1 | 1 | 0 | 0 | 0 |
-| Netherlands | 57 | 43 | 38 | 7 | 17 | 0 |
+| Netherlands | 57 | 43 | 38 | 6 | 17 | 0 |
 | Norway | 182 | 116 | 109 | 4 | 0 | 0 |
 | Poland | 29 | 18 | 17 | 1 | 0 | 0 |
-| Portugal | 12 | 4 | 4 | 4 | 0 | 0 |
+| Portugal | 12 | 4 | 4 | 3 | 0 | 0 |
 | Romania | 16 | 15 | 14 | 0 | 0 | 0 |
 | Serbia | 2 | 2 | 2 | 0 | 0 | 0 |
 | Slovakia | 6 | 6 | 6 | 2 | 0 | 0 |
-| Slovenia | 8 | 7 | 7 | 1 | 4 | 0 |
-| Spain | 109 | 90 | 80 | 0 | 15 | 0 |
-| Sweden | 105 | 65 | 60 | 0 | 1 | 0 |
-| Switzerland | 40 | 34 | 33 | 21 | 2 | 0 |
+| Slovenia | 8 | 7 | 7 | 1 | 3 | 0 |
+| Spain | 109 | 90 | 80 | 0 | 10 | 0 |
+| Sweden | 105 | 65 | 60 | 1 | 1 | 0 |
+| Switzerland | 40 | 34 | 33 | 21 | 0 | 0 |
 | Turkey | 39 | 30 | 28 | 0 | 0 | 0 |
 | United Kingdom | 241 | 167 | 162 | 10 | 0 | 0 |
 
-A match requires a unique inventory link with no audit issues. Hardware counts come from inventory records. The OSM layout column requires a single type, matching counts and a scene accepted by the Rust survey. The trace column counts separate approximate aerial reconstructions with a clean link, including two mixed stations. Neither column establishes photographic accuracy.
+A match requires a unique inventory link with no audit issues. Hardware counts come from inventory records. The OSM layout column requires a single type, matching counts and a scene accepted by the Rust survey. The trace column counts separate approximate aerial reconstructions with a clean link, including 4 mixed stations. Both columns come from `europe-15` of 2027-01-02. Neither column establishes photographic accuracy.
 
 ## 2027-01-01 survey
 
@@ -218,7 +218,9 @@ On 2027-01-02 all 92 mapped layouts outside France that needed a facing check re
 
 Counting posts seen in a photo or assumed to match those seen, the derived V4 heading was right on 42, off by 90 degrees on 167 and reversed on 16. Older posts were right on 237 and off by 90 degrees on 239. The wide V4 panel therefore usually faces the bays, as it does in the traced rows. Hoops look the same from both sides, and several V4 photos do not show which edge has the reader, so those headings could be reversed.
 
-As of 2027-01-02, 147 sites with 1,890 posts have a reviewed approximate trace, and 68 sites are on hold. No site is fully verified.
+Over 635 reviewed V4 posts, photographed or traced, a quarter turn to the left of the bay direction fits 331, the old default 95, a quarter turn to the right 112 and a reversal 97. The survey now uses the left turn for V4 scenes with neither a photo nor a trace, and still flags them. This changed 21 scenes. Mealhada is on hold instead, because a photo supports its old heading and cannot be entered yet.
+
+As of 2027-01-02, 147 sites with 1,890 posts have a reviewed approximate trace, and 69 sites are on hold. No site is fully verified.
 
 ## Flight dates
 
@@ -226,10 +228,10 @@ On 2027-01-01 all 166 Spanish, Swiss and Czech aerials received a flight date fr
 
 ## Next work
 
-The country batches `eu13-*` hold all traces and notes made after `europe-14`. Combine them after the second regional round.
+The country batches `eu13-*` hold all traces and notes. `europe-15` combines them on 2027-01-02, with 1,142 current reviews and 147 traces, of which 130 belong to an inventory entry with a unique link. It replaces the lost `europe-12`. Rebuild it after the next regional round.
 
 1. Reconcile 505 active sites without a clean OSM match. Of these, 178 have no identifier candidate, 18 are ambiguous and 309 need conflict review. Check specific station references, historical moves and disagreements between the OSM and inventory counts.
-2. Find newer imagery for the 43 mapped sites and 18 missing stations [flown before they opened](#flight-dates). Trace the stations that combine V4 with older posts, now that rows and posts can name their own model. There are 51 with an aerial, and the survey checks each trace against the inventory split. Derive V4 headings along the row by default, since about four in five posts stand that way, and keep the flag on derived headings. Keep the eye-level camera clear of cabinets. Inspect the 45 probable OSM objects and the 20 sites where a register contradicts matching counts. Check the Icelandic entries against the flight index. Seek current street photos and as-built layouts for unresolved banks and new sites. Keep the underground garage at Luxembourg and the replacements at Vierumäki in the queue. The Italian aerial gaps are Parma North and two sites each in Basilicata and Calabria.
+2. Find newer imagery for the 43 mapped sites and 18 missing stations [flown before they opened](#flight-dates). Trace the stations that combine V4 with older posts, now that rows and posts can name their own model. There are 51 with an aerial, and the survey checks each trace against the inventory split. Apply the survey's V4 default to the public explorer after comparing its reference renders. Keep the eye-level camera clear of cabinets. Inspect the 45 probable OSM objects and the 20 sites where a register contradicts matching counts. Check the Icelandic entries against the flight index. Seek current street photos and as-built layouts for unresolved banks and new sites. Keep the underground garage at Luxembourg and the replacements at Vierumäki in the queue. The Italian aerial gaps are Parma North and two sites each in Basilicata and Calabria.
 3. Verify each site’s equipment, mounting, full parking layout and surroundings from overhead and eye level. Apply each reusable fix across Europe and rerun affected sites.
 4. Start the worldwide reconstruction campaign once Europe meets the completion criteria.
 
