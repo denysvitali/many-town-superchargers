@@ -653,6 +653,7 @@ pub(super) fn retrace_model(
         || !review["image"]["sha256"].is_string()
         || review.get("photoFacing").is_some()
         || review.get("aisleReversals").is_some()
+        || review.get("shadowFacing").is_some()
         || closed(site)
     {
         return None;
@@ -705,13 +706,14 @@ fn check_photo(photo: &V, sources: &[V], today: Date) -> Option<()> {
     Some(())
 }
 
-/// An observed aisle can disambiguate which side of a hoop row faces traffic.
-/// Keep the mapped axis. Never infer the reader edge of a V4 from an aisle.
-pub(super) fn aisle_bearings(site: &V, review: &V, audit: Option<&V>) -> Option<Vec<Option<f64>>> {
+/// A sharp aerial can show a hoop's axis from its cap and open shadow. An aisle
+/// only tells which side of the mapped axis faces traffic. Neither shows the
+/// reader edge of a V4, so both apply to hoops alone.
+pub(super) fn aerial_bearings(site: &V, review: &V, audit: Option<&V>) -> Option<Vec<Option<f64>>> {
     let posts = list(&site["posts"]);
     let count = posts.len();
-    let reversed = review["aisleReversals"].as_array()?;
-    if reversed.is_empty()
+    let shadows = review.get("shadowFacing");
+    if shadows.is_some() == review.get("aisleReversals").is_some()
         || !review["image"]["sha256"].is_string()
         || review["image"]["visualOnly"] == true
         || review.get("photoFacing").is_some()
@@ -721,6 +723,13 @@ pub(super) fn aisle_bearings(site: &V, review: &V, audit: Option<&V>) -> Option<
         || site["v4"] == true
         || model(audit?, count)?.1 != 0
     {
+        return None;
+    }
+    if let Some(angles) = shadows {
+        return headings(angles, count);
+    }
+    let reversed = review["aisleReversals"].as_array()?;
+    if reversed.is_empty() {
         return None;
     }
     let mut headings = vec![None; count];
@@ -753,15 +762,12 @@ pub(super) fn photo_bearings(
     check_photo(&dated, sources, today)?;
     let row = audit?;
     let count = list(&site["posts"]).len();
-    let angles = photo["bearings"].as_array()?;
     if count == 0
         || site["stalls"] != count
         || row["posts"] != count
         || row["capacity"] != count
         || review["reported"] != count
         || review["note"].as_str()?.trim().is_empty()
-        || angles.len() != count
-        || angles.iter().all(V::is_null)
     {
         return None;
     }
@@ -782,6 +788,15 @@ pub(super) fn photo_bearings(
             .and_then(|n| n.checked_add(breakdown["v3"].as_u64()?))
             == Some(count as u64);
     if !hoops && model(row, count).is_none() && !photographed {
+        return None;
+    }
+    headings(&photo["bearings"], count)
+}
+
+/// One entry per post in OSM order. Null retains the mapped heading.
+fn headings(angles: &V, count: usize) -> Option<Vec<Option<f64>>> {
+    let angles = angles.as_array()?;
+    if angles.len() != count || angles.iter().all(V::is_null) {
         return None;
     }
     angles
@@ -844,6 +859,7 @@ mod tests {
             ("reported", json!(4)),
             ("photoFacing", json!({})),
             ("aisleReversals", json!([0])),
+            ("shadowFacing", json!([0, 0, 0])),
         ] {
             let mut changed = review.clone();
             changed[key] = value;
@@ -1136,7 +1152,7 @@ mod tests {
                             "aisleReversals":[0,2]});
         let check = |feed: &V, review: &V| {
             let audit = reconcile(&map, feed).unwrap();
-            aisle_bearings(&map["sites"][0], review, Some(&audit["sites"][0]))
+            aerial_bearings(&map["sites"][0], review, Some(&audit["sites"][0]))
         };
         assert!(check(&feed, &review).is_none());
         feed[0]["stalls"] = json!({"v3":3});
@@ -1165,6 +1181,21 @@ mod tests {
             bad[key] = value;
             assert!(check(&feed, &bad).is_none());
         }
+        let mut shadows = review.clone();
+        shadows["shadowFacing"] = json!([91.5, null, 271]);
+        assert!(check(&feed, &shadows).is_none());
+        shadows.as_object_mut().unwrap().remove("aisleReversals");
+        assert_eq!(
+            check(&feed, &shadows).unwrap(),
+            vec![Some(91.5), None, Some(271.)]
+        );
+        for invalid in [json!([1, 2]), json!([null, null, null]), json!([0, 0, 360])] {
+            shadows["shadowFacing"] = invalid;
+            assert!(check(&feed, &shadows).is_none());
+        }
+        shadows["shadowFacing"] = json!([1, 2, 3]);
+        feed[0]["stalls"] = json!({"v4":3});
+        assert!(check(&feed, &shadows).is_none());
     }
 
     #[test]

@@ -108,6 +108,7 @@ fn apply_review(
         "photoHardware",
         "photoFacing",
         "aisleReversals",
+        "shadowFacing",
         "replaceCount",
     ] {
         if let Some(photo) = note.get(key) {
@@ -371,15 +372,21 @@ fn inspect(
             hold = true;
         }
     }
-    if !hold && let Some(flips) = result.get("aisleReversals") {
-        if let Some(bearings) = hardware::aisle_bearings(site, &result, audit) {
-            evidence["aisleReversals"] = flips.clone();
-            evidence["positions"] = json!("OSM posts, estimated aisle direction from aerial");
+    if !hold
+        && let Some((key, from)) = [("aisleReversals", "aisle"), ("shadowFacing", "shadows")]
+            .into_iter()
+            .find(|(key, _)| result.get(key).is_some())
+    {
+        if let Some(bearings) = hardware::aerial_bearings(site, &result, audit) {
+            evidence[key] = result[key].clone();
+            evidence["positions"] = json!(format!(
+                "OSM posts, hoop headings estimated from {from} in the aerial"
+            ));
             evidence["attribution"] = image["attribution"].clone();
-            flags.push("hoop headings estimated from aisle · local only".into());
+            flags.push(format!("hoop headings estimated from {from} · local only"));
             directions = Some(bearings);
         } else {
-            flags.push("check aerial, reversed post indices, count and hoop hardware".into());
+            flags.push("check aerial headings, post order, count and hoop hardware".into());
             hold = true;
         }
     }

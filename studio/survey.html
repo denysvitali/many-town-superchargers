@@ -285,10 +285,10 @@ $('save').onclick=()=>{
         alert('Select hardware and complete every post and facing or every bay before exporting.');
         return;
     }
-    const {id,slug,fingerprint,links,photoFacing,photoHardware,aisleReversals,replaceCount}=current;
+    const {id,slug,fingerprint,links,photoFacing,photoHardware,aisleReversals,shadowFacing,replaceCount}=current;
     const a=document.createElement('a');
     a.download=slug+'.json';
-    a.href=URL.createObjectURL(new Blob([JSON.stringify({id,fingerprint,links,photoFacing,photoHardware,aisleReversals,replaceCount,trace:started?trace:current.pendingTrace,...review()},null,2)],{type:'application/json'}));
+    a.href=URL.createObjectURL(new Blob([JSON.stringify({id,fingerprint,links,photoFacing,photoHardware,aisleReversals,shadowFacing,replaceCount,trace:started?trace:current.pendingTrace,...review()},null,2)],{type:'application/json'}));
     a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 filter(location.hash.slice(1));
