@@ -384,32 +384,64 @@ fn zoom(p: &V) -> u32 {
     assert!((18..=20).contains(&level), "unsupported tile level");
     level as u32
 }
-/// A year, month or day in ISO form. Descriptions such as "rolling" fail.
+/// A year, month or day in ISO form, as UTC where it says so. Descriptions
+/// such as "rolling" fail.
 fn period(date: &V) -> Option<&str> {
     let date = date.as_str()?;
+    let date = date.strip_suffix('Z').unwrap_or(date);
     let digits = date.bytes().enumerate().all(|(i, b)| match i {
         4 | 7 => b == b'-',
         _ => b.is_ascii_digit(),
     });
     (digits && matches!(date.len(), 4 | 7 | 10)).then_some(date)
 }
-/// Read `field = 'value'` from a MapServer text answer. Two flights under one
-/// point leave the frame undated, and German dates are turned around.
+/// Read the date beside `field` in a text or HTML answer. Two flights under one
+/// point leave the frame undated.
 fn listed(answer: &str, field: &str) -> Option<String> {
-    let mut values = answer.lines().filter_map(|line| {
-        let (name, value) = line.split_once('=')?;
-        (name.trim() == field).then(|| value.trim().trim_matches('\''))
+    let text = if answer.contains("</tr>") {
+        let rows = answer.replace(['\r', '\n'], " ").replace("</tr>", "\n");
+        let mut tag = false;
+        rows.chars()
+            .filter_map(|c| match c {
+                '<' => {
+                    tag = true;
+                    Some(' ')
+                }
+                '>' => {
+                    tag = false;
+                    None
+                }
+                _ => (!tag).then_some(c),
+            })
+            .collect()
+    } else {
+        answer.replace("$#$", "\n")
+    };
+    let mut values = text.split(['\n', '|']).filter_map(|entry| {
+        let rest = entry.trim().strip_prefix(field)?;
+        (!rest.starts_with(char::is_alphanumeric))
+            .then(|| rest.trim_matches(|c: char| c.is_whitespace() || "=:'".contains(c)))
     });
     let value = values.next()?;
     if values.any(|other| other != value) {
         return None;
     }
-    let parts: Vec<_> = value.split('.').collect();
-    let date = match parts[..] {
-        [day, month, year] => format!("{year}-{month:0>2}-{day:0>2}"),
+    period(&V::String(iso(value))).map(String::from)
+}
+/// German services put the day first, drop the separators or list two days of
+/// one season. Of those only the year is certain.
+fn iso(value: &str) -> String {
+    if let Some((_, last)) = value.split_once(" + ") {
+        return last.rsplit('.').next().unwrap_or_default().into();
+    }
+    let parts: Vec<_> = value.split(['.', '-']).collect();
+    match parts[..] {
+        [day, month, year] if year.len() == 4 => format!("{year}-{month:0>2}-{day:0>2}"),
+        [date] if date.len() == 8 && date.is_ascii() => {
+            format!("{}-{}-{}", &date[..4], &date[4..6], &date[6..])
+        }
         _ => value.into(),
-    };
-    period(&V::String(date)).map(String::from)
+    }
 }
 /// Flag a frame flown before the station opened. A flight in the opening
 /// month or year is undecided, and construction can precede the opening.
@@ -728,6 +760,23 @@ mod tests {
         assert_eq!(listed("YEAR = '2026'", "YEAR").as_deref(), Some("2026"));
         assert!(listed(text, "date").is_none());
         assert!(listed("ua = 'unknown'", "ua").is_none());
+        for (answer, field, date) in [
+            ("flug = '14-06-2025'", "flug", "2025-06-14"),
+            ("zeit = '2024-03-19'", "zeit", "2024-03-19"),
+            (
+                "x$#$Stand=22.06.2025$#$Publikation=2026-03$#$",
+                "Stand",
+                "2025-06-22",
+            ),
+            ("Ort: A| Datum: 19.03. + 07.04.2024| B: C|", "Datum", "2024"),
+            (
+                "<tr><td>Flug</td><td>West</td></tr>\n<tr>\n<td><b>Flug am:</b></td>\n<td>20260502</td></tr>",
+                "Flug am",
+                "2026-05-02",
+            ),
+        ] {
+            assert_eq!(listed(answer, field).as_deref(), Some(date), "{answer}");
+        }
         let seam = format!("{text}Feature 51:\n  ua = '12.08.2025'\n");
         assert!(listed(&seam, "ua").is_none());
     }
