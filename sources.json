@@ -287,7 +287,9 @@
     "product":"https://pnoa.ign.es/pnoa-imagen/ortofotos-pnoa-maxima-actualidad",
     "survey":{"country":"Spain","bounds":[-9.31,35.95,4.34,43.81],"kind":"wms","layer":"OI.OrthoimageCoverage",
       "captured":{"url":"https://www.ign.es/wms-inspire/pnoa-ma?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetFeatureInfo&LAYERS=OI.MosaicElement&QUERY_LAYERS=OI.MosaicElement&STYLES=&SRS=EPSG:3857&BBOX={bbox}&WIDTH=960&HEIGHT=960&X=480&Y=480&INFO_FORMAT=application/json","pointer":"/features/0/properties/Fecha"},
-      "editions":{"expedita 2026":{"url":"https://wms-pnoa.idee.es/pnoa-provisionales","layer":"OrtoimagenExpedita","date":"2026"},
+      "editions":{"Catalonia 2025":{"url":"https://geoserveis.icgc.cat/servei/catalunya/orto-territorial/wms","layer":"ortofoto_color_2025","date":"2025",
+          "attribution":"Institut Cartogràfic i Geològic de Catalunya, Ortofoto Territorial 2025","terms":"https://www.icgc.cat/ca/Ajuda/Avis-legal"},
+        "expedita 2026":{"url":"https://wms-pnoa.idee.es/pnoa-provisionales","layer":"OrtoimagenExpedita","date":"2026"},
         "rapida":{"url":"https://wms-pnoa.idee.es/pnoa-provisionales","layer":"OrtoimagenRapida",
           "captured":{"url":"https://wms-pnoa.idee.es/pnoa-provisionales?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetFeatureInfo&LAYERS=OI.MosaicElement&QUERY_LAYERS=OI.MosaicElement&STYLES=&SRS=EPSG:3857&BBOX={bbox}&WIDTH=960&HEIGHT=960&X=480&Y=480&INFO_FORMAT=text/plain","field":"YEAR"}}}}
   },

@@ -290,7 +290,9 @@ fn inspect(
         .collect();
     let note_path = dir.join("reviews").join(format!("{key}.json"));
     let note = note_path.exists().then(|| read(&note_path)).transpose()?;
-    let recount = (posts.is_empty() && bays.is_empty())
+    // Mapped bays carry the old count too, so only a full trace may replace them.
+    let traced = note.as_ref().is_some_and(|n| n["trace"].is_object());
+    let recount = (posts.is_empty() && (bays.is_empty() || traced))
         .then(|| hardware::recount(audit?, note.as_ref()?, &fingerprint))
         .flatten();
     if let Some((n, reason)) = &recount {

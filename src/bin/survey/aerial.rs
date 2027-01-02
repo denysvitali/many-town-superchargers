@@ -367,7 +367,11 @@ pub fn edition<'a>(p: &'a V, wanted: Option<&V>) -> Result<Cow<'a, V>> {
     let mut dated = p.clone();
     dated["survey"]["layer"] = edition["layer"].clone();
     dated["survey"]["captured"] = edition["captured"].clone();
-    for (key, value) in [("url", &edition["url"]), ("frequency", &edition["date"])] {
+    for (key, value) in [
+        ("url", &edition["url"]),
+        ("attribution", &edition["attribution"]),
+        ("frequency", &edition["date"]),
+    ] {
         if value.is_string() {
             dated[key] = value.clone();
         }
@@ -700,7 +704,7 @@ mod tests {
         let p = json!({"url":"https://example.org","frequency":"rolling",
             "survey":{"kind":"wms","layer":"mosaic","captured":{},"editions":{
                 "2026":{"layer":"new","date":"2026"},
-                "sharp":{"url":"https://b.example","layer":"fine","captured":{"field":"ua"}}}}});
+                "sharp":{"url":"https://b.example","attribution":"B","layer":"fine","captured":{"field":"ua"}}}}});
         let view = View::new([0., 0.], 120.);
         assert_eq!(*edition(&p, None).unwrap(), p);
         let dated = edition(&p, Some(&json!("2026"))).unwrap();
@@ -711,6 +715,7 @@ mod tests {
         assert!(view.requests(&sharp)[0].0.starts_with("https://b.example?"));
         assert_eq!(sharp["survey"]["captured"]["field"], "ua");
         assert_eq!(sharp["frequency"], "rolling");
+        assert_eq!(sharp["attribution"], "B");
         for wrong in [json!("2025"), json!(2026), json!("")] {
             assert!(edition(&p, Some(&wrong)).is_err());
         }
