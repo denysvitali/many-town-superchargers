@@ -864,7 +864,7 @@ export class SiteScene {
             // Canopies and overhanging storeys are generalised to one footprint. Keep the bays open.
             const covers = [...posts.map(p => p.at), ...centres].some(p => inside(p, ring));
             if (cabinet && covers) continue;
-            const over = kind === "roof" || covers;
+            const over = ['roof','canopy'].includes(kind) || covers;
             const pitch = over ? null : ridge;
             const low = over ? Math.max(base, 4.2) : base;
             const top = cabinet ? height : Math.max(height - (pitch?.[1] ?? 0), low + (over ? 0.35 : 2.6));
