@@ -8,9 +8,9 @@ The 2027-01-01 snapshot covers 1,857 open and 12 expanding sites. It uses the Su
 
 | Scope | Active | Matched to OSM | Single type and count | Count-matched OSM layout | Approximate trace | Fully verified |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Europe | 1,869 | 1,412 | 1,305 | 115 | 239 | 0 |
+| Europe | 1,869 | 1,412 | 1,305 | 115 | 245 | 0 |
 | Austria | 56 | 41 | 41 | 5 | 6 | 0 |
-| Belgium | 27 | 19 | 14 | 1 | 5 | 0 |
+| Belgium | 27 | 19 | 14 | 1 | 11 | 0 |
 | Bulgaria | 3 | 3 | 3 | 0 | 0 | 0 |
 | Croatia | 17 | 11 | 11 | 0 | 0 | 0 |
 | Czech Republic | 12 | 12 | 12 | 2 | 3 | 0 |
@@ -42,7 +42,7 @@ The 2027-01-01 snapshot covers 1,857 open and 12 expanding sites. It uses the Su
 | Turkey | 39 | 30 | 28 | 0 | 0 | 0 |
 | United Kingdom | 241 | 171 | 166 | 11 | 0 | 0 |
 
-A match requires a unique inventory link with no audit issues. Hardware counts come from inventory records. The OSM layout column requires a single type, matching counts and a scene accepted by the Rust survey. The trace column counts separate approximate aerial reconstructions with a clean link, including 18 mixed stations. Both columns come from `europe-25` of 2027-01-02. Neither column establishes photographic accuracy.
+A match requires a unique inventory link with no audit issues. Hardware counts come from inventory records. The OSM layout column requires a single type, matching counts and a scene accepted by the Rust survey. The trace column counts separate approximate aerial reconstructions with a clean link, including 22 mixed stations. Both columns come from `europe-26` of 2027-01-02. Neither column establishes photographic accuracy.
 
 ## 2027-01-01 survey
 
@@ -268,7 +268,7 @@ Where the aerial shows the cap or the open ring shadow of every V2 or V3 post on
 
 Ten held layouts with 208 posts are released: Zwolle, Dordrecht, Drachten, Duiven, Maastricht, Bunnik, Kemptthal, Heede, Leipzig-Flughafen and Kolding. Schiedam follows with 16 on the single-photo rule. Each of the ten shows open ring shadows or caps on two different axes in the same aerial. At Kolding the rings narrow to bars as the posts turn around the curve. Leipzig's rings settle the disagreement between the two Shorts viewings. The side each hoop faces can still be reversed. Seven of the ten had no surroundings. Those were added, as were the ones at Mondovì, Oristano and Torrent.
 
-Caps alone are not enough. At Kortrijk they point across the strip, while two dated photos show openings along it, probably because the aerial leans. For that reason Öhringen and Aalst stay on hold, and the Berlin EUREF heading, where photo and caps disagree, needs a second photo. Odense is on hold because its shadows contradict the derived headings. Schaan is on hold because its two end posts look wrong and the terms of the Liechtenstein aerial allow comparison only.
+Caps alone are not enough. At Kortrijk they seemed to contradict two dated photos. That reading of Kortrijk was wrong and is [corrected](#flemish-aerials-of-2026--2027-01-02). Öhringen stays on hold because its caps merge with the bay lines. The Berlin EUREF heading, where photo and caps disagree, is on hold until a second photo turns up. Odense is on hold because its shadows contradict the derived headings. Schaan is on hold because its two end posts look wrong and the terms of the Liechtenstein aerial allow comparison only.
 
 ### Search for overlooked rows · 2027-01-02
 
@@ -340,16 +340,28 @@ Tarbes and Wolfsburg have a trace on hold. Matosinhos has its facing settled. Mo
 
 A second pass over 31 of them, mostly Italian, Spanish, Swiss and Czech, placed Hradec Králové (12), Noventa di Piave (8) and Mestre (20), all V4. Each rests on two or more forum photos solved together, or on old bay lines still visible in one. At Mestre the posts are spaced evenly by assumption and the ends of the row may be 0.7 m off. Ostrava is traced but on hold, because all its control lies on one side. At Udine a good elevated photo shows all eight posts, but the surroundings were rebuilt after the 2023 aerial.
 
+### Flemish aerials of 2026 · 2027-01-02
+
+Nine Flemish stations had never been fetched or reviewed. Their 2026 winter frames show single posts at 12.5 cm per pixel. Together with new editions for southern Flanders, Helsinki and Bern, 17 stations were checked.
+
+Six are new, with 96 posts: Gent (24 V4), Edegem (18), Lokeren, Brugge and Heusden-Zolder (14 each) and Aalst (12), which was on hold. At Brugge, Aalst and Heusden-Zolder the facing rests on caps and shadows alone. Heusden-Zolder corrects two posts that OSM places up to 2.2 m off and a quarter turn wrong. It needed a code change, because the survey refused to replace mapped posts where V2 and V3 are mixed.
+
+Kortrijk was turned by 90 degrees. Its two photos had been misread, and its cooling units had been sketched as charger cabinets. The EUREF layout in Berlin rests on the same kind of reading and is now on hold. Machelen moved by 0.9 m. The frames confirm Bruxelles Docks and Westside Bern.
+
+Hasselt and Vantaa (12 each) are on hold for want of a photo, and Aartselaar because the inventory lists it as closed. In Antwerp branches hide two of 14 posts. At Stekene trees hide about five of 20. Zaventem gained eight V4 after the flight.
+
+Another 17 unreviewed sites in Switzerland, Spain, Italy and Portugal now have a dated note. None shows a finished station. Every European site with a traceable aerial has now been reviewed once. The Icelandic aerial source is removed because its robots.txt bars automated access. No layout used it.
+
 ### Held traces against photos · 2027-01-02
 
 All 101 held traces were checked for a photo that settles their facing or model. Six could be released, with 114 posts: Kliplev (48), Arese (20), Grandate, Magliano Sabina and Baden-Baden Cité (12 each), and Verona (10). A drone photo published by Tesla covers all of Kliplev and turned 14 of its posts. At Verona the front is read on one post only. Bearings were also corrected at Saarbrücken and Salaise, which stay on hold. Search engines failed for Aalst, Aarhus, Nyborg, Hartberg, St. Georgen and the Finnish and Dutch sites, so those deserve another try.
 
 ## Next work
 
-The country batches `eu13-*` hold all traces and notes. `europe-25` combines them on 2027-01-02, with 1,145 current reviews and 273 traces covering 3,611 posts, of which 239 belong to an inventory entry with a unique link and no audit issue. The others have a renumbered OSM object or a disputed OSM count. Rebuild it after the next regional round.
+The country batches `eu13-*` hold all traces and notes. `europe-26` combines them on 2027-01-02, with 1,171 current reviews and 278 traces covering 3,695 posts, of which 245 belong to an inventory entry with a unique link and no audit issue. The others have a renumbered OSM object or a disputed OSM count. Rebuild it after the next regional round.
 
-1. Reconcile 457 active sites without a clean OSM match. Of these, 151 have no identifier candidate, 18 are ambiguous and 288 need conflict review. Most of the 151 need a mapper to add the station to OSM. Of the count conflicts, 84 with a usable aerial are [reviewed](#count-conflicts--2027-01-02). The rest need newer aerials or dated reports. Another 114 layouts are on hold, 96 with a stored trace. Most need a dated photo of the whole row. Start with Schwandorf, Pfaffenhofen, Dreux and Dardilly Nord, where one photo would settle the layout. Public PlugShare galleries often hold dated photos that earlier notes missed.
-2. Recheck the French and German sites [flown after they opened](#flight-dates) whose notes found no posts, searching the whole frame. Register newer editions for Italy, Austria, Finland and the Czech Republic. Find newer imagery for the 43 mapped sites and 18 missing stations [flown before they opened](#flight-dates). Trace the stations that combine V4 with older posts, now that rows and posts can name their own model. There are 51 with an aerial, and the survey checks each trace against the inventory split. Keep the eye-level camera clear of cabinets. Inspect the 45 probable OSM objects and the 20 sites where a register contradicts matching counts. Check the Icelandic entries against the flight index. Seek current street photos and as-built layouts for unresolved banks and new sites. Keep the underground garage at Luxembourg and the replacements at Vierumäki in the queue. The Italian aerial gaps are Parma North and two sites each in Basilicata and Calabria.
+1. Reconcile 457 active sites without a clean OSM match. Of these, 151 have no identifier candidate, 18 are ambiguous and 288 need conflict review. Most of the 151 need a mapper to add the station to OSM. Of the count conflicts, 84 with a usable aerial are [reviewed](#count-conflicts--2027-01-02). The rest need newer aerials or dated reports. Another 118 layouts are on hold, 99 with a stored trace. Most need a dated photo of the whole row. Start with Schwandorf, Pfaffenhofen, Dreux and Dardilly Nord, where one photo would settle the layout. Public PlugShare galleries often hold dated photos that earlier notes missed.
+2. Recheck the French and German sites [flown after they opened](#flight-dates) whose notes found no posts, searching the whole frame. Register newer editions for Italy, Austria and the Czech Republic. Retry the aerial servers of Hamburg, Schleswig-Holstein, Bremen and Saxony-Anhalt, which refuse connections and leave 27 German sites without an image, and those of Slovakia, Poland, Greece and Tuscany. Find newer imagery for the 43 mapped sites and 18 missing stations [flown before they opened](#flight-dates). Trace the stations that combine V4 with older posts, now that rows and posts can name their own model. There are 51 with an aerial, and the survey checks each trace against the inventory split. Keep the eye-level camera clear of cabinets. Inspect the 45 probable OSM objects and the 20 sites where a register contradicts matching counts. Check the Icelandic entries against the flight index. Seek current street photos and as-built layouts for unresolved banks and new sites. Keep the underground garage at Luxembourg and the replacements at Vierumäki in the queue. The Italian aerial gaps are Parma North and two sites each in Basilicata and Calabria.
 3. Verify each site’s equipment, mounting, full parking layout and surroundings from overhead and eye level. Apply each reusable fix across Europe and rerun affected sites.
 4. Start the worldwide reconstruction campaign once Europe meets the completion criteria.
 

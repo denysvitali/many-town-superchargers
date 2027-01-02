@@ -509,6 +509,22 @@ pub(super) fn model(row: &V, count: usize) -> Option<(&str, usize)> {
     }
 }
 
+/// V2 and V3 share the hoop shape and its heading convention, so a clean link
+/// to a station that mixes only those two still settles what a post looks like.
+fn mixed_hoops(site: &V, row: &V, count: usize) -> bool {
+    let of = |kind: &str| row["breakdown"][kind].as_u64().unwrap_or(0) as usize;
+    count > 0
+        && site["v4"] != true
+        && row["result"] == "mixed"
+        && row["status"] == "OPEN"
+        && list(&row["candidates"]).len() == 1
+        && list(&row["issues"]).is_empty()
+        && row["posts"] == count
+        && row["capacity"] == count
+        && row["inventoryCapacity"] == count
+        && of("v2") + of("v3") == count
+}
+
 pub(super) fn conflict(row: &V) -> bool {
     row["result"] == "review"
         && list(&row["issues"]).iter().any(|issue| {
@@ -652,7 +668,8 @@ pub(super) fn photo_mesh(
 }
 
 /// A full count can conceal a misplaced bank. A substitute layout needs both
-/// the site-wide photo review and the matching single-generation audit.
+/// the site-wide photo review and the matching single-generation audit. A V2
+/// and V3 mix has no site-wide type to photograph, so its audit has to do.
 pub(super) fn retrace_model(
     site: &V,
     review: &V,
@@ -669,7 +686,14 @@ pub(super) fn retrace_model(
     {
         return None;
     }
-    let (_, mesh) = model(audit?, list(&site["posts"]).len())?;
+    let count = list(&site["posts"]).len();
+    if mixed_hoops(site, audit?, count) {
+        return (site["stalls"] == count
+            && review["reported"] == count
+            && !review["note"].as_str()?.trim().is_empty())
+        .then_some("hoop");
+    }
+    let (_, mesh) = model(audit?, count)?;
     if photo_mesh(site, review, audit, sources, today)? != mesh {
         return None;
     }
@@ -732,7 +756,8 @@ pub(super) fn aerial_bearings(site: &V, review: &V, audit: Option<&V>) -> Option
         || review["reported"] != count
         || site["stalls"] != count
         || site["v4"] == true
-        || model(audit?, count)?.1 != 0
+        || !(mixed_hoops(site, audit?, count)
+            || model(audit?, count).is_some_and(|(_, mesh)| mesh == 0))
     {
         return None;
     }
@@ -786,19 +811,9 @@ pub(super) fn photo_bearings(
     if !list(&row["issues"]).is_empty() && !photographed {
         return None;
     }
-    // V2 and V3 share the hoop convention. Never rotate an unidentified
-    // mix of hoops and slabs using one convention for the entire station.
-    let breakdown = &row["breakdown"];
-    let hoops = row["result"] == "mixed"
-        && row["status"] == "OPEN"
-        && row["inventoryCapacity"] == count
-        && list(&row["candidates"]).len() == 1
-        && site["v4"] != true
-        && breakdown["v2"]
-            .as_u64()
-            .and_then(|n| n.checked_add(breakdown["v3"].as_u64()?))
-            == Some(count as u64);
-    if !hoops && model(row, count).is_none() && !photographed {
+    // Never rotate an unidentified mix of hoops and slabs using one
+    // convention for the entire station.
+    if !mixed_hoops(site, row, count) && model(row, count).is_none() && !photographed {
         return None;
     }
     headings(&photo["bearings"], count)
@@ -880,6 +895,18 @@ mod tests {
         unmatched["result"] = json!("unmatched");
         unmatched["candidates"] = json!([]);
         assert_eq!(check(&review, Some(&unmatched)), None);
+
+        let mut mixed = row.clone();
+        mixed["result"] = json!("mixed");
+        mixed["breakdown"] = json!({"v2":2, "v3":1});
+        let mut noted = review.clone();
+        noted["photoHardware"] = V::Null;
+        assert_eq!(check(&noted, Some(&mixed)), Some("hoop"));
+        noted["reported"] = json!(4);
+        assert_eq!(check(&noted, Some(&mixed)), None);
+        let mut slabs = mixed.clone();
+        slabs["breakdown"] = json!({"v3":2, "v4":1});
+        assert_eq!(check(&review, Some(&slabs)), None);
     }
 
     #[test]

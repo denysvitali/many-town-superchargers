@@ -16,16 +16,6 @@
     "terms":"https://github.com/guglielmo/geojson-italy"
   },
   {
-    "provider":"Náttúrufræðistofnun · Grunnkort Loftmynd",
-    "url":"https://gis.natt.is/mapcache/web-mercator/wms",
-    "metadata":"https://gis.natt.is/geoserver/wfs?service=WFS&request=GetCapabilities",
-    "terms":"https://gatt.natt.is/geonetwork/srv/api/records/bd0e7245-2f62-4b2a-82c3-3e6e10b7f9ee?language=all",
-    "license":"CC BY 4.0","attribution":"Náttúrufræðistofnun [Natural Science Institute of Iceland], 2025. Grunnkort -- Loftmynd [Basemap -- Aerial Imagery]. Kort.gis.is. [Imagery]. CC BY 4.0",
-    "redistribution":"blocked in survey workflow","derivatives":"local review only",
-    "coverage":"Iceland, partial","frequency":"annual mosaic, image date unknown unless checked separately","use":"local orthophoto comparison",
-    "survey":{"country":"Iceland","bounds":[-24.0875,63.2126,-13.1896,66.57],"kind":"wms","layer":"grunnkort-loftmynd"}
-  },
-  {
     "provider":"Mestna občina Ljubljana","url":"https://gis2.ljubljana.si/arcgis/rest/services/Podloge/DOF_2025/MapServer",
     "license":"check regional terms before reuse","attribution":"Ljubljana DOF 2025",
     "redistribution":"blocked in survey workflow","derivatives":"local review only","coverage":"Mestna občina Ljubljana","frequency":"2025","use":"local orthophoto comparison",
@@ -190,7 +180,9 @@
     "redistribution":"blocked in survey workflow","derivatives":"local review only",
     "coverage":"Finland","frequency":"rolling, service metadata 2024-09, flight date unknown",
     "use":"small local orthophoto comparisons, check flight date separately",
-    "survey":{"country":"Finland","bounds":[19.08,59.52,31.59,70.14],"kind":"wms","version":"1.1.1","layer":"ortokuva"}
+    "survey":{"country":"Finland","bounds":[19.08,59.52,31.59,70.14],"kind":"wms","version":"1.1.1","layer":"ortokuva",
+      "editions":{"Helsinki 2026":{"url":"https://kartta.hel.fi/ws/geoserver/avoindata/wms","layer":"avoindata:Ortoilmakuva_2026_5cm","date":"2026",
+          "attribution":"Helsingin kaupunki, Kaupunkimittauspalvelut, Ortoilmakuva 2026, CC BY 4.0","terms":"https://creativecommons.org/licenses/by/4.0/"}}}
   },
   {
     "provider":"Klimadatastyrelsen · Skråfoto","url":"https://skraafoto.dataforsyningen.dk/",
@@ -273,7 +265,9 @@
     "terms":"https://www.geo.admin.ch/en/general-terms-of-use-fsdi","product":"https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10",
     "download":{"collection":"ch.swisstopo.swissimage-dop10","catalog":"https://data.geo.admin.ch/api/stac/v0.9/collections/","assets":"https://data.geo.admin.ch/","use":"local dated orthophoto comparison via checksummed Swiss LV95 GeoTIFFs, retain attribution, no publication"},
     "survey":{"country":"Switzerland","bounds":[5.95,45.81,10.50,47.81],"kind":"wms","layer":"ch.swisstopo.swissimage-product",
-      "captured":{"url":"https://api3.geo.admin.ch/rest/services/all/MapServer/identify?geometryType=esriGeometryPoint&geometry={lon},{lat}&sr=4326&layers=all:ch.swisstopo.images-swissimage-dop10.metadata&tolerance=0&returnGeometry=false&geometryFormat=geojson","pointer":"/results/0/properties/datenstand"}}
+      "captured":{"url":"https://api3.geo.admin.ch/rest/services/all/MapServer/identify?geometryType=esriGeometryPoint&geometry={lon},{lat}&sr=4326&layers=all:ch.swisstopo.images-swissimage-dop10.metadata&tolerance=0&returnGeometry=false&geometryFormat=geojson","pointer":"/results/0/properties/datenstand"},
+      "editions":{"Bern 2026":{"url":"https://map.bern.ch/arcgis/services/Geoportal/Orthofoto_2026/MapServer/WMSServer","layer":"0","date":"2026",
+          "attribution":"Geoinformation Stadt Bern, Orthofoto 2026","terms":"https://opendata.swiss/en/terms-of-use"}}}
   },
   {
     "provider":"PDOK – Samenwerkingsverband Beeldmateriaal","url":"https://service.pdok.nl/hwh/luchtfotorgb/wms/v1_0",
@@ -445,7 +439,9 @@
     "frequency":"2023","use":"historical local comparison where newer regional imagery is unavailable",
     "terms":"https://creativecommons.org/licenses/by/4.0/",
     "product":"https://publish.geo.be/geonetwork/srv/api/records/29238f19-ac79-4a4a-a797-5490226381ec",
-    "survey":{"country":"Belgium","bounds":[2.54,49.50,6.41,51.51],"kind":"wms","version":"1.3.0","layer":"orthoimage_coverage"}
+    "survey":{"country":"Belgium","bounds":[2.54,49.50,6.41,51.51],"kind":"wms","version":"1.3.0","layer":"orthoimage_coverage",
+      "editions":{"Flanders 2026":{"url":"https://geo.api.vlaanderen.be/OMW/wms","layer":"OMWRGB26VL","date":"2026",
+          "attribution":"Bron: Luchtopnamen Digitaal Vlaanderen","terms":"https://data.vlaanderen.be/id/licentie/modellicentie-gratis-hergebruik/v1.0"}}}
   },
   {
     "provider":"Amt für Tiefbau und Geoinformation Liechtenstein",
