@@ -198,11 +198,17 @@ The Austrian service has tiles at 0.2 m per pixel, twice as sharp as the survey 
 
 The aerials support the inventory at Espoo West and Slagelse. They contradict it at Haverslev, Laßnitzhöhe and Liezen, which show 40, about 12 and eight posts against 24, eight and six. The ten-post site at Rødekro appears to belong to the separate Åbenrå record. Sixteen further count or identity conflicts are open.
 
+### Photo pass outside France and Benelux · 2027-01-02
+
+A search for ground photos in ten countries gave eight sites an approximate trace covering 96 posts: Soltau, Burgdorf, Hannover, Gießen, Berlin EUREF-Campus, Ringsheim, Köln Carlswerk and Äänekoski. Except at Ringsheim, the photos are undated. At Köln Carlswerk a photo shows all twelve posts, but trees hide most of them from above, so seven are placed by bay spacing. The connector side is assumed at Berlin and on the island at Burgdorf.
+
+Ten more sites have measured posts on hold: Engen, Plauen, Ljubljana, Rhüden, Torri di Quartesolo, Mogliano Veneto, Verona, Poysdorf, Liezen and Espoo West. Ljubljana needs only one photo, of the separate post beside the accessible bays. Forums, host pages and local news were only sampled. New count conflicts are open at Landquart, Bergkamen, Dettelbach, Bispingen and Rüsselsheim. OSM gives Oberhausen Bero 250 chargers where the aerial shows eight. OSM `way/1414693215` at Rødekro is matched to the wrong inventory record.
+
 ### Derived headings
 
 Mapped posts have positions but no facing, so the map derives one that usually points at the aisle. In traced rows V4 posts face along the row at 215 of 252 posts, and older posts at 148 of 244. Some of those headings are inferred, and V4 panels also face along the row at several sites. No single default is safe, so the survey now flags each scene that has only a derived facing. There are 69 in the regional batches. They need a photo before their orientation counts as evidence.
 
-As of 2027-01-02, 128 sites with 1,618 posts have a reviewed approximate trace, and 44 sites are on hold. No site is fully verified.
+As of 2027-01-02, 136 sites with 1,714 posts have a reviewed approximate trace, and 53 sites are on hold. No site is fully verified.
 
 ## Flight dates
 

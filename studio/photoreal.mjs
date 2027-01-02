@@ -25,7 +25,10 @@ if (process.argv.includes('--explorer')) {
     assert.equal(osm.license, 'ODbL-1.0');
     for (const s of osm.sites) explorer.set(s.id, s);
 }
+let current;
+process.on('uncaughtExceptionMonitor', () => current && console.error(`Cannot render ${current}`));
 for (const s of index.sites) {
+    current = `${s.id} (${s.slug})`;
     if (!s.scene) continue;
     assert.match(s.slug, /^[0-9a-f]{64}$/);
     assert.equal(s.scene, 'scenes/' + s.slug + '.gltf');
@@ -181,6 +184,7 @@ for (const s of index.sites) {
     }
     sites.push({site,context});
 }
+current = undefined;
 assert(sites.length, 'No renderable survey sites');
 const assets = {};
 for (const file of ['models/hoop.glb','models/slab.glb','scans/day.hdr','scans/dusk.hdr',
