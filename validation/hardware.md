@@ -17,7 +17,7 @@ Candidates come from the case-insensitive Tesla location ID (Find Us Supercharge
 | mixed | Multiple reported types with consistent totals. No assignment to individual posts. |
 | review | Unique candidate with one or more issues. Issue totals overlap. |
 | ambiguous | Multiple claims in either direction. |
-| unmatched | No shared identifier. |
+| unmatched | No shared identifier or published detail. |
 
 Confirmation is limited to inventory consistency. OSM counts may derive from sockets or posts. Urban is a hardware category. Accessible and trailer-friendly counts can overlap other groups. Power never establishes generation. The explorer V4 hint can trigger review. Dated ground evidence is still needed to verify the installation, mounting and later changes.
 
@@ -47,6 +47,8 @@ Conflicting identifiers, reverse claims, capacity discrepancies and mixed hardwa
 OSM edits can move a station URL from `website` to `contact:website`. The extractor accepts a direct HTTPS Find Us Supercharger link there if its location ID is uncontested. For older regional extracts, the world merge checks the identical OSM object and matching capacity before filling a missing URL. A host link or a nearby marker is insufficient. Conversion history checks include both website tags.
 
 For European station ways with no identifier candidate, add `--station-refs` to the conversion step. A numeric OSM `ref:supercharge_info` can identify the inventory record directly. A conflicting Tesla ID, website, different country, changed name or capacity, or more than 50 m of separation prevents the new link. The station must be open, the matching OSM area must be closed and the OSM revision must predate or coincide with the map snapshot. The worldwide collision checks still apply.
+
+The same option links stations that carry no identifier at all when both sources publish the same detail: Tesla's location ID in `ref`, the exact opening date in `start_date`, or the inventory's town in the OSM name, branch, description or city. The row is marked `described` and lists the shared details. The station must also be open, have the same count and country, lie within 50 m and carry no other identifier. No other inventory record in any status, and no other mapped Tesla station, may lie within 1 km of either side. Distance only screens a pair. Without a shared detail it stays unmatched. Review stations in this group by hand if two sources could have copied the same mistake.
 
 For France, optionally add `--irve PATH_TO_CSV --metadata PATH_TO_JSON`. Keep the [Tesla France operator CSV](https://www.data.gouv.fr/datasets/infrastructures-de-recharge-pour-vehicules-electriques-organisation-tesla-5) and its corresponding [dataset metadata](https://www.data.gouv.fr/api/1/datasets/62ea8cd6af9f2e745fa84023/) private. The analysis checksum and byte length must match the release. The audit records the resource ID, URL, attribution and SHA-256 digest. Use `ref:EU:EVSE` to look up the complete roaming code and read the separate local station ID. Require unique station and port identifiers and distinct local stall labels. Count conflicts and duplicated labels need manual review.
 

@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import re
+import unicodedata
 from collections import Counter, defaultdict
 from datetime import date, datetime
 
@@ -11,6 +12,7 @@ from explorer import distance, genuine
 from regional import references
 
 DATASET = "62ea8cd6af9f2e745fa84023"
+RIVAL_M = 1000
 
 
 def irve(payload, metadata):
@@ -114,8 +116,79 @@ def replacement(site, proof, old, deleted, versions):
     return None
 
 
+def words(text):
+    plain = unicodedata.normalize("NFKD", text.casefold())
+    return " " + " ".join(re.findall(r"[^\W_]+", "".join(c for c in plain if not unicodedata.combining(c)))) + " "
+
+
+def facts(tags, record):
+    """Published details shared by both sources. Position and count are not among them."""
+    found = []
+    loc = record["locationId"]
+    if re.fullmatch("[0-9]{4,}", loc) and tags.get("ref") == loc:
+        found.append("ref")
+    if record.get("dateOpened") and tags.get("start_date") == record["dateOpened"]:
+        found.append("start_date")
+    town = words(re.sub(r"\[.*?\]|\(.*?\)", "", record["name"]).split(",")[0])
+    if len(town) > 4 and any(town in words(tags.get(k, "")) for k in
+                             ("name", "branch", "description", "addr:city", "object:city")):
+        found.append("town")
+    return found
+
+
+def described(report, osm, records, load, regions, taken):
+    """Link an isolated station when a published detail names it as well.
+
+    Distance only screens: without a shared detail, or with any other Tesla
+    station near either side, the pair stays unmatched.
+    """
+    sites = {s["id"]: s for s in osm["sites"]}
+    stamp = datetime.fromisoformat(osm["worldUpdated"])
+    pairs = {}
+    near = [(r, [r["gps"]["latitude"], r["gps"]["longitude"]]) for r in records.values() if r.get("gps")]
+
+    def around(at, metres):
+        return ([r for r, p in near if abs(p[0] - at[0]) < .02 and distance(at, p) <= metres],
+                [s for s in osm["sites"] if abs(s["at"][0] - at[0]) < .02 and distance(at, s["at"]) <= metres])
+
+    for row in report["sites"]:
+        site = sites[row["id"]]
+        if (row["result"] != "unmatched" or row["region"] not in regions or row["id"] in taken
+                or site.get("web") or not site.get("stalls")):
+            continue
+        close, _ = around(site["at"], 50)
+        if len(close) != 1:
+            continue
+        record, = close
+        address, loc = record["address"], record.get("locationId")
+        if (record["status"] != "OPEN" or record.get("osmId") or not loc
+                or not re.fullmatch(r"[a-zA-Z0-9_-]+", loc) or address["region"] != "Europe"
+                or address["country"] != site["region"] or record["stallCount"] != site["stalls"]):
+            continue
+        rivals = [around(p, RIVAL_M) for p in
+                  (site["at"], [record["gps"]["latitude"], record["gps"]["longitude"]])]
+        if all(len(rs) == len(ss) == 1 for rs, ss in rivals):
+            pairs[row["id"]] = record
+    result = {}
+    for kind in ("node", "way", "relation"):
+        keys = [(int(k.split("/")[1]), 0) for k in pairs if k.startswith(kind + "/")]
+        for (number, _), element in load(kind, keys).items():
+            key = f"{kind}/{number}"
+            tags, record = element.get("tags", {}), pairs[key]
+            loc = record["locationId"].lower()
+            if (element.get("visible") is False or datetime.fromisoformat(element["timestamp"]) > stamp
+                    or tags.get("amenity") != "charging_station" or not genuine(tags)
+                    or references(tags) - {loc}
+                    or tags.get("ref:supercharge_info", str(record["id"])) != str(record["id"])):
+                continue
+            if shared := facts(tags, record):
+                result[key] = dict(kind="described", facts=shared, inventoryId=record["id"],
+                                   locationId=loc, version=element["version"])
+    return result
+
+
 def station_refs(report, osm, records, load, register):
-    """Examine explicit tags on unmatched European ways only. Never rank by proximity."""
+    """Examine tags on unmatched European stations only. Never rank by proximity."""
     regions = {r["address"]["country"] for r in records.values()
                if r["address"]["region"] == "Europe" and r["address"]["country"] != "Morocco"
                and r["status"] in ("OPEN", "EXPANDING")} | {"Ireland & Northern Ireland"}
@@ -181,4 +254,5 @@ def station_refs(report, osm, records, load, register):
         versions = [history[w, v] for v in range(1, ways[w, 0]["version"])] + [ways[w, 0]]
         if link := replacement(sites[key], proof, old, deleted, versions):
             result[key] = dict(proof, conversion=link)
+    result.update(described(report, osm, records, load, regions, result))
     return result

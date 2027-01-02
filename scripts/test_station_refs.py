@@ -107,3 +107,49 @@ class StationRefs(unittest.TestCase):
         self.assertNotIn("conversion", proof)
         self.current["tags"]["ref:tesla"] = "other"
         self.assertFalse(self.match())
+
+
+class Described(unittest.TestCase):
+    def setUp(self):
+        self.tags = dict(name="Supercharger Mélan-sur-Mer", brand="Tesla", amenity="charging_station", capacity="2")
+        self.site = dict(id="node/3", region="Spain", stalls=2, at=[41, 2])
+        self.record = dict(id=7, name="[Host] Melan-sur-Mer, Spain", address=dict(country="Spain", region="Europe"),
+                           status="OPEN", gps=dict(latitude=41, longitude=2.0001), locationId="4500",
+                           stallCount=2, dateOpened="2026-05-06")
+        self.sites, self.records = [self.site], [self.record]
+
+    def match(self):
+        element = dict(id=3, version=4, timestamp="2026-06-01T00:00:00Z", tags=self.tags)
+        report = dict(sites=[dict(id="node/3", result="unmatched", region="Spain")])
+        osm = dict(worldUpdated="2026-07-01T00:00:00Z", sites=self.sites)
+        return station_refs(report, osm, {r["id"]: r for r in self.records},
+                            lambda kind, keys: {k: element for k in keys}, {}).get("node/3", {}).get("facts")
+
+    def test_each_shared_detail_is_named_and_distance_alone_is_not_enough(self):
+        self.assertEqual(self.match(), ["town"])
+        for name in ("Tesla Supercharger", "Supercharger Melanie"):
+            self.tags["name"] = name
+            self.assertIsNone(self.match())
+        for key, value, fact in [("start_date", "2026-05-06", "start_date"), ("ref", "4500", "ref"),
+                                 ("addr:city", "Melan sur Mer", "town")]:
+            self.tags[key] = value
+            self.assertEqual(self.match(), [fact])
+            del self.tags[key]
+        self.tags["start_date"] = "2026-05"
+        self.assertIsNone(self.match())
+
+    def test_any_conflict_or_neighbour_blocks_the_link(self):
+        for obj, key, value in [(self.record, "osmId", 9), (self.record, "status", "CLOSED"),
+                                (self.record, "stallCount", 3), (self.site, "web", "https://example.com"),
+                                (self.tags, "ref:tesla", "4600"), (self.tags, "brand", "Other"),
+                                (self.record, "gps", dict(latitude=41.001, longitude=2))]:
+            before = obj.copy()
+            obj[key] = value
+            self.assertIsNone(self.match(), key)
+            obj.clear()
+            obj.update(before)
+        self.sites = [self.site, dict(self.site, id="way/9", at=[41.008, 2])]
+        self.assertIsNone(self.match())
+        self.sites = [self.site]
+        self.records = [self.record, dict(self.record, id=8, status="PLAN", gps=dict(latitude=40.993, longitude=2))]
+        self.assertIsNone(self.match())

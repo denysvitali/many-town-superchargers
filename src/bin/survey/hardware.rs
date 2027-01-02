@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use time::{Date, macros::format_description};
 
 const MAX_GAP_M: f64 = 300.;
+const RIVAL_M: f64 = 1000.;
 
 fn location(s: &str) -> Option<String> {
     (!s.is_empty()
@@ -180,11 +181,17 @@ fn assess(
 
 // The private station reference file is bound to both input hashes. Recheck
 // the identity, release provenance and parcel before admitting another claim.
-fn reference_id(site: &V, proof: &V, operator: &V, records: &BTreeMap<u64, &V>) -> Option<u64> {
+fn reference_id(
+    site: &V,
+    proof: &V,
+    operator: &V,
+    records: &BTreeMap<u64, &V>,
+    sites: &[&V],
+) -> Option<u64> {
     let id = proof["inventoryId"].as_u64()?;
     let record = records.get(&id)?;
     let key = location(record["locationId"].as_str()?)?;
-    if !site["id"].as_str()?.starts_with("way/")
+    if !(site["id"].as_str()?.starts_with("way/") || proof["kind"] == "described")
         || !site["web"].is_null()
         || proof["version"].as_u64()? == 0
         || proof["locationId"] != key
@@ -197,6 +204,28 @@ fn reference_id(site: &V, proof: &V, operator: &V, records: &BTreeMap<u64, &V>) 
         || gap(site, record)? > 50.
     {
         return None;
+    }
+    if proof["kind"] == "described" {
+        // Both sources must publish the same detail, and no other station on
+        // either side may be near enough to be confused with this one.
+        let facts = proof["facts"].as_array()?;
+        let alone = records
+            .values()
+            .filter(|r| gap(site, r).is_some_and(|d| d <= RIVAL_M))
+            .count()
+            == 1
+            && sites
+                .iter()
+                .filter(|s| gap(s, record).is_some_and(|d| d <= RIVAL_M))
+                .count()
+                == 1;
+        return (alone
+            && record["osmId"].is_null()
+            && !facts.is_empty()
+            && facts
+                .iter()
+                .all(|f| matches!(f.as_str(), Some("ref" | "start_date" | "town"))))
+        .then_some(id);
     }
     let value = proof["ref"].as_str()?;
     match proof["kind"].as_str()? {
@@ -267,7 +296,7 @@ fn reconcile(doc: &V, feed: &V, history: &V) -> Result<V> {
         return Err("invalid station references".into());
     }
     let mut checked = 0;
-    for site in sites {
+    for &site in &sites {
         let id = site["id"].as_str().unwrap();
         let number = id
             .split_once('/')
@@ -288,7 +317,7 @@ fn reconcile(doc: &V, feed: &V, history: &V) -> Result<V> {
         }
         let reference = &references[id];
         if !reference.is_null() {
-            let candidate = reference_id(site, reference, &history["operator"], &records)
+            let candidate = reference_id(site, reference, &history["operator"], &records, &sites)
                 .ok_or_else(|| format!("invalid station reference for {id}"))?;
             candidates.insert(candidate);
             if reference["kind"] == "ref:EU:EVSE" {
@@ -1120,6 +1149,39 @@ mod tests {
         assert_eq!(result(&map, &feed, &history)["result"], "ambiguous");
         history["references"]["way/7"]["ref"] = json!("101");
         assert!(super::reconcile(&map, &feed, &history).is_err());
+    }
+
+    #[test]
+    fn shared_details_link_isolated_stations_only() {
+        let (mut map, mut feed) = inputs();
+        feed[0]["address"] = json!({"region":"Europe","country":"Spain"});
+        feed[0]["osmId"] = V::Null;
+        map["sites"][0]["id"] = json!("node/7");
+        map["sites"][0]["region"] = json!("Spain");
+        map["sites"][0]["web"] = V::Null;
+        let mut history = json!({"ways":{}, "references":{"node/7":{"kind":"described",
+            "facts":["town"],"inventoryId":10,"version":1,"locationId":"test-1"}}});
+        let row = super::reconcile(&map, &feed, &history).unwrap()["sites"][0].clone();
+        assert_eq!(row["result"], "confirmed");
+        assert_eq!(row["matchedBy"], json!(["described"]));
+        let mut rival = feed[0].clone();
+        rival["id"] = json!(31);
+        rival["status"] = json!("PLAN");
+        rival["locationId"] = V::Null;
+        let crowded = json!([feed[0], rival]);
+        assert!(super::reconcile(&map, &crowded, &history).is_err());
+        let mut busy = map.clone();
+        let mut other = map["sites"][0].clone();
+        other["id"] = json!("way/8");
+        busy["sites"].as_array_mut().unwrap().push(other);
+        assert!(super::reconcile(&busy, &feed, &history).is_err());
+        let mut numbered = feed.clone();
+        numbered[0]["osmId"] = json!(92);
+        assert!(super::reconcile(&map, &numbered, &history).is_err());
+        for facts in [json!([]), json!(["distance"]), V::Null] {
+            history["references"]["node/7"]["facts"] = facts;
+            assert!(super::reconcile(&map, &feed, &history).is_err());
+        }
     }
 
     #[test]
