@@ -42,7 +42,7 @@ The 2027-01-01 snapshot covers 1,857 open and 12 expanding sites. It uses the Su
 | Turkey | 39 | 30 | 28 | 0 | 0 | 0 |
 | United Kingdom | 241 | 171 | 166 | 11 | 0 | 0 |
 
-A match requires a unique inventory link with no audit issues. Hardware counts come from inventory records. The OSM layout column requires a single type, matching counts and a scene accepted by the Rust survey. The trace column counts separate approximate aerial reconstructions with a clean link, including 10 mixed stations. Both columns come from `europe-19` of 2027-01-02. Neither column establishes photographic accuracy.
+A match requires a unique inventory link with no audit issues. Hardware counts come from inventory records. The OSM layout column requires a single type, matching counts and a scene accepted by the Rust survey. The trace column counts separate approximate aerial reconstructions with a clean link, including 10 mixed stations. Both columns come from `europe-20` of 2027-01-02. Neither column establishes photographic accuracy.
 
 ## 2027-01-01 survey
 
@@ -272,7 +272,7 @@ Caps alone are not enough. At Kortrijk they point across the strip, while two da
 
 ### Search for overlooked rows · 2027-01-02
 
-All 755 cached aerials without a scene or trace were searched for evenly spaced bright tops. The 200 best of 362 hits were viewed. About 40 show real charger rows, the rest are road paint, crossings and solar roofs. The earlier reviews had already seen nearly all of the 40. They stay untraced because the aerial predates an extension or a V4 rebuild, or because the V4 posts need a photo. Only Leiderdorp could be settled. Its 24 hoops match the inventory, while OSM maps 22. Newer imagery or dated photos will therefore help more than another look at the same frames. Its trace comes after `europe-19` and is not in the counts above.
+All 755 cached aerials without a scene or trace were searched for evenly spaced bright tops. The 200 best of 362 hits were viewed. About 40 show real charger rows, the rest are road paint, crossings and solar roofs. The earlier reviews had already seen nearly all of the 40. They stay untraced because the aerial predates an extension or a V4 rebuild, or because the V4 posts need a photo. Only Leiderdorp could be settled. Its 24 hoops match the inventory, while OSM maps 22. The last three tops are blurred by branches and need a ground photo. Newer imagery or dated photos will therefore help more than another look at the same frames.
 
 ### Panoramax sources
 
@@ -296,7 +296,7 @@ On 2027-01-01 all 166 Spanish, Swiss and Czech aerials received a flight date fr
 
 ## Next work
 
-The country batches `eu13-*` hold all traces and notes. `europe-19` combines them on 2027-01-02, with 1,142 current reviews and 220 traces covering 2,837 posts, of which 194 belong to an inventory entry with a unique link and no audit issue. The others have a renumbered OSM object or a disputed OSM count. Rebuild it after the next regional round.
+The country batches `eu13-*` hold all traces and notes. `europe-20` combines them on 2027-01-02, with 1,142 current reviews and 221 traces covering 2,861 posts, of which 194 belong to an inventory entry with a unique link and no audit issue. The others have a renumbered OSM object or a disputed OSM count. Rebuild it after the next regional round.
 
 1. Reconcile 457 active sites without a clean OSM match. Of these, 151 have no identifier candidate, 18 are ambiguous and 288 need conflict review. Most of the 151 need a mapper to add the station to OSM. Of the count conflicts, 84 with a usable aerial are [reviewed](#count-conflicts--2027-01-02). The rest need newer aerials or dated reports. Another 89 layouts are on hold, 69 with a stored trace. Most need a dated photo of the whole row. Start with Odense, Öhringen and Zusmarshausen. Public PlugShare galleries often hold dated photos that earlier notes missed.
 2. Find newer imagery for the 43 mapped sites and 18 missing stations [flown before they opened](#flight-dates). Trace the stations that combine V4 with older posts, now that rows and posts can name their own model. There are 51 with an aerial, and the survey checks each trace against the inventory split. Keep the eye-level camera clear of cabinets. Inspect the 45 probable OSM objects and the 20 sites where a register contradicts matching counts. Check the Icelandic entries against the flight index. Seek current street photos and as-built layouts for unresolved banks and new sites. Keep the underground garage at Luxembourg and the replacements at Vierumäki in the queue. The Italian aerial gaps are Parma North and two sites each in Basilicata and Calabria.
